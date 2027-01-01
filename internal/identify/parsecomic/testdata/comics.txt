@@ -122,3 +122,45 @@ DC Comics - Night Harbor 003 (2025).cbz => series=Night Harbor; year=2025; issue
 04 - Night Harbor (1964).cbz => series=Night Harbor; year=1964; issue=4; ext=cbz
 Night Harbor 2024 No 08 2025 => series=Night Harbor; year=2024; issue=8
 Night Harbor No 08 (2025).cbz => series=Night Harbor; year=2025; issue=8; ext=cbz
+Night Harbor No 7 => series=Night Harbor No; issue=7
+1602 Night Harbor 003.cbz => series=1602 Night Harbor; issue=3; ext=cbz
+Night Harbor 003 - The Long Way Home (2019).cbz => series=Night Harbor; year=2019; issue=3; ext=cbz
+Night Harbor (2019) 02 - Devil's Reef.cbz => series=Night Harbor; year=2019; issue=2; ext=cbz
+Night Harbor #003 - Story Title.cbz => series=Night Harbor; issue=3; ext=cbz
+Night Harbor - Circle of Tides #3.cbz => series=Night Harbor - Circle of Tides; issue=3; ext=cbz
+Night Harbor 033.5 - Rocket Garden 14 (2006).cbz => series=Night Harbor; year=2006; issue=33.5; ext=cbz
+Apollo 11 - The Landing (2019).cbz => series=Apollo 11 - The Landing; year=2019; ext=cbz
+Night Harbor Issue 3.cbz => series=Night Harbor; issue=3; ext=cbz
+Night Harbor issue #-1.cbz => series=Night Harbor; issue=-1; ext=cbz
+Night Harbor - Ep. 014 - Moving In.cbz => series=Night Harbor; ch=14; ext=cbz
+Night Harbor Chp. 1 => series=Night Harbor; ch=1
+Night Harbor chapters 101-108 => series=Night Harbor; ch=101; chEnd=108
+Night Harbor Chapter51v2.cbz => series=Night Harbor; ch=51; ext=cbz
+night-harbor-123.cbz => series=night-harbor; issue=123; ext=cbz
+night-harbor-chapter-123.cbz => series=night-harbor; ch=123; ext=cbz
+Night Harbor 03 of 06.cbz => series=Night Harbor; issue=3; ext=cbz; of=6
+Night Harbor #1of4.cbz => series=Night Harbor; issue=1; ext=cbz; of=4
+Night Harbor 01 of 03 covers.cbz => series=Night Harbor; issue=1; ext=cbz; of=3
+Night Harbor #1 – 12.cbz => series=Night Harbor; issue=1; issueEnd=12; ext=cbz
+Night Harbor 001 – 012 (2020).cbz => series=Night Harbor; year=2020; issue=1; issueEnd=12; ext=cbz
+Night Harbor 012 (Mar 2012).cbz => series=Night Harbor; year=2012; issue=12; ext=cbz
+Night Harbor 012 (2012-03).cbz => series=Night Harbor; year=2012; issue=12; ext=cbz
+Night Harbor 012 (December, 2004).cbz => series=Night Harbor; year=2004; issue=12; ext=cbz
+Night Harbor 012 (2018-2019).cbz => series=Night Harbor; year=2018; issue=12; ext=cbz
+Night Harbor 012 [1984-04-28].cbz => series=Night Harbor; year=1984; issue=12; ext=cbz
+Night Harbor v2019 #57.cbz => series=Night Harbor; year=2019; issue=57; ext=cbz
+Night Harbor Vol.2000 #57.cbz => series=Night Harbor; year=2000; issue=57; ext=cbz
+Night Harbor c012 (v03).cbz => series=Night Harbor; vol=3; ch=12; ext=cbz
+Night Harbor [Volume 11].cbz => series=Night Harbor; vol=11; ext=cbz
+Night Harbor - Tome 3.cbz => series=Night Harbor; vol=3; ext=cbz
+Night Harbor t6 (2019).cbz => series=Night Harbor; year=2019; vol=6; ext=cbz
+Night Harbor T3 - Rubedo, the red work.cbz => series=Night Harbor; vol=3; ext=cbz
+Night_Harbor-_Tome_2.cbz => series=Night Harbor; vol=2; ext=cbz
+Night_Harbor_012_GRP.cbz => series=Night Harbor; issue=12; group=GRP; ext=cbz
+x_Night_Harbor_v01-c001.cbz => series=x Night Harbor; vol=1; ch=1; ext=cbz
+Night Harbor 012 c2c.cbz => series=Night Harbor; issue=12; source=c2c; ext=cbz
+Night Harbor 012 52p ctc.cbz => series=Night Harbor; issue=12; ext=cbz
+Night Harbor 012 00fc.cbz => series=Night Harbor; issue=12; ext=cbz
+Night Harbor Vol. 0001 Ch. 0001 - Some Scanlators => series=Night Harbor; vol=1; ch=1
+Night Harbor Chapter 006 Game 005 - Red Nails.cbz => series=Night Harbor; ch=6; ext=cbz
+Night.Harbor.2025.Retail.eBook-GRP => series=Night Harbor 2025 Retail eBook-GRP

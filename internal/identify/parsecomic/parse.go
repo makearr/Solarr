@@ -37,12 +37,17 @@ type Claim struct {
 var archiveExtensions = map[string]bool{"cbz": true, "cbr": true, "cb7": true, "cbt": true, "pdf": true, "epub": true, "zip": true, "rar": true, "7z": true, "tar": true}
 
 var (
-	bracketPattern  = regexp.MustCompile(`[\[(][^\])\[(]*[\])]`)
-	yearBracket     = regexp.MustCompile(`^(?:19|20)\d{2}$`)
-	ofPattern       = regexp.MustCompile(`(?i)^of\s?(\d{1,3})$`)
-	pixelPattern    = regexp.MustCompile(`(?i)^(\d{3,5})\s?px$`)
-	chapterPattern  = regexp.MustCompile(`(?i)(?:^|\s)(?:chapter|ch\.?|c)\s?(\d+(?:\.\d+)?)(?:\s?-\s?(?:chapter|ch\.?|c)?\s?(\d+(?:\.\d+)?))?(?:\s|$)`)
-	volumePattern   = regexp.MustCompile(`(?i)(?:^|\s)(?:volume|vol\.?|v)\s?(\d{1,3})(?:\s?-\s?v?(\d{1,3}))?(?:\s|$)`)
+	bracketPattern = regexp.MustCompile(`[\[(][^\])\[(]*[\])]`)
+	yearBracket    = regexp.MustCompile(`^(?:19|20)\d{2}$`)
+	// dateBracket is a cover date or a span of years; the first year counts.
+	dateBracket    = regexp.MustCompile(`(?i)^(?:(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\.?,?\s+)?((?:19|20)\d{2})(?:(?:-\d{2}){1,2}|\s?-\s?(?:19|20)\d{2})?$`)
+	volumeBracket  = regexp.MustCompile(`(?i)^(?:v|vol\.?|volume)\s?(\d{1,3})$`)
+	ofPattern      = regexp.MustCompile(`(?i)^of\s?(\d{1,3})$`)
+	pixelPattern   = regexp.MustCompile(`(?i)^(\d{3,5})\s?px$`)
+	chapterPattern = regexp.MustCompile(`(?i)(?:^|\s)(?:chapters?|chp\.?|ch\.?|ep\.|c)\s?(\d+(?:\.\d+)?)(?:v\d)?(?:\s?-\s?(?:chapter|ch\.?|c)?\s?(\d+(?:\.\d+)?))?(?:\s|$)`)
+	volumePattern  = regexp.MustCompile(`(?i)(?:^|\s)(?:volume|vol\.?|v)\s?(0\d{3}|\d{1,3})(?:\s?-\s?v?(\d{1,3}))?(?:\s|$)`)
+	// tomePattern is the European volume; a single "T" needs a title before it.
+	tomePattern     = regexp.MustCompile(`(?i)\s(?:tome|t)\s?(\d{1,3})(?:\s|$)`)
 	annualPattern   = regexp.MustCompile(`(?i)(?:^|\s)(annual|special)(?:\s+#?(\d{1,3}))?(?:\s|$)`)
 	formatPattern   = regexp.MustCompile(`(?i)(?:^|\s)(tpb|hc|hardcover|gn|graphic novel|omnibus|one[- ]?shot)(?:\s|$)`)
 	hashPattern     = regexp.MustCompile(`(?:^|\s)#\s?(-?\d+(?:\.\d+)?[A-Za-z]{0,3}|½)(?:\s?-\s?(\d+(?:\.\d+)?))?(?:\s|$)`)
@@ -68,6 +73,21 @@ var (
 	noIssue      = regexp.MustCompile(`(?i)^(.*\S)\s(?:((?:19|20)\d{2})\s)?no\.?\s?(\d{1,3})(?:\s((?:19|20)\d{2}))?$`)
 )
 
+// What stands around an issue number; each is taken off before the markers are read.
+var (
+	// yearVolume is a run named by its first year ("v2019", "Vol.2000").
+	yearVolume   = regexp.MustCompile(`(?i)(^|\s)(?:volume|vol\.?|v|t)\s?((?:19|20)\d{2})(\s|$)`)
+	dashRange    = regexp.MustCompile(`(\d)\s*[–—]\s*(\d)`)
+	countOf      = regexp.MustCompile(`(?i)(^|\s)(#?\d{1,3})\s?of\s?(\d{1,3})(?:\s+covers)?(\s|$)`)
+	issueWord    = regexp.MustCompile(`(?i)(^|\s)issue\s+#?(-?\d)`)
+	scanTags     = regexp.MustCompile(`(?i)(\s#?\d+(?:\.\d+)?)((?:\s+(?:c2c|ctc|\d{1,4}p|\d\dfc))+)(\s|$)`)
+	volumeJoint  = regexp.MustCompile(`(?i)(v\d{1,3})-(c\d)`)
+	hyphenNumber = regexp.MustCompile(`(?i)^(.*?[a-z].*?)-((?:chapter|ch|c)-?)?(\d{1,4})$`)
+	joinedGroup  = regexp.MustCompile(`(\s\d{2,4})\s([A-Z][A-Z0-9-]+)$`)
+	// subtitle follows a number that is marked or zero-padded; "Apollo 11 - The Landing" keeps its words.
+	subtitle = regexp.MustCompile(`^(.+?\s(?:#-?\d+(?:\.\d+)?[A-Za-z]{0,3}|0\d{1,2}(?:\.\d+)?))\s+-\s+\p{L}.*$`)
+)
+
 var publishers = map[string]string{"marvel": "Marvel", "dc": "DC", "image": "Image", "dark horse": "Dark Horse", "idw": "IDW", "boom": "Boom", "viz": "Viz", "kodansha": "Kodansha", "yen press": "Yen Press", "seven seas": "Seven Seas", "dynamite": "Dynamite", "oni press": "Oni Press"}
 
 var languages = map[string]string{"english": "en", "eng": "en", "en": "en", "japanese": "ja", "jp": "ja", "jpn": "ja", "french": "fr", "german": "de", "spanish": "es", "italian": "it", "korean": "ko", "chinese": "zh", "dutch": "nl"}
@@ -84,11 +104,16 @@ func Parse(name string) Claim {
 	}
 	rest := downloadTail.ReplaceAllString(c.takeBrackets(base), "")
 	// A bracket taken out of a dotted name leaves a space that says nothing about how the name is written.
-	if !strings.Contains(bracketPattern.ReplaceAllString(base, ""), " ") {
-		rest = dotsToSpaces(rest)
+	written := strings.TrimSpace(bracketPattern.ReplaceAllString(base, ""))
+	joined := !strings.Contains(written, " ")
+	if joined {
+		rest = dotsToSpaces(volumeJoint.ReplaceAllString(rest, "$1 $2"))
 	}
 	rest = markerDot.ReplaceAllString(rest, "$1 $2")
 	rest = strings.Join(strings.Fields(strings.ReplaceAll(rest, "_", " ")), " ")
+	if joined {
+		rest = c.takeJoined(rest, strings.Contains(written, "_"))
+	}
 	rest, order, tailYear := c.takeShape(rest)
 	rest = c.takeTitleMarkers(rest)
 	c.Series = strings.Trim(rest, " -:–—")
@@ -129,6 +154,7 @@ func (c *Claim) takeShape(rest string) (_ string, order string, tailYear int) {
 			order = m[1]
 		}
 	}
+	rest = c.takeAffixes(rest, &tailYear)
 	if m := noIssue.FindStringSubmatch(rest); m != nil && (m[3][0] == '0' || tailYear > 0 || m[2]+m[4] != "") {
 		rest = strings.TrimSpace(m[1] + " " + m[2] + " #" + m[3])
 		if tailYear == 0 {
@@ -136,6 +162,45 @@ func (c *Claim) takeShape(rest string) (_ string, order string, tailYear int) {
 		}
 	}
 	return rest, order, tailYear
+}
+
+// takeJoined reads what only a name written without spaces does: a group after "_", a number after "-".
+func (c *Claim) takeJoined(rest string, underscored bool) string {
+	if underscored {
+		if m := joinedGroup.FindStringSubmatch(rest); m != nil && c.Group == "" {
+			rest, c.Group = strings.TrimSuffix(rest, " "+m[2]), m[2]
+		}
+	}
+	if m := hyphenNumber.FindStringSubmatch(rest); m != nil && !strings.Contains(rest, " ") {
+		rest = strings.Join(strings.Fields(m[1]+" "+strings.TrimSuffix(m[2], "-")+" "+m[3]), " ")
+	}
+	return strings.ReplaceAll(rest, "- ", " - ")
+}
+
+// takeAffixes takes off the counts, tags, year-named run and story title around an issue number.
+func (c *Claim) takeAffixes(rest string, tailYear *int) string {
+	rest = dashRange.ReplaceAllString(rest, "$1-$2")
+	rest = strings.NewReplacer(" – ", " - ", " — ", " - ").Replace(rest)
+	if m := countOf.FindStringSubmatch(rest); m != nil {
+		c.OfTotal, _ = strconv.Atoi(m[3])
+		rest = countOf.ReplaceAllString(rest, "$1$2$4")
+	}
+	if m := scanTags.FindStringSubmatch(rest); m != nil {
+		if strings.Contains(strings.ToLower(m[2]), "c2c") {
+			c.Source = "c2c"
+		}
+		rest = scanTags.ReplaceAllString(rest, "$1$3")
+	}
+	if m := yearVolume.FindStringSubmatch(rest); m != nil {
+		*tailYear, _ = strconv.Atoi(m[2])
+		rest = strings.TrimSpace(yearVolume.ReplaceAllString(rest, "$1$3"))
+	}
+	rest = issueWord.ReplaceAllString(rest, "$1#$2")
+	// After a chapter marker the words are the chapter's own, numbers included.
+	if !chapterPattern.MatchString(rest) {
+		rest = subtitle.ReplaceAllString(rest, "$1")
+	}
+	return rest
 }
 
 // dotsToSpaces turns the dots of a dotted release name into spaces, keeping a decimal such as "1.5".
@@ -181,6 +246,13 @@ func (c *Claim) classify(inner string) bool {
 	switch {
 	case yearBracket.MatchString(inner):
 		c.Year, _ = strconv.Atoi(inner)
+	case dateBracket.MatchString(inner):
+		// A bare year said elsewhere is the series'; a full date is the issue's.
+		if c.Year == 0 {
+			c.Year, _ = strconv.Atoi(dateBracket.FindStringSubmatch(inner)[1])
+		}
+	case volumeBracket.MatchString(inner):
+		c.Volume, _ = strconv.Atoi(volumeBracket.FindStringSubmatch(inner)[1])
 	case ofPattern.MatchString(inner):
 		c.OfTotal, _ = strconv.Atoi(ofPattern.FindStringSubmatch(inner)[1])
 	case pixelPattern.MatchString(inner):
@@ -232,7 +304,7 @@ func (c *Claim) takeTitleMarkers(rest string) string {
 	}
 	title, after := rest, ""
 	cut := len(rest)
-	for _, re := range []*regexp.Regexp{chapterPattern, volumePattern} {
+	for _, re := range []*regexp.Regexp{chapterPattern, volumePattern, tomePattern} {
 		if loc := re.FindStringIndex(rest); loc != nil && loc[0] < cut {
 			cut = loc[0]
 		}
@@ -247,6 +319,10 @@ func (c *Claim) takeTitleMarkers(rest string) string {
 			c.Volume, _ = strconv.Atoi(m[1])
 			c.VolumeEnd, _ = strconv.Atoi(m[2])
 			after = volumePattern.ReplaceAllString(after, " ")
+		}
+		if m := tomePattern.FindStringSubmatch(" " + strings.TrimSpace(after)); m != nil {
+			c.Volume, _ = strconv.Atoi(m[1])
+			after = tomePattern.ReplaceAllString(" "+strings.TrimSpace(after), " ")
 		}
 		after = strings.TrimSpace(after)
 		if c.IssueNumber == "" {
