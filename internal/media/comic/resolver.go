@@ -51,6 +51,8 @@ type Evidence struct {
 	Language string
 	// Numbers are the whole issue numbers the batch's files carry.
 	Numbers []int
+	// Shape says the names are of a single issue or of a collected book, "" where they say neither.
+	Shape string
 	// Files is how many files of the batch share this evidence, to weigh against a series' issue count.
 	Files int
 }
@@ -107,6 +109,7 @@ func EvidenceOf(info *comicinfo.Info, claims ...parsecomic.Claim) Evidence {
 			ev.Named = append(ev.Named, claim.Group)
 		}
 	}
+	ev.Shape = claimedShape(claims)
 	return ev
 }
 
@@ -375,7 +378,7 @@ func pick(found []Candidate, ev Evidence, preferred []string) (Candidate, float6
 	if widened, found := pickBeyondForeignYear(found, same, ev, preferred); found {
 		return widened, widenedConfidence(widened, ev), true
 	}
-	same = byPublisher(same, ev)
+	same = byShape(byPublisher(same, ev), ev)
 	same = edition.Narrow(same, func(c Candidate) string { return c.Language }, ev.Language, preferred)
 	same = edition.ExactSpelling(same, func(c Candidate) string { return c.Title }, ev.Series)
 	best := same[0]
@@ -433,7 +436,7 @@ func pickByIssue(found []Candidate, ev Evidence, preferred []string) (Candidate,
 			runs = append(runs, candidate)
 		}
 	}
-	runs = byPublisher(runs, ev)
+	runs = byShape(byPublisher(runs, ev), ev)
 	if len(runs) == 0 || severalRuns(runs) {
 		return Candidate{}, false
 	}
@@ -474,7 +477,7 @@ func pickOnlyRun(found []Candidate, ev Evidence, preferred []string) (Candidate,
 			titled = append(titled, candidate)
 		}
 	}
-	titled = edition.ExactSpelling(byPublisher(titled, ev), func(c Candidate) string { return c.Title }, ev.Series)
+	titled = edition.ExactSpelling(byShape(byPublisher(titled, ev), ev), func(c Candidate) string { return c.Title }, ev.Series)
 	if len(titled) == 0 || severalRuns(titled) {
 		return Candidate{}, 0, false
 	}

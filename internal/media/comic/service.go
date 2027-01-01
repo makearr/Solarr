@@ -75,7 +75,9 @@ type Candidate struct {
 	// Language is the edition's language (ISO 639-1, lower case), empty when the provider does not say.
 	Language string
 	// Stated is the language a source itself states, never the one Solarr assumes for a source.
-	Stated      string
+	Stated string
+	// Shape is shapeIssues or shapeCollected where the source's format or binding says which.
+	Shape       string
 	Year, Count int
 	// End is the last year the series came out, 0 while it runs or unsaid; Entries counts what a source lists of it, variants included.
 	End, Entries int
@@ -259,7 +261,7 @@ func (c *Candidate) fillFrom(other Candidate) {
 	}
 	c.Overview, c.Cover = firstNonEmpty(c.Overview, other.Overview), firstNonEmpty(c.Cover, other.Cover)
 	c.Publisher, c.Language = firstNonEmpty(c.Publisher, other.Publisher), firstNonEmpty(c.Language, other.Language)
-	c.Stated = firstNonEmpty(c.Stated, other.Stated)
+	c.Stated, c.Shape = firstNonEmpty(c.Stated, other.Stated), firstNonEmpty(c.Shape, other.Shape)
 	c.Year, c.Count = firstInt(c.Year, other.Year), firstInt(c.Count, other.Count)
 	c.End, c.Entries = firstInt(c.End, other.End), firstInt(c.Entries, other.Entries)
 	c.Adult = c.Adult || other.Adult
@@ -348,7 +350,7 @@ func (s Service) searchOne(ctx context.Context, key, kind, query string, all boo
 			if one.GCDID > 0 {
 				ids[ProviderGCD] = strconv.Itoa(one.GCDID)
 			}
-			out = append(out, Candidate{Title: one.Name, Publisher: one.Publisher, Overview: one.Summary, Year: one.YearBegan, Count: one.IssueCount, Language: "en", IDs: ids})
+			out = append(out, Candidate{Title: one.Name, Publisher: one.Publisher, Overview: one.Summary, Year: one.YearBegan, Count: one.IssueCount, Language: "en", Shape: shapeOf(one.Type, ""), IDs: ids})
 		}
 	case settings.ComicSourceGCD:
 		if s.GCD == nil || isMangaKind(kind) {
@@ -364,7 +366,7 @@ func (s Service) searchOne(ctx context.Context, key, kind, query string, all boo
 		failure = err
 		for _, one := range found {
 			stated := strings.ToLower(strings.TrimSpace(one.Language))
-			out = append(out, Candidate{Title: one.Name, Publisher: one.Publisher, Year: one.YearBegan, End: one.YearEnded, Entries: one.IssueCount, Language: stated, Stated: stated, IDs: map[string]string{ProviderGCD: strconv.Itoa(one.ID)}})
+			out = append(out, Candidate{Title: one.Name, Publisher: one.Publisher, Year: one.YearBegan, End: one.YearEnded, Entries: one.IssueCount, Language: stated, Stated: stated, Shape: shapeOf(one.Format, one.Binding), IDs: map[string]string{ProviderGCD: strconv.Itoa(one.ID)}})
 		}
 	case settings.TVSourceAniList:
 		if s.AniList == nil || !isMangaKind(kind) {

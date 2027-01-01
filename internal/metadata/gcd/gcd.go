@@ -95,6 +95,8 @@ type Series struct {
 	IssueCount int
 	// Format is GCD's "publishing format" ("was ongoing series", "was limited series"...).
 	Format string
+	// Binding is how its issues are bound ("saddle-stitched", "trade paperback"...).
+	Binding string
 	// Issues are the issues as version 1 lists them with a series, variants included.
 	Issues []IssueRef
 }
@@ -123,6 +125,7 @@ type rankedSeriesJSON struct {
 	Country    string `json:"country"`
 	Language   string `json:"language"`
 	Format     string `json:"publishing_format"`
+	Binding    string `json:"binding"`
 	YearBegan  int    `json:"year_began"`
 	YearEnded  int    `json:"year_ended"`
 	IssueCount int    `json:"issue_count"`
@@ -159,6 +162,7 @@ type seriesJSON struct {
 	Country     string   `json:"country"`
 	Language    string   `json:"language"`
 	Format      string   `json:"publishing_format"`
+	Binding     string   `json:"binding"`
 	YearBegan   int      `json:"year_began"`
 	YearEnded   int      `json:"year_ended"`
 	Active      []string `json:"active_issues"`
@@ -199,17 +203,19 @@ func idOf(address string) int {
 
 func (s rankedSeriesJSON) series() Series {
 	return Series{ID: s.ID, Name: s.Name, Country: s.Country, Language: s.Language, YearBegan: s.YearBegan, YearEnded: s.YearEnded,
-		Publisher: s.Publisher.Name, IssueCount: s.IssueCount, Format: s.Format}
+		Publisher: s.Publisher.Name, IssueCount: s.IssueCount, Format: s.Format, Binding: s.Binding}
 }
 
 // series counts each number once: version 1 lists variants among the issues, told apart by a bracket after the number.
 func (s seriesJSON) series() Series {
-	out := Series{ID: idOf(s.APIURL), Name: s.Name, Country: s.Country, Language: s.Language, YearBegan: s.YearBegan, YearEnded: s.YearEnded, Format: s.Format}
+	out := Series{ID: idOf(s.APIURL), Name: s.Name, Country: s.Country, Language: s.Language, YearBegan: s.YearBegan, YearEnded: s.YearEnded, Format: s.Format, Binding: s.Binding}
 	numbers := map[string]bool{}
 	for i, address := range s.Active {
 		ref := IssueRef{ID: idOf(address)}
 		if i < len(s.Descriptors) {
 			number, _, _ := strings.Cut(s.Descriptors[i], "[")
+			// A collected book is listed with its title after the number.
+			number, _, _ = strings.Cut(number, " - ")
 			ref.Number = strings.TrimSpace(number)
 		}
 		if ref.Number == "" || !numbers[ref.Number] {

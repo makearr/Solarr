@@ -132,7 +132,7 @@ func (c comicSpec) Wanted(ctx context.Context, item librarydb.DesiredItem, only 
 		}
 	}
 	w.single = listed == 1
-	w.volumes = !w.manga && volumeTitled(detail.Episodes)
+	w.volumes = !w.manga && (volumeTitled(detail.Episodes) || collectedFormat(detail.Summary.Fields[FieldFormat]))
 	return w, len(w.missing) > 0, nil
 }
 

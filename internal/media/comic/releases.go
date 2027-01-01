@@ -140,8 +140,9 @@ func (m Module) ReleasesOfWeek(ctx context.Context, categoryID int64, year, week
 	if err := m.markHeld(ctx, categoryID, out.Items, candidates, titles); err != nil {
 		return media.ReleaseWeek{}, err
 	}
+	// Issues of no stated publisher are the week's magazines and small press: last.
 	slices.SortStableFunc(out.Items, func(a, b media.ReleasedItem) int {
-		return cmp.Or(cmp.Compare(strings.ToLower(a.Publisher), strings.ToLower(b.Publisher)), cmp.Compare(titleKey(a.Title), titleKey(b.Title)), cmp.Compare(a.Number, b.Number))
+		return cmp.Or(cmp.Compare(min(len(b.Publisher), 1), min(len(a.Publisher), 1)), cmp.Compare(strings.ToLower(a.Publisher), strings.ToLower(b.Publisher)), cmp.Compare(titleKey(a.Title), titleKey(b.Title)), cmp.Compare(a.Number, b.Number))
 	})
 	return out, nil
 }

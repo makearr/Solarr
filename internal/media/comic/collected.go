@@ -42,6 +42,11 @@ func volumeOf(claim parsecomic.Claim) []int {
 	return numbers
 }
 
+// collectedFormat says a series' stored format is of collected books, whatever their titles.
+func collectedFormat(format string) bool {
+	return format == FormatTradePaperbck || format == FormatHardcover || format == FormatOmnibus || format == FormatGraphicNovel
+}
+
 // collectedParts are the issues a file's volume number names in a series whose issues are its volumes; none otherwise.
 func (s Service) collectedParts(ctx context.Context, categoryID, workID int64, claims []parsecomic.Claim) []library.PartKey {
 	var numbers []int
@@ -58,7 +63,7 @@ func (s Service) collectedParts(ctx context.Context, categoryID, workID int64, c
 		s.warn("volumes", strconv.FormatInt(workID, 10), err)
 		return nil
 	}
-	if !volumeTitled(detail.Episodes) {
+	if !volumeTitled(detail.Episodes) && !collectedFormat(detail.Summary.Fields[FieldFormat]) {
 		return nil
 	}
 	keys := make([]library.PartKey, 0, len(numbers))

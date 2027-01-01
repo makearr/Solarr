@@ -325,6 +325,10 @@ func (s Sources) askGCD(ctx context.Context, series *Series, hint Hint) {
 	series.IDs[ProviderGCD] = strconv.Itoa(held.ID)
 	series.fill(held.Name, held.Publisher, "", "", held.YearBegan, held.YearEnded)
 	series.Sources = append(series.Sources, settings.ComicSourceGCD)
+	// A collected series' issues are its volumes, which is what places a "v01".
+	if series.Format == "" && shapeOf(held.Format, held.Binding) == shapeCollected {
+		series.Format = FormatTradePaperbck
+	}
 	if len(series.Parts) == 0 {
 		series.mergeParts(s.gcdIssues(ctx, held, hint.Held))
 	}

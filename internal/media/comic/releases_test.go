@@ -88,7 +88,7 @@ func TestAWeeksListGroupsAPublishersSpellingsAndMarksWhatIsHeld(t *testing.T) {
 	}
 	held, other := item("Acme Comics", "Harbour Lights", "4", "600"), item("Acme Comics", "Harbour Lights", "1", "601")
 	held.WorkID, other.SameName = added.WorkID, true
-	want := media.ReleaseWeek{Source: "comics.org", Items: []media.ReleasedItem{item("", "Salt Road", "1", "602"), other, held}}
+	want := media.ReleaseWeek{Source: "comics.org", Items: []media.ReleasedItem{other, held, item("", "Salt Road", "1", "602")}}
 	if err != nil || !reflect.DeepEqual(got, want) {
 		t.Fatalf("week = %+v, %v", got, err)
 	}

@@ -108,7 +108,12 @@ Names are read (`internal/identify/parsecomic`) in the shapes releases and colle
 ## Collected editions
 
 A comics series whose every issue is titled as the volume of its number ("Volume 2", "Book 2", "Tome 2") is read by
-volume too: `Title v02` is its issue 2, in a search, a scan and an import.
+volume too: `Title v02` is its issue 2, in a search, a scan and an import. So is a series comics.org lists as collected
+books, whatever its issues are titled.
+
+comics.org keeps the single issues and the collected books of a title as two series of one name. Where its publishing
+format or binding says which is which, a plain issue number takes the issues, and `v01`, TPB, Omnibus or Collected takes
+the collected series; a series saying neither stays in the choice.
 
 `part_coverage(covering_part_id, covered_part_id, source)` says a held part stands for another: a trade paperback (its own work with a `whole` part) for the issues it collects. A row counts only while the covering part has a file on disk. With the library setting on, a covered issue is not searched for; the series page shows it as held in the edition (`in_edition` on a part). Rows are filled by a provider or by hand (`library.Coverage.Replace`; source `hand` is never replaced by a provider). The edition's page has a **Covers** dialog (`GET`/`PUT /works/{id}/coverage`, administrator): find a series, pick a range of its parts, save; provider rows show but are read only. A Format filter on the library list (trade paperback, omnibus, ...) is the Trades view. Not built: Metron's reprint data filling rows.
 
@@ -160,7 +165,8 @@ soon a series is seen depends on comics.org's volunteers.
 ## Weekly releases
 
 Calendar > Pull list lists what comics.org has as on sale in the ISO week shown, by publisher (the indicia publisher
-without its legal ending, else the cover mark), one line per series and number, variants left out. Add takes the series
+without its legal ending, else the cover mark), those of no stated publisher last, one line per series and number,
+variants left out. The week's answer states no language, so the list is not filtered by the library's. Add takes the series
 from comics.org by its id; a series of the same name held under another source's id is said so.
 
 The source is the keyless `v2/issues/?on_sale_iso_week=` of comics.org (CC BY-SA 4.0), one request for every 200 issues,

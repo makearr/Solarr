@@ -55,9 +55,9 @@ func (s *site) RoundTrip(request *http.Request) (*http.Response, error) {
 		 "page_count":"32.000","rating":"Teen","variant_of":null},{"id":7002,"number":" 1","page_count":null,"variant_of":7001}]}`
 	case strings.HasPrefix(path, "/api/series/name/"):
 		body = `{"next":null,"results":[{"api_url":"https://www.comics.org/api/series/500/?format=json","name":"Night Harbor","country":"us","language":"en",
-		 "year_began":2019,"year_ended":2021,"publishing_format":"was limited series","publisher":"https://www.comics.org/api/publisher/9/?format=json",
+		 "year_began":2019,"year_ended":2021,"publishing_format":"was limited series","binding":"saddle-stitched","publisher":"https://www.comics.org/api/publisher/9/?format=json",
 		 "active_issues":["https://www.comics.org/api/issue/7001/?format=json","https://www.comics.org/api/issue/7002/?format=json","https://www.comics.org/api/issue/7003/?format=json"],
-		 "issue_descriptors":["1","1 [Second Cover]","2"]}]}`
+		 "issue_descriptors":["1 - Dawn [First Printing]","1 - Dawn [Second Printing]","2"]}]}`
 	case path == "/api/series/500/":
 		body = `{"api_url":"https://www.comics.org/api/series/500/?format=json","name":"Night Harbor","year_began":2019,"year_ended":null,
 		 "publisher":"https://www.comics.org/api/publisher/9/?format=json","active_issues":["https://www.comics.org/api/issue/7001/?format=json"],"issue_descriptors":["1"]}`
@@ -93,6 +93,7 @@ func TestVersion1SearchCountsEachNumberOnce(t *testing.T) {
 	c, _, _ := newClient()
 	series, more, err := c.SearchSeries(t.Context(), "Night Harbor", 1)
 	want := harbor
+	want.Binding = "saddle-stitched"
 	want.IssueCount, want.Issues = 2, []gcd.IssueRef{{ID: 7001, Number: "1"}, {ID: 7002, Number: "1"}, {ID: 7003, Number: "2"}}
 	if err != nil || more || !reflect.DeepEqual(series, []gcd.Series{want}) {
 		t.Fatalf("series = %+v more=%v err=%v", series, more, err)
