@@ -367,7 +367,7 @@ type Config struct {
 	Calendar CalendarReader
 	// ReleaseWeeks lists a week's releases; nil answers 503.
 	ReleaseWeeks ReleaseWeekReader
-	ArrSync  ArrSync
+	ArrSync      ArrSync
 	// MediaServerClients builds the client of a media server connection; nil leaves testing one unavailable.
 	MediaServerClients MediaServerClients
 	// AfterMediaServerDelete drops what is queued or stored for a deleted connection; nil does nothing.

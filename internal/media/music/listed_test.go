@@ -56,7 +56,10 @@ func TestAListLimitedToTheIdentifiedLibraryIsRead(t *testing.T) {
 	lists := oneLibrarys{listedNames{"person:" + library.AliasKey("The Wardens"): {{Name: "Lantern Wardens"}}}}
 	for categoryID, want := range map[int64]int{7: 2, 8: 1} {
 		asked := 0
-		search := func(context.Context, string, string) ([]musicbrainz.ReleaseGroupMatch, error) { asked++; return nil, nil }
+		search := func(context.Context, string, string) ([]musicbrainz.ReleaseGroupMatch, error) {
+			asked++
+			return nil, nil
+		}
 		if _, err := music.SearchListed(musicbrainz.ForLibrary(t.Context(), categoryID), lists, "The Wardens", "Harbour Nights", search); err != nil {
 			t.Fatal(err)
 		}

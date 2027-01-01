@@ -42,7 +42,7 @@ type Evidence struct {
 	// Named are the folder and bracket words that may be the publisher, read only where the file names none.
 	Named []string
 	house house
-	Year    int
+	Year  int
 	// Localized is the series' name in another language, as the file's metadata says it.
 	Localized string
 	// SeriesWithYear is the series name read with its year-like last word, when Year came from that word.
