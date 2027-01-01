@@ -351,3 +351,9 @@ func TestRun_ASecondSetSplitsAndItsCopyFollowsItsOriginal(t *testing.T) {
 		t.Errorf("second set = %v, want x, y and the third track", got)
 	}
 }
+
+func TestDiscNumber_ATitleAfterAComma(t *testing.T) {
+	if number, ok := inspect.DiscNumber("CD 2, 08-24-1969"); !ok || number != 2 {
+		t.Errorf("DiscNumber = %d, %t; want disc 2", number, ok)
+	}
+}
