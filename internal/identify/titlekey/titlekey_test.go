@@ -45,6 +45,8 @@ func TestSameButForForm(t *testing.T) {
 		"movie as the name":   {"The Movie", "Quarry Lane", false},
 		"not at the end":      {"The Series of Quarry", "Quarry", false},
 		"movie without a the": {"Scary Movie", "Scary", false},
+		"the movie mid-title": {"Quarry Lane The Movie Deep Water", "Quarry Lane: Deep Water", true},
+		"another subtitle":    {"Quarry Lane The Movie Deep Water", "Quarry Lane: Dry Land", false},
 	} {
 		if got := SameButForForm(test.a, test.b); got != test.same {
 			t.Errorf("%s: same = %t, want %t", name, got, test.same)

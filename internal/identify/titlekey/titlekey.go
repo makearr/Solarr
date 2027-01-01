@@ -88,8 +88,11 @@ func WithoutForm(title string) string {
 	return title
 }
 
+// midForm is "The Movie" said before a subtitle ("Saga The Movie Subtitle").
+var midForm = regexp.MustCompile(`(?i)\bthe[ ._]+movie\b[\s:._\-–]+`)
+
 // SameButForForm says two titles differ only in what form they say the work is.
 func SameButForForm(a, b string) bool {
-	left, right := Fold(WithoutForm(a), WordsNoArticle), Fold(WithoutForm(b), WordsNoArticle)
+	left, right := Fold(WithoutForm(midForm.ReplaceAllString(a, "")), WordsNoArticle), Fold(WithoutForm(midForm.ReplaceAllString(b, "")), WordsNoArticle)
 	return left != "" && left == right
 }

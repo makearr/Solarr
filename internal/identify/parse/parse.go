@@ -167,6 +167,13 @@ func collapseSpaces(s string) string {
 	return strings.Join(strings.Fields(s), " ")
 }
 
+var (
+	// packWordRe is the scene's word for a box set, which no album is titled with; "Box Set" in two words may be one.
+	packWordRe = regexp.MustCompile(`(?i)[ ._-]boxset(?:[ ._]\d{1,3})?\b`)
+	// formatListRe is a closing list of what a folder holds ("- FLAC & MP3 files plus the film").
+	formatListRe = regexp.MustCompile(`(?i)\s-\s+(?:flac|mp3)\s*(?:&|\+|and)\s*(?:flac|mp3)\b.*$`)
+)
+
 // Parse decides what a release name identifies and claims: reject hashed junk, drop the extension, strip noise regexes, normalise an air date, extract the group, then segment artist/album (ATTRIBUTION.md says why).
 func Parse(title string) Result {
 	return parseTitle(title, "")
@@ -180,6 +187,8 @@ func AlbumText(artist, rest string) Result {
 
 // parseTitle is Parse; a non-empty knownArtist says title holds only the album text after that artist.
 func parseTitle(title, knownArtist string) Result {
+	// A folder saved from a web page keeps the ampersand's code; indexer titles arrive decoded.
+	title = strings.ReplaceAll(title, "&amp;", "&")
 	releaseTitle := removeFileExtension(title)
 	extension := strings.ToLower(strings.TrimPrefix(title[len(releaseTitle):], "."))
 	releaseTitle = bitDepthSpelledRe.ReplaceAllString(releaseTitle, "${1}bit")
@@ -197,6 +206,8 @@ func parseTitle(title, knownArtist string) Result {
 		groupSource = releaseTitle
 	}
 	group := extractReleaseGroup(groupSource)
+	releaseTitle = packWordRe.ReplaceAllString(releaseTitle, "")
+	releaseTitle = formatListRe.ReplaceAllString(releaseTitle, "")
 	properRepack := isProperRepack(releaseTitle)
 
 	simple := simpleTitleRe.ReplaceAllString(releaseTitle, "")
