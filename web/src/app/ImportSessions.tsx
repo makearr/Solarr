@@ -1,6 +1,5 @@
-import { ItemPath } from "./ItemPath";
 import { useRef, useState } from "react";
-import { useNavigate, useSearch } from "@tanstack/react-router";
+import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Ban, ChevronDown, ChevronRight, Undo2, X } from "lucide-react";
 import { useVirtualizer } from "@tanstack/react-virtual";
@@ -16,6 +15,7 @@ import { Button } from "@/ui/Button";
 import { Dialog } from "@/ui/Dialog";
 import { inputStyle } from "@/ui/form";
 import { IdentificationCandidates } from "./IdentificationCandidates";
+import { identifiedUnits, reasonText, reasonTitle, waitingHaveLibraries } from "./importReason";
 import { ImportBulkBar, MonitorSelect, isSelected, NOTHING_SELECTED, toggleSelected, type UnitSelection } from "./ImportBulkBar";
 import { IdentifyAs, type IdentityChoice, queryFromPath } from "./IdentifyAs";
 import { ImportMatcher } from "./ImportMatcher";
@@ -361,7 +361,7 @@ function SessionRow({
       {session.category_id === undefined && session.state !== "REVERTED" && (session.units_unassigned ?? 0) > 0 && (
         <AssignCategory sessionId={session.id} />
       )}
-      {FINISHED_STATES.has(session.state) && session.units_queued > 0 && session.category_id !== undefined && (
+      {FINISHED_STATES.has(session.state) && session.units_queued > 0 && waitingHaveLibraries(session) && (
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
@@ -476,9 +476,6 @@ export function UnitList({ sessionId }: { sessionId: number }) {
   // "Place all identified" (asked 2026-09-30): every waiting unit matched at or above the import's own
   // confidence; the uncertain ones stay for review.
   const threshold = importSettings.data?.auto_commit_confidence ?? 0.9;
-  const identified = shown.filter(
-    (unit) => unit.decision === "QUEUE" && (unit.candidates?.length ?? 0) > 0 && unit.confidence >= threshold,
-  );
   const placeAll = useMutation({
     meta: { handlesErrors: true },
     // One bulk placing: a unit that cannot be placed says why on itself and the rest still go.
@@ -503,6 +500,7 @@ export function UnitList({ sessionId }: { sessionId: number }) {
     setRowMonitors(new Map());
   };
   const held = shown.filter((unit) => unit.decision === "QUEUE" && unit.reason !== "IDENTIFYING" && unit.reason !== "UNPAIRED");
+  const identified = identifiedUnits(held, threshold);
   const scrollRef = useRef<HTMLDivElement>(null);
   const rows = useVirtualizer({
     count: shown.length, getScrollElement: () => scrollRef.current, estimateSize: () => 72, overscan: 8,
@@ -626,54 +624,6 @@ function describeTransfer(methods: { method: TransferMethod; files: number }[]):
   return methods.map((m) => `${m.files} ${TRANSFER_PAST[m.method]}`).join(", ");
 }
 
-function reasonText(reason: string): string {
-  if (reason === "LEARNED") return t("importSessions.matchesCorrection");
-  if (reason === "UNPAIRED") return t("importSessions.leftUnpaired");
-  if (reason === "DISMISSED") return t("importSessions.dismissedUnpaired");
-  if (reason === "TRACK_FILLED") return t("importSessions.trackFilled");
-  if (reason === "NOT_PLACED") return t("importSessions.notPlaced");
-  const unreadable = /^ARCHIVE_UNREADABLE: (.*)$/s.exec(reason);
-  if (unreadable) return t("importSessions.archiveUnreadable", { detail: unreadable[1]! });
-  const silent = /^SOURCE_SILENT\|([^|]*)\|(.*)$/.exec(reason);
-  if (silent) {
-    const source = silent[1]!;
-    return silent[2]
-      ? t("importSessions.sourceSilentUntil", { source, time: new Date(silent[2]).toLocaleString() })
-      : t("importSessions.sourceSilent", { source });
-  }
-  const refused = /^REFUSED\|([a-z_]+)\|(.*)$/s.exec(reason);
-  if (refused) return refusalText(refused[1]!, refused[2]!);
-  if (reason.startsWith("LEFT|")) return leftText(reason.slice(5));
-  return reason;
-}
-
-/** The files a placed unit left in the source, each with why. */
-function leftText(listed: string): string {
-  const left = JSON.parse(listed) as { file: string; reason: keyof typeof LEFT_REASON }[];
-  return t("importSessions.leftFiles", { files: left.map((one) => `${one.file} (${t(LEFT_REASON[one.reason])})`).join(", ") });
-}
-
-const LEFT_REASON = {
-  identical: "importSessions.leftIdentical", forced_dropped: "importSessions.leftForced", hearing_dropped: "importSessions.leftHearing",
-  hearing_unused: "importSessions.leftHearingUnused", normal_unused: "importSessions.leftNormalUnused",
-  unnumbered: "importSessions.leftUnnumbered", numbering_unclear: "importSessions.leftUnclear", not_listed: "importSessions.leftNotListed",
-  already_held: "importSessions.leftHeld", refused: "importSessions.leftRefused",
-} as const;
-
-/** Why placing several units at once could not take this one. */
-function refusalText(kind: string, detail: string): string {
-  if (kind === "nothing_new") return t("importSessions.refusedNothingNew");
-  if (kind === "taken") return t("importSessions.refusedTaken", { path: detail });
-  if (kind === "other_type") return t("importSessions.refusedOtherType", { title: detail });
-  if (kind === "no_candidate") return t("importSessions.refusedNoCandidate");
-  if (kind === "weak_guess") return t("importSessions.refusedWeakGuess");
-  if (kind === "blocked") return t("importSessions.refusedBlocked");
-  if (kind === "no_root") return t("importSessions.refusedNoRoot");
-  if (kind === "changed") return t("importSessions.refusedChanged");
-  if (kind === "rules") return t("importSessions.refusedRules", { detail });
-  return t("importSessions.refusedFailed", { detail });
-}
-
 function UnitRow({ sessionId, unit, categoryId: sessionCategoryId, selected, onSelect, monitor, onMonitor }: {
   sessionId: number;
   unit: ImportUnit;
@@ -770,13 +720,15 @@ function UnitRow({ sessionId, unit, categoryId: sessionCategoryId, selected, onS
           ) : (
             <ChevronRight aria-hidden className="size-3.5 shrink-0 text-ink-muted" />
           )}
-          {unit.work_id == null && <span className="min-w-0 break-all font-mono text-ink">{unit.rel_path || unit.file_name || t("importSessions.thisFolder")}</span>}
+          <span className="min-w-0 break-all font-mono text-ink">{unit.rel_path || unit.file_name || t("importSessions.thisFolder")}</span>
         </button>
         <span className="flex min-w-0 flex-wrap items-center gap-1.5">
-          {/* A placed unit's path leads to its item, so it stands outside the row's expand button. */}
-          {unit.work_id != null && <ItemPath workId={unit.work_id} path={unit.rel_path || unit.file_name || t("importSessions.thisFolder")} className="min-w-0 break-all font-mono text-ink" />}
           {/* A person chose among several episodes: the first guess is not necessarily what was placed. */}
-          {matchedAlbum(unit) && !(unit.decision === "COMMIT" && partChoices.length > 0) && <span className="min-w-0 break-words text-ink">{matchedAlbum(unit)}</span>}
+          {unit.work_id != null ? (
+            <MatchedWork workId={unit.work_id} guess={unit.decision === "COMMIT" && partChoices.length > 0 ? undefined : matchedAlbum(unit)} />
+          ) : (
+            matchedAlbum(unit) && !(unit.decision === "COMMIT" && partChoices.length > 0) && <span className="min-w-0 break-words text-ink">{matchedAlbum(unit)}</span>
+          )}
           <ShapeBadge shape={unit.shape} />
           <DecisionBadge decision={unit.decision} identifying={unit.reason === "IDENTIFYING"} waiting={unit.decision === "COMMIT" && unit.work_id == null} />
           <span className="text-ink-muted">
@@ -804,7 +756,7 @@ function UnitRow({ sessionId, unit, categoryId: sessionCategoryId, selected, onS
         <span className="text-ink-muted">{unit.quality}</span>
         <span className="text-ink-muted">{unit.languages?.join(", ")}</span>
         <span className="flex min-w-0 flex-col break-words text-ink-muted">
-          {unit.reason && unit.reason !== "IDENTIFYING" && <span>{reasonText(unit.reason)}</span>}
+          {unit.reason && unit.reason !== "IDENTIFYING" && <span title={reasonTitle(unit.reason)}>{reasonText(unit.reason)}</span>}
           {clearLeadOf(unit) && <span>{t("importSessions.clearLead", clearLeadOf(unit)!)}</span>}
           {(unit.transfer_methods?.length ?? 0) > 0 && <span>{describeTransfer(unit.transfer_methods!)}</span>}
         </span>
@@ -943,6 +895,22 @@ function UnitRow({ sessionId, unit, categoryId: sessionCategoryId, selected, onS
         </div>
       )}
     </div>
+  );
+}
+
+/** The item a unit was matched to, linked: by the name it was matched under, else by its own title. */
+function MatchedWork({ workId, guess }: { workId: number; guess?: string }) {
+  const work = useQuery({
+    queryKey: ["work", workId],
+    enabled: guess === undefined,
+    queryFn: () => ok(api.GET("/works/{id}", { params: { path: { id: workId } } })),
+  });
+  const title = guess ?? work.data?.title;
+  if (!title) return null;
+  return (
+    <Link to="/works/$id" params={{ id: String(workId) }} className="min-w-0 break-words text-ink hover:text-accent hover:underline">
+      {title}
+    </Link>
   );
 }
 

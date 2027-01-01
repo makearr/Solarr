@@ -110,6 +110,10 @@ the folder are left alone.
 
 All three need the folder to have a library: its session's, or the one Best match sent it to.
 
+**Place all identified** takes every waiting entry matched at or above the import's confidence, whether to a search
+result or to something the library already holds. **Commit all held** is offered on a Best match import too, once
+every waiting entry has a library. An entry the import rules refuse says which rules.
+
 In a TV library the episodes are read from the file names (`S01E02`, an air date, an absolute number). A series
 the library does not hold yet is added first, and a file for an episode the library already has is left where it
 is. **Commit anyway** on a held TV folder places it as its best guess only when that guess is at least 75% sure;
