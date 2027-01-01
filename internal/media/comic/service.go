@@ -76,6 +76,8 @@ type Candidate struct {
 	End, Entries int
 	Adult        bool
 	IDs          map[string]string
+	// house is what Publisher is also known as, looked up before a pick.
+	house house
 }
 
 // Search looks a title up at every provider of the library's order, one candidate per series: a provider that names

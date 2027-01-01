@@ -41,7 +41,9 @@ A scan reads each archive (cbz, cbr, cb7, cbt, pdf) once: page count, median pag
    a file's ComicInfo `Format` says annual, special or collected, and `LocalizedSeries` is a second name to find the
    held series by;
 2. a held series whose title or alias is the name in the file, folder or parent folder, with a year that agrees (within one);
-3. a provider search; one series of that title is added at the 0.90 threshold (a year or publisher that agrees lifts it),
+3. a provider search; one series of that title is added at the 0.90 threshold (a year or publisher that agrees lifts it; a publisher agrees
+   by its name without "Comics", "Publishing", "Entertainment", "Press" or "Media", by a short form or imprint the alias
+   lists know, or by ComicInfo's `Imprint`),
    two series of one title and no year to tell them apart are not guessed between.
 
 Anything below the threshold waits in Review with the candidates. A series added by a scan is unmonitored: its files, not

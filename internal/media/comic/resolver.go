@@ -37,7 +37,10 @@ type Evidence struct {
 	IDs map[string]string
 	// Series and Year are the series the evidence names; Publisher narrows a title shared by several.
 	Series, Publisher string
-	Year              int
+	// Imprint is ComicInfo's, and house is what Publisher and Imprint are also known as.
+	Imprint string
+	house   house
+	Year    int
 	// Localized is the series' name in another language, as the file's metadata says it.
 	Localized string
 	// SeriesWithYear is the series name read with its year-like last word, when Year came from that word.
@@ -70,6 +73,7 @@ func EvidenceOf(info *comicinfo.Info, claims ...parsecomic.Claim) Evidence {
 			}
 		}
 		ev.Series, ev.Publisher, ev.Year = info.Series, info.Publisher, firstInt(info.Volume, info.Year)
+		ev.Imprint = info.Imprint
 		ev.Language, ev.Localized = info.Language, info.LocalizedSeries
 		if ev.Year < 1900 {
 			ev.Year = info.Year
@@ -257,6 +261,7 @@ func (r Resolver) Resolve(ctx context.Context, categoryID int64, ev Evidence) (w
 	if r.Languages != nil {
 		preferred = r.Languages(categoryID)
 	}
+	found, ev = r.withHouses(ctx, found, ev)
 	picked, confidence, ok := pick(found, ev, preferred)
 	if ok && model.AcceptsFolderMatch(confidence, r.Threshold) {
 		if id, named := r.seriesByIDs(ctx, picked.IDs, Hint{Title: picked.Title, Year: picked.Year}, confidence); id != 0 || named != nil {
@@ -351,7 +356,7 @@ func pick(found []Candidate, ev Evidence, preferred []string) (Candidate, float6
 		same = capable
 	} else if best, ok := pickByIssue(found, ev, preferred); ok {
 		confidence := titleOnlyConfidence
-		if ev.Publisher != "" && sameTitle(best.Publisher, ev.Publisher) {
+		if ev.publisherAgrees(best) {
 			confidence += publisherBonus
 		}
 		return best, confidence, true
@@ -369,7 +374,7 @@ func pick(found []Candidate, ev Evidence, preferred []string) (Candidate, float6
 	if ev.Year != 0 && best.Year != 0 {
 		confidence += yearAgreesBonus
 	}
-	if ev.Publisher != "" && sameTitle(best.Publisher, ev.Publisher) {
+	if ev.publisherAgrees(best) {
 		confidence += publisherBonus
 	}
 	if severalRuns(same) {
@@ -442,7 +447,7 @@ func severalRuns(same []Candidate) bool {
 			ids[provider] = id
 		}
 		for _, other := range same[:index] {
-			if !yearsAgree(candidate.Year, other.Year) || (candidate.Publisher != "" && other.Publisher != "" && !sameTitle(candidate.Publisher, other.Publisher)) {
+			if !yearsAgree(candidate.Year, other.Year) || (candidate.Publisher != "" && other.Publisher != "" && !sameHouse(candidate.published(), other.published())) {
 				return true
 			}
 		}
@@ -495,7 +500,7 @@ func widenedConfidence(c Candidate, ev Evidence) float64 {
 	if numbersFit(ev.Numbers, c.Count) {
 		confidence += lesserSignal
 	}
-	if ev.Publisher != "" && sameTitle(c.Publisher, ev.Publisher) {
+	if ev.publisherAgrees(c) {
 		confidence += lesserSignal
 	}
 	return confidence
