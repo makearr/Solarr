@@ -29,8 +29,9 @@ func (s Service) otherTitles(ctx context.Context, candidate Candidate) []string 
 }
 
 // refit scores the hits again by their titles in other languages. A hit raised that way stays unsure where its listed
-// title is another hit's too, or carries a country or year the name lacks.
-func (c Resolver) refit(ctx context.Context, candidates []Candidate, guess FolderGuess, offered []model.Identification) {
+// title is another hit's too, or carries a country or year the name lacks. The answer is the one series another title
+// alone names, if there is one.
+func (c Resolver) refit(ctx context.Context, candidates []Candidate, guess FolderGuess, offered []model.Identification) (Candidate, bool) {
 	var listed []Candidate
 	for _, candidate := range candidates {
 		if candidate.TVDBID != 0 || candidate.TMDBID != 0 {
@@ -41,8 +42,8 @@ func (c Resolver) refit(ctx context.Context, candidates []Candidate, guess Folde
 	for i := range offered {
 		before[i] = offered[i].Fit.Score
 	}
-	match.Refit(claimOf(guess), offered, func(i int) match.Facts { return listingOf(listed[i]) },
-		func(i int) []string { return c.Service.otherTitles(ctx, listed[i]) })
+	listing := func(i int) match.Facts { return listingOf(listed[i]) }
+	named := match.Refit(claimOf(guess), offered, listing, func(i int) []string { return c.Service.otherTitles(ctx, listed[i]) })
 	bare := func(title string) string { return parsetv.CleanTitle(trailingBrackets.ReplaceAllString(title, "")) }
 	for i := range offered {
 		if offered[i].Fit.Score <= before[i] {
@@ -58,4 +59,9 @@ func (c Resolver) refit(ctx context.Context, candidates []Candidate, guess Folde
 			offered[i].Fit.Unsure = true
 		}
 	}
+	only, ok := match.SoleNamesake(claimOf(guess), offered, listing, named)
+	if !ok {
+		return Candidate{}, false
+	}
+	return listed[only], true
 }

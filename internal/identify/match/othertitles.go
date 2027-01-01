@@ -13,13 +13,14 @@ import (
 const askedForTitles = 3
 
 // Refit scores the provider's first and the best few candidates again with the other titles their provider knows, when no listed title settles
-// it: a name in another language matches none of the titles a search answers with. found[i].Fit is listing(i)'s.
-func Refit(claim Facts, found []model.Identification, listing func(int) Facts, others func(int) []string) {
+// it: a name in another language matches none of the titles a search answers with. found[i].Fit is listing(i)'s, and the
+// answer is the candidates that one of their other titles names as the claim does.
+func Refit(claim Facts, found []model.Identification, listing func(int) Facts, others func(int) []string) []int {
 	var ask []int
 	for i := range found {
 		fit := found[i].Fit
 		if fit.Contradiction == "" && fit.Score >= model.ClearLeadFloor {
-			return
+			return nil
 		}
 		// Another title does not move the year.
 		if fit.Contradiction != "year" {
@@ -35,12 +36,14 @@ func Refit(claim Facts, found []model.Identification, listing func(int) Facts, o
 			ranked = append(ranked, i)
 		}
 	}
+	var named []int
 	for _, i := range ranked {
 		// Among dozens of translations one is near any name by chance, so only one that is the name counts.
 		names := slices.DeleteFunc(others(i), func(name string) bool { return !claims(claim, name) })
 		if len(names) == 0 {
 			continue
 		}
+		named = append(named, i)
 		listed := listing(i)
 		listed.Titles = append(slices.Clone(listed.Titles), names...)
 		if fit := Fit(claim, listed); fit.Score > found[i].Fit.Score {
@@ -49,6 +52,25 @@ func Refit(claim Facts, found []model.Identification, listing func(int) Facts, o
 			found[i].Fit = fit
 		}
 	}
+	return named
+}
+
+// SoleNamesake is the one candidate that another title names as the claim does, where no other candidate is named so by
+// any title and nothing speaks against it. The caller still has to see that the part the files name exists in it.
+func SoleNamesake(claim Facts, found []model.Identification, listing func(int) Facts, named []int) (int, bool) {
+	if len(named) != 1 {
+		return 0, false
+	}
+	only := named[0]
+	if fit := found[only].Fit; fit.Contradiction != "" || fit.Unsure {
+		return 0, false
+	}
+	for i := range found {
+		if i != only && slices.ContainsFunc(listing(i).Titles, func(title string) bool { return claims(claim, title) }) {
+			return 0, false
+		}
+	}
+	return only, true
 }
 
 func claims(claim Facts, name string) bool {

@@ -279,8 +279,57 @@ func (c Resolver) resolveFolder(ctx context.Context, categoryID int64, folder st
 		}
 	}
 	offered := fitted(candidates, guess, silent)
-	c.refit(ctx, candidates, guess, offered)
+	// A name in another language places when it is one series' alone, every source answered and the episode is in it.
+	if sole, ok := c.refit(ctx, candidates, guess, offered); ok && len(titleMatches(candidates, guess)) == 0 && model.AcceptsFolderMatch(model.FolderLooseMatch, c.Threshold) {
+		if _, unheard := httpx.Unanswered(ctx); !unheard && c.holdsParts(ctx, sole, relPaths) {
+			if id, external := c.seriesByIDs(ctx, IDs{TVDB: sole.TVDBID, TMDB: sole.TMDBID}, model.FolderLooseMatch, sole.Title, sole.Year); id != 0 || external != nil {
+				return id, external, nil
+			}
+		}
+	}
 	return 0, nil, offered
+}
+
+// holdsParts says the series lists every episode the files are numbered as, and at least one is.
+func (c Resolver) holdsParts(ctx context.Context, candidate Candidate, relPaths []string) bool {
+	if candidate.TVDBID == 0 || c.Service.Skyhook == nil {
+		return false
+	}
+	show, err := c.Service.Skyhook.Series(ctx, candidate.TVDBID)
+	if err != nil {
+		c.undecided(ctx, candidate, err)
+		return false
+	}
+	type numbering struct{ season, episode int }
+	seen, absolute := map[numbering]bool{}, map[int]bool{}
+	for _, episode := range show.Episodes {
+		seen[numbering{episode.SeasonNumber, episode.EpisodeNumber}] = true
+		if episode.AbsoluteEpisodeNumber != nil {
+			absolute[*episode.AbsoluteEpisodeNumber] = true
+		}
+	}
+	numbered := 0
+	for _, relPath := range relPaths {
+		info, ok := parsetv.ParsePath(relPath, c.Clock.Now())
+		if !ok || info.Special {
+			continue
+		}
+		for _, number := range info.EpisodeNumbers {
+			if !seen[numbering{info.SeasonNumber, number}] {
+				return false
+			}
+			numbered++
+		}
+		if len(info.EpisodeNumbers) == 0 {
+			for _, number := range info.AbsoluteNumbers {
+				if !absolute[number] {
+					return false
+				}
+				numbered++
+			}
+		}
+	}
+	return numbered > 0
 }
 
 // yearsContradict says the series a media server suggests first aired years from the year the folder gives: servers file
