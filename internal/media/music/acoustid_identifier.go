@@ -62,11 +62,7 @@ func (a AcoustIDIdentifier) Identify(ctx context.Context, f model.FileRef) ([]mo
 		return nil, nil
 	}
 
-	path := f.RelPath
-	if a.absolute != nil {
-		path = a.absolute(f.RelPath)
-	}
-	prints, err := a.fingerprints.Fingerprint(ctx, []string{path})
+	prints, err := a.fingerprints.Fingerprint(ctx, []string{a.pathOf(f)})
 	if err != nil {
 		return nil, fmt.Errorf("music: fingerprint %s: %w", f.RelPath, err)
 	}
@@ -78,6 +74,49 @@ func (a AcoustIDIdentifier) Identify(ctx context.Context, f model.FileRef) ([]mo
 	}
 
 	matches, err := a.lookup.Lookup(ctx, prints[0].Chromaprint, prints[0].Duration)
+	return a.identified(f, matches, err)
+}
+
+func (a AcoustIDIdentifier) pathOf(f model.FileRef) string {
+	if a.absolute != nil {
+		return a.absolute(f.RelPath)
+	}
+	return f.RelPath
+}
+
+// Batch asks about a unit's files together, so the per-file calls that follow make no request of their own.
+func (a AcoustIDIdentifier) Batch(ctx context.Context, files []model.FileRef) model.Identifier {
+	if a.lookup == nil || !a.lookup.Enabled() {
+		return a
+	}
+	paths := make([]string, len(files))
+	for index, f := range files {
+		paths[index] = a.pathOf(f)
+	}
+	prints, err := a.fingerprints.Fingerprint(ctx, paths)
+	if err != nil || len(prints) != len(files) {
+		return a
+	}
+	answered := batchedAcoustID{AcoustIDIdentifier: a, answers: map[string]acoustid.Answer{}}
+	for index, answer := range lookupAll(ctx, a.lookup, prints) {
+		answered.answers[files[index].RelPath] = answer
+	}
+	return answered
+}
+
+// batchedAcoustID is the rung with its files' answers already fetched.
+type batchedAcoustID struct {
+	AcoustIDIdentifier
+	answers map[string]acoustid.Answer
+}
+
+func (b batchedAcoustID) Identify(_ context.Context, f model.FileRef) ([]model.Identification, error) {
+	answer := b.answers[f.RelPath]
+	return b.identified(f, answer.Matches, answer.Err)
+}
+
+// identified is a lookup's answer for a file as the chain reads it.
+func (a AcoustIDIdentifier) identified(f model.FileRef, matches []acoustid.Match, err error) ([]model.Identification, error) {
 	if err != nil {
 		if errors.Is(err, acoustid.ErrNoKey) {
 			// The key was cleared between Enabled() and here: the rung is off,

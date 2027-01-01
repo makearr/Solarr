@@ -3,6 +3,7 @@ package music_test
 import (
 	"context"
 	"errors"
+	"strconv"
 	"testing"
 	"time"
 
@@ -154,5 +155,37 @@ func TestAcoustIDIdentifier_UsesAPartialFingerprint(t *testing.T) {
 	}
 	if len(found) != 1 {
 		t.Errorf("found = %+v, want the partial fingerprint used", found)
+	}
+}
+
+// countingBatch answers several fingerprints in one request and counts the requests.
+type countingBatch struct {
+	fakeLookup
+	requests int
+}
+
+func (c *countingBatch) LookupMany(_ context.Context, queries []acoustid.Query, _ bool) []acoustid.Answer {
+	c.requests += (len(queries) + acoustid.BatchSize - 1) / acoustid.BatchSize
+	answers := make([]acoustid.Answer, len(queries))
+	for index := range answers {
+		answers[index].Matches = c.matches
+	}
+	return answers
+}
+
+func TestAcoustID_AUnitIsAskedTogether(t *testing.T) {
+	prints := &fakeFingerprinter{print: mediatool.Fingerprint{Chromaprint: "AQAD", Duration: time.Minute}}
+	lookup := &countingBatch{fakeLookup: fakeLookup{enabled: true, matches: []acoustid.Match{{Score: 0.9, ReleaseGroupMBIDs: []string{"rg-1"}}}}}
+	identifier := music.NewAcoustIDIdentifier(music.AcoustIDIdentifierConfig{Fingerprints: prints, Lookup: lookup})
+	files := make([]model.FileRef, 11)
+	for index := range files {
+		files[index] = model.FileRef{RelPath: "a/" + strconv.Itoa(index) + ".flac"}
+	}
+	result, err := model.RunChainForFiles(t.Context(), []model.Identifier{identifier}, files, model.ChainConfig{AcceptThreshold: 0.8, AmbiguityThreshold: 0.8})
+	if err != nil || result.Best == nil || result.Best.ExternalID.ExternalID != "rg-1" {
+		t.Fatalf("result = %+v, %v", result, err)
+	}
+	if lookup.requests != 2 || lookup.calls != 0 || prints.calls != 1 {
+		t.Errorf("requests %d, single lookups %d, fingerprint runs %d; want 2, 0 and 1", lookup.requests, lookup.calls, prints.calls)
 	}
 }

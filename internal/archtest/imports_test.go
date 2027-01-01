@@ -221,7 +221,7 @@ var allowedInternalImports = map[string][]string{
 	// ADR-29's fingerprint rung (D12). Talks to acoustid.org and nothing else:
 	// it identifies, and the caller resolves what it names through the ordered
 	// metadata sources, so it never reaches a database or another provider.
-	"internal/metadata/acoustid": {"internal/platform/httpx"},
+	"internal/metadata/acoustid": {"internal/platform/clock", "internal/platform/httpx"},
 	// The only unprompted outbound call, so it needs the one way out (Invariant 28).
 	"internal/platform/egress": {"internal/platform/clock", "internal/platform/httpx"},
 	"internal/db/store":        {"internal/platform/origin", "internal/platform/clock", "internal/platform/fsx", "internal/platform/httpx", "internal/platform/logthrottle"},

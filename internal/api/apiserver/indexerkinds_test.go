@@ -328,3 +328,18 @@ func TestResumeMetadataProvider_IsForAdministratorsAndKnownProviders(t *testing.
 		t.Errorf("resumed %v", *fixture.resumed)
 	}
 }
+
+// A new key ends the wait the old one earned.
+func TestSetMetadataProviderKey_ResumesTheProvider(t *testing.T) {
+	fixture := newWorksFixture(t)
+	cipher, err := secrets.New(testArrCipherKey())
+	if err != nil {
+		t.Fatal(err)
+	}
+	fixture.cache.EnableSecrets(cipher)
+	fixture.createUser(t, "boss", settings.RoleAdmin)
+	got := fixture.do(authedPut(t, fixture.signIn(t, "boss"), "/api/v1/metadata/providers/"+settings.SourceAcoustID+"/apikey", `{"api_key":"abc"}`))
+	if got.Code != http.StatusNoContent || !slices.Equal(*fixture.resumed, []string{settings.SourceAcoustID}) {
+		t.Errorf("set key = %d %s, resumed %v", got.Code, got.Body, *fixture.resumed)
+	}
+}

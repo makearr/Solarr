@@ -15,6 +15,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/internal/platform/httpx"
 )
 
@@ -31,8 +32,20 @@ var ErrNoKey = errors.New("acoustid: no API key configured")
 // reads as ErrNoKey, so what is skipped runs again once one is stored.
 var ErrUserKeyRequired = fmt.Errorf("acoustid: lookups need your own user key: %w", ErrNoKey)
 
-// codeUserKeyRequired is AcoustID's error code for a lookup without a user key.
-const codeUserKeyRequired = 21
+// ErrKeyRejected is AcoustID refusing the application key itself (error 4).
+var ErrKeyRejected = errors.New("acoustid: the API key was refused")
+
+// codeInvalidKey and codeUserKeyRequired are AcoustID's error codes for a wrong application key and a missing user key.
+const (
+	codeInvalidKey      = 4
+	codeUserKeyRequired = 21
+)
+
+// KeyRefused says a refusal's body is about the application key, which AcoustID answers with 400 rather than 401.
+func KeyRefused(body []byte) bool {
+	var decoded response
+	return json.Unmarshal(body, &decoded) == nil && decoded.Error.Code == codeInvalidKey
+}
 
 // MinScore is the floor a match must clear. AcoustID scores 0..1 and returns
 // weak matches freely; below this they are guesses, and a wrong identity is
@@ -78,15 +91,16 @@ type Client struct {
 	// userKey is the account's own key, sent beside the application key; nil or empty sends none.
 	userKey func() string
 	// refused is set once a lookup without a user key was turned away, and shared by every copy.
-	refused *atomic.Bool
+	refused  *atomic.Bool
+	answered *memo
 }
 
 // New builds a client. baseURL empty means DefaultBaseURL. client must keep error bodies, which carry AcoustID's code.
-func New(client *httpx.Client, baseURL string, key, userKey func() string) Client {
+func New(clk clock.Clock, client *httpx.Client, baseURL string, key, userKey func() string) Client {
 	if baseURL == "" {
 		baseURL = DefaultBaseURL
 	}
-	return Client{http: client, baseURL: strings.TrimSuffix(baseURL, "/"), key: key, userKey: userKey, refused: &atomic.Bool{}}
+	return Client{http: client, baseURL: strings.TrimSuffix(baseURL, "/"), key: key, userKey: userKey, refused: &atomic.Bool{}, answered: &memo{clock: clk}}
 }
 
 // Enabled reports whether a key is configured. Callers use it to say "disabled:
@@ -151,6 +165,10 @@ func (c Client) LookupMany(ctx context.Context, queries []Query, releases bool) 
 			answers[index].Err = errIncomplete
 			continue
 		}
+		if matches, known := c.answered.recall(query, meta); known {
+			answers[index].Matches = matches
+			continue
+		}
 		askable = append(askable, index)
 	}
 	for chunk := range slices.Chunk(askable, BatchSize) {
@@ -177,7 +195,7 @@ func (c Client) lookupChunk(ctx context.Context, queries []Query, chunk []int, m
 	decoded, err := c.ask(ctx, form, meta, int64(len(chunk))*maxResponseBytes)
 	var status *httpx.StatusError
 	switch {
-	case errors.As(err, &status) && status.Status == http.StatusBadRequest:
+	case errors.As(err, &status) && status.Status == http.StatusBadRequest && !errors.Is(err, ErrKeyRejected):
 		// A request refused for what it held: each query is asked alone.
 	case err != nil:
 		for _, index := range chunk {
@@ -198,6 +216,7 @@ func (c Client) lookupChunk(ctx context.Context, queries []Query, chunk []int, m
 			continue
 		}
 		answers[index].Matches = matchesOf(results)
+		c.answered.keep(queries[index], meta, answers[index].Matches)
 	}
 }
 
@@ -210,12 +229,18 @@ func (c Client) lookup(ctx context.Context, fingerprint string, duration time.Du
 	if fingerprint == "" || duration <= 0 {
 		return nil, errIncomplete
 	}
+	query := Query{Fingerprint: fingerprint, Duration: duration}
+	if matches, known := c.answered.recall(query, meta); known {
+		return matches, nil
+	}
 	form := url.Values{"fingerprint": {fingerprint}, "duration": {strconv.Itoa(int(duration.Seconds()))}}
 	decoded, err := c.ask(ctx, form, meta, maxResponseBytes)
 	if err != nil {
 		return nil, err
 	}
-	return matchesOf(decoded.Results), nil
+	matches := matchesOf(decoded.Results)
+	c.answered.keep(query, meta, matches)
+	return matches, nil
 }
 
 // ask sends one lookup with the keys and reads AcoustID's own error out of its answer.
@@ -234,6 +259,9 @@ func (c Client) ask(ctx context.Context, form url.Values, meta string, limit int
 
 	if err := c.postForm(ctx, c.baseURL+"/lookup", form, limit, &decoded); err != nil {
 		var status *httpx.StatusError
+		if errors.As(err, &status) && KeyRefused(status.Body) {
+			return decoded, fmt.Errorf("%w: %w", ErrKeyRejected, err)
+		}
 		if !errors.As(err, &status) || json.Unmarshal(status.Body, &decoded) != nil || decoded.Error.Code != codeUserKeyRequired {
 			return decoded, fmt.Errorf("acoustid: lookup: %w", err)
 		}

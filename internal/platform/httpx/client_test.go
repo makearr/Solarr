@@ -667,3 +667,16 @@ func TestARefusalKeepsItsBodyOnlyWhenAskedTo(t *testing.T) {
 type roundTripperFunc func(*http.Request) (*http.Response, error)
 
 func (f roundTripperFunc) RoundTrip(request *http.Request) (*http.Response, error) { return f(request) }
+
+// An API that names a wrong key only in the body opens the breaker at that one answer.
+func TestClient_ABodyThatRefusesTheKeyOpensTheBreakerAtOnce(t *testing.T) {
+	transport := &roundTripper{responses: []*http.Response{respond(http.StatusBadRequest, nil)}}
+	fake := clock.NewFakeAtEpoch()
+	breaker := httpx.NewBreaker(fake, httpx.BreakerConfig{FailureThreshold: 100})
+	client := httpx.NewClient(fake, httpx.NewGuard(fakeResolver{}, refusingDial, nil), httpx.NewLimiter(fake, httpx.Config{Defaults: httpx.Limits{}}, httpx.NoJitter),
+		breaker, httpx.ClientConfig{Provider: "api", Transport: transport, KeepErrorBody: true, KeyRefused: func([]byte) bool { return true }})
+	_, _ = client.Get(t.Context(), "https://api.invalid/")
+	if got := breaker.State("api"); got.State != httpx.BreakerOpen || !got.KeyRejected {
+		t.Errorf("breaker %+v, want open with the key refused", got)
+	}
+}

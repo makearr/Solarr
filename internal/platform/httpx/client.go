@@ -59,6 +59,9 @@ type ClientConfig struct {
 	AnswerFailed func(start []byte) bool
 	// KeepErrorBody hands the start of a refusal to the caller, for an API that says why only in the body.
 	KeepErrorBody bool
+	// KeyRefused reads a refusal's body for an API that turns a wrong key away with another status than 401 or 403; the
+	// breaker opens at once. Needs KeepErrorBody.
+	KeyRefused func(body []byte) bool
 	// Meter, when set, is told each answer's timing.
 	Meter Meter
 	// Jar keeps the cookies a site sets, redirects included; nil keeps none.
@@ -75,6 +78,7 @@ type Client struct {
 	retryTransient   bool
 	answerFailed     func(start []byte) bool
 	keepErrorBody    bool
+	keyRefused       func(body []byte) bool
 	timeout          time.Duration
 	inner            *http.Client
 	limiter          *Limiter
@@ -114,6 +118,7 @@ func NewClient(c clock.Clock, guard *Guard, limiter *Limiter, breaker *Breaker, 
 		retryTransient:   config.RetryTransient,
 		answerFailed:     config.AnswerFailed,
 		keepErrorBody:    config.KeepErrorBody,
+		keyRefused:       config.KeyRefused,
 		timeout:          timeout,
 		limiter:          limiter,
 		breaker:          breaker,
@@ -258,6 +263,9 @@ func (c *Client) Do(ctx context.Context, request *http.Request) (*http.Response,
 	}
 	cancel()
 	_ = response.Body.Close()
+	if c.keyRefused != nil && c.keyRefused(refusal) {
+		c.breaker.Refuse(c.provider)
+	}
 	if class == ClassRetryable {
 		var until time.Time
 		if retryAfter > 0 {

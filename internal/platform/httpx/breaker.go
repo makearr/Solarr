@@ -208,6 +208,14 @@ func (b *Breaker) Observe(provider string, success bool) { b.observe(provider, s
 // again and again, and that the health list can tell from an outage.
 func (b *Breaker) ObserveRejected(provider string) { b.observe(provider, false, true) }
 
+// Refuse opens the circuit at once for an answer that says the key is wrong: no second request can do better.
+func (b *Breaker) Refuse(provider string) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	entry := b.entryLocked(provider)
+	entry.state, entry.probing, entry.rejected, entry.openedAt = BreakerOpen, false, true, b.clock.Now()
+}
+
 func (b *Breaker) observe(provider string, success, rejected bool) {
 	if b.record(provider, success, rejected) && b.config.OnRecovered != nil {
 		b.config.OnRecovered(provider)

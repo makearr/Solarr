@@ -84,7 +84,7 @@ func (p *process) wikidataFacts() *wikidata.Cached {
 // rung, on its own ADR-13 bucket at the 3 req/s acoustid.org publishes.
 func (p *process) acoustIDLookup() acoustid.Client {
 	p.acoustIDOnce.Do(func() {
-		p.acoustIDShared = acoustid.New(p.providerClient(acoustid.Name, nil, httpx.ClientConfig{KeepErrorBody: true}), "", p.acoustIDKey, p.acoustIDUserKey)
+		p.acoustIDShared = acoustid.New(clock.NewSystem(), p.providerClient(acoustid.Name, nil, httpx.ClientConfig{KeepErrorBody: true, KeyRefused: acoustid.KeyRefused}), "", p.acoustIDKey, p.acoustIDUserKey)
 	})
 	return p.acoustIDShared
 }

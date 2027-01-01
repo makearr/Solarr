@@ -123,6 +123,10 @@ func (s *Server) SetMetadataProviderKey(w http.ResponseWriter, r *http.Request, 
 		if key == settings.SourceAcoustID && !hadKey && !secret.IsZero() {
 			s.retryFingerprintSkipped(ctx)
 		}
+		// A wait the old key earned does not hold for the new one.
+		if s.resumeProvider != nil {
+			s.resumeProvider(key)
+		}
 		return nil
 	})
 }

@@ -52,8 +52,8 @@ func newClientWithUser(t *testing.T, transport http.RoundTripper, key string, us
 	http := httpx.NewClient(fake, httpx.NewGuard(nil, nil, nil),
 		httpx.NewLimiter(fake, httpx.Config{Defaults: httpx.Limits{}}, httpx.NoJitter),
 		httpx.NewBreaker(fake, httpx.BreakerConfig{FailureThreshold: 100, Cooldown: time.Minute}),
-		httpx.ClientConfig{Provider: acoustid.Name, UserAgent: "test", Transport: transport, KeepErrorBody: true})
-	return acoustid.New(http, "https://acoustid.invalid/v2", func() string { return key }, user)
+		httpx.ClientConfig{Provider: acoustid.Name, UserAgent: "test", Transport: transport, KeepErrorBody: true, KeyRefused: acoustid.KeyRefused})
+	return acoustid.New(fake, http, "https://acoustid.invalid/v2", func() string { return key }, user)
 }
 
 const goodBody = `{"status":"ok","results":[
@@ -317,5 +317,53 @@ func TestLookupMany(t *testing.T) {
 		if !slices.Equal(got, want) || len(test.transport.sent) != test.requests {
 			t.Errorf("%s: %q in %d requests, want %q in %d", name, got, len(test.transport.sent), want, test.requests)
 		}
+	}
+}
+
+// A wrong application key is answered with 400: it ends after that one request, and the provider counts as refusing the key.
+func TestLookupMany_AWrongKeyStopsAfterOneRequest(t *testing.T) {
+	transport := &fakeTransport{statusCode: http.StatusBadRequest, body: `{"status":"error","error":{"code":4,"message":"invalid API key"}}`}
+	client := newClient(t, transport, "key")
+	queries := make([]acoustid.Query, 12)
+	for index := range queries {
+		queries[index] = acoustid.Query{Fingerprint: "p" + strconv.Itoa(index), Duration: time.Minute}
+	}
+	answers := client.LookupMany(t.Context(), queries, false)
+	if !errors.Is(answers[0].Err, acoustid.ErrKeyRejected) {
+		t.Errorf("first answer = %v, want the refused key", answers[0].Err)
+	}
+	if _, err := client.Lookup(t.Context(), "later", time.Minute); err == nil {
+		t.Error("a lookup after the refusal succeeded")
+	}
+	for index, answer := range answers {
+		if answer.Err == nil {
+			t.Errorf("answer %d has no error", index)
+		}
+	}
+	if transport.calls != 1 {
+		t.Errorf("requests = %d, want 1", transport.calls)
+	}
+}
+
+// An answer already fetched is not asked again by a later step, until it is old.
+func TestLookup_RemembersAnAnswerForAWhile(t *testing.T) {
+	fake := clock.NewFakeAtEpoch()
+	transport := &batchTransport{}
+	hc := httpx.NewClient(fake, httpx.NewGuard(nil, nil, nil), httpx.NewLimiter(fake, httpx.Config{Defaults: httpx.Limits{}}, httpx.NoJitter),
+		httpx.NewBreaker(fake, httpx.BreakerConfig{}), httpx.ClientConfig{Provider: acoustid.Name, Transport: transport})
+	client := acoustid.New(fake, hc, "https://acoustid.invalid/v2", func() string { return "key" }, nil)
+	queries := []acoustid.Query{{Fingerprint: "a", Duration: time.Minute}, {Fingerprint: "b", Duration: time.Minute}}
+	client.LookupMany(t.Context(), queries, false)
+	again := client.LookupMany(t.Context(), queries, false)
+	one, err := client.Lookup(t.Context(), "a", time.Minute)
+	if err != nil || len(one) != 1 || len(again[1].Matches) != 1 || len(transport.sent) != 1 {
+		t.Errorf("one = %+v, %v, again = %+v, requests = %d; want both remembered", one, err, again, len(transport.sent))
+	}
+	if _, err := client.LookupReleases(t.Context(), "a", time.Minute); err != nil || len(transport.sent) != 2 {
+		t.Errorf("editions: %v, requests = %d; want them asked", err, len(transport.sent))
+	}
+	fake.Advance(time.Hour)
+	if _, err := client.Lookup(t.Context(), "a", time.Minute); err != nil || len(transport.sent) != 3 {
+		t.Errorf("an hour later: %v, requests = %d; want it asked again", err, len(transport.sent))
 	}
 }

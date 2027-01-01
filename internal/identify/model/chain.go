@@ -20,6 +20,11 @@ type ChainConfig struct {
 	Lead LeadRule
 }
 
+// Batcher is an Identifier that asks about several files in one go; Batch answers one that knows what it was told.
+type Batcher interface {
+	Batch(ctx context.Context, files []FileRef) Identifier
+}
+
 // ChainResult is what running the chain decided.
 type ChainResult struct {
 	// Best is nil when nothing cleared AmbiguityThreshold: route to F29 rather than
@@ -42,6 +47,9 @@ func RunChainForFiles(ctx context.Context, identifiers []Identifier, files []Fil
 
 	var collected []Identification
 	for _, identifier := range ordered {
+		if batcher, ok := identifier.(Batcher); ok && len(files) > 1 {
+			identifier = batcher.Batch(ctx, files)
+		}
 		for _, f := range files {
 			found, err := identifier.Identify(ctx, f)
 			if err != nil {

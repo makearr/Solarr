@@ -140,16 +140,12 @@ func (i Importer) recogniseLocals(ctx context.Context, request batch.HeldRequest
 		return 0
 	}
 	recognised := make([][]acoustid.Recording, len(prints))
-	for local, print := range prints {
-		if print.Err != nil || print.Chromaprint == "" {
+	for local, answer := range lookupAll(ctx, i.config.AcoustID, prints) {
+		if answer.Err != nil {
+			i.logger.Warn("acoustid lookup failed", slog.Any("error", answer.Err))
 			continue
 		}
-		matches, err := i.config.AcoustID.Lookup(ctx, print.Chromaprint, print.Duration)
-		if err != nil {
-			i.logger.Warn("acoustid lookup failed", slog.Any("error", err))
-			continue
-		}
-		recognised[local] = namedRecordings(matches)
+		recognised[local] = namedRecordings(answer.Matches)
 	}
 	artist, found := consensusArtist(recognised), 0
 	for local := range locals {
