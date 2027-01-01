@@ -10,15 +10,19 @@ import (
 	"github.com/makearr/Solarr/internal/metadata/gcd"
 )
 
-func TestHyphenated(t *testing.T) {
+func TestSpellings(t *testing.T) {
 	for query, want := range map[string][]string{
-		"The Amazing Lampman": {"The Amazing Lamp-man"},
-		"Lamp Woman":          {"Lamp-Woman"},
-		"Lamp-Man":            nil,
-		"Man of Lamps":        nil,
-		"Night Harbor":        nil,
+		"The Amazing Lampman":      {"The Amazing Lamp-man", "The Amazing Lamp man", "The AmazingLampman"},
+		"Lamp Woman":               {"Lamp-Woman", "LampWoman"},
+		"Lamp-Post":                {"LampPost", "Lamp Post"},
+		"LampPost":                 {"Lamp Post", "Lamp-Post"},
+		"Night Harbor":             {"NightHarbor", "Night-Harbor"},
+		"The Lamp of Ash":          nil,
+		"Lampshade":                nil,
+		"Harbor 1999":              nil,
+		"Night Harbor Watch Tales": {"Night Harbor WatchTales", "Night Harbor Watch-Tales", "Night HarborWatch Tales"},
 	} {
-		if got := hyphenated(query); !slices.Equal(got, want) {
+		if got := spellings(query); !slices.Equal(got, want) {
 			t.Errorf("%q: %q, want %q", query, got, want)
 		}
 	}

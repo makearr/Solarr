@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode"
 
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
@@ -84,7 +85,7 @@ func (s Service) Search(ctx context.Context, categoryID int64, query string, lim
 	kind := s.kind(categoryID)
 	var found []Candidate
 	var failure error
-	for _, asked := range append([]string{query}, hyphenated(query)...) {
+	for _, asked := range append([]string{query}, spellings(query)...) {
 		for _, key := range s.order(categoryID) {
 			candidates, err := s.searchOne(ctx, key, kind, asked)
 			if err != nil {
@@ -123,16 +124,59 @@ func (s Service) Search(ctx context.Context, categoryID int64, query string, lim
 	return out, nil
 }
 
-// compoundName is a name such as "Spiderman" or "Spider Man", which the sources list hyphenated.
-var compoundName = regexp.MustCompile(`(?i)\b([a-z]{3,}?) ?(woman|man|men|girl|boy)\b`)
+// compoundName ends a name such as "Spiderman" or "Spider Man", which the sources list hyphenated.
+var compoundName = regexp.MustCompile(`(?i)\b([a-z]{3,}?)( ?)(woman|man|men|girl|boy)\b`)
 
-// hyphenated is the query with such a name hyphenated, none when it holds no such name.
-func hyphenated(query string) []string {
-	at := compoundName.FindStringSubmatchIndex(query)
-	if at == nil {
-		return nil
+var (
+	hyphenWord = regexp.MustCompile(`(\p{L}{2,})-(\p{L}{2,})`)
+	camelWord  = regexp.MustCompile(`(\p{Ll}{2,})(\p{Lu}\p{Ll}{2,})`)
+)
+
+// maxSpellings bounds the extra searches a name nothing was found for costs.
+const maxSpellings = 3
+
+// spellings are the query with a word split, joined or hyphenated the other way, the likeliest first.
+func spellings(query string) []string {
+	var out []string
+	add := func(at []int, separators ...string) {
+		for _, separator := range separators {
+			// at holds the ends of the first word and the start of the second.
+			spelled := query[:at[0]] + separator + query[at[1]:]
+			if spelled != query && len(out) < maxSpellings && !slices.Contains(out, spelled) {
+				out = append(out, spelled)
+			}
+		}
 	}
-	return []string{query[:at[3]] + "-" + query[at[4]:]}
+	if at := compoundName.FindStringSubmatchIndex(query); at != nil {
+		other := " "
+		if at[5] > at[4] {
+			other = ""
+		}
+		add([]int{at[3], at[6]}, "-", other)
+	}
+	if at := hyphenWord.FindStringSubmatchIndex(query); at != nil {
+		add([]int{at[3], at[4]}, "", " ")
+	}
+	if at := camelWord.FindStringSubmatchIndex(query); at != nil {
+		add([]int{at[3], at[4]}, " ", "-")
+	}
+	words := strings.Split(query, " ")
+	for i := len(words) - 2; i >= 0; i-- {
+		if joinable(words[i]) && joinable(words[i+1]) {
+			end := len(strings.Join(words[:i+1], " "))
+			add([]int{end, end + 1}, "", "-")
+		}
+	}
+	return out
+}
+
+// joinable says a word can be half of a compound: letters only, and not one of the small words a title is strung with.
+func joinable(word string) bool {
+	switch strings.ToLower(word) {
+	case "the", "and", "for", "from", "with":
+		return false
+	}
+	return len([]rune(word)) >= 3 && strings.IndexFunc(word, func(r rune) bool { return !unicode.IsLetter(r) }) < 0
 }
 
 // joinCandidate adds a provider's candidate to those found: to each it shares an id with, which are then one, else as another.
