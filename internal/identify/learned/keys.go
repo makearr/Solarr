@@ -181,9 +181,26 @@ func commonFolder(relPaths []string) string {
 	return common
 }
 
+// ReleaseRoot says a source folder is itself the release its files lie in: its name reads as a release, and every file
+// name that says something begins as it does. A place to keep downloads or films in does neither.
+func ReleaseRoot(source string, relPaths []string) bool {
+	words := strings.Fields(NameKey(source))
+	titled := slices.ContainsFunc(words, func(word string) bool { return !genericWords[word] && !plainNumber.MatchString(word) })
+	if !titled || !Dated(strings.Join(words, " ")) && !slices.ContainsFunc(words, func(word string) bool {
+		return episodeWord.MatchString(word) || sourceWord.MatchString(word)
+	}) {
+		return false
+	}
+	return !slices.ContainsFunc(relPaths, func(relPath string) bool {
+		file := strings.Fields(NameKey(path.Base(relPath)))
+		return len(file) > 0 && file[0] != words[0]
+	})
+}
+
 // CorrectedNames are the names a person's correction of these files speaks for: the folder of several files together,
-// each lone file's own name, and the folder of a file whose name says nothing.
-func CorrectedNames(relPaths []string) []string {
+// each lone file's own name, and the folder of a file whose name says nothing. A folder shared answers true for holds
+// other things too and speaks for none of them; nil shares none.
+func CorrectedNames(relPaths []string, shared func(folder string) bool) []string {
 	folders := map[string]int{}
 	for _, relPath := range relPaths {
 		folders[path.Dir(relPath)]++
@@ -195,7 +212,8 @@ func CorrectedNames(relPaths []string) []string {
 			folder = path.Dir(folder)
 		}
 		name := path.Base(relPath)
-		if folder != "." && NameKey(path.Base(folder)) != "" && (folders[path.Dir(relPath)] > 1 || NameKey(name) == "") {
+		if folder != "." && NameKey(path.Base(folder)) != "" && (folders[path.Dir(relPath)] > 1 || NameKey(name) == "") &&
+			(shared == nil || !shared(folder)) {
 			name = qualified(folder)
 		}
 		if NameKey(name) != "" && !slices.Contains(names, name) {

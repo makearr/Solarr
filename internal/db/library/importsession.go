@@ -72,6 +72,9 @@ const (
 	UnitReasonNotPlaced   = "NOT_PLACED"
 )
 
+// UnitReasonLearned says an earlier correction of the person's said what a unit is.
+const UnitReasonLearned = "LEARNED"
+
 // UnitReasonWorse is the reason of a downloaded unit the upgrade rules turned away: no file of it beats what is held.
 const UnitReasonWorse = "it is no better than the file the library has"
 

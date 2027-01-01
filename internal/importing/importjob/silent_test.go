@@ -3,10 +3,12 @@ package importjob_test
 import (
 	"context"
 	"log/slog"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/makearr/Solarr/internal/db/library"
+	"github.com/makearr/Solarr/internal/identify/model"
 	"github.com/makearr/Solarr/internal/importing/batch"
 	"github.com/makearr/Solarr/internal/importing/importjob"
 	"github.com/makearr/Solarr/internal/jobs"
@@ -98,5 +100,34 @@ func TestRetryJob_LeavesWhatAPersonDecidedWhileItAsked(t *testing.T) {
 	got, _ := fx.sessions().GetUnit(t.Context(), unit.ID)
 	if importer.asked != 2 || got.Decision != library.UnitSkip || got.Reason != library.UnitReasonDismissed {
 		t.Fatalf("asked %d, unit = %+v, want the dismissal kept", importer.asked, got)
+	}
+}
+
+// correctedImporter holds every unit, saying a correction named it.
+type correctedImporter struct{ batch.Importer }
+
+func (correctedImporter) ImportBatch(ctx context.Context, request batch.Request) (batch.Result, error) {
+	result := batch.Result{Decisions: make([]library.UnitDecision, len(request.Units)), Placements: make([]*library.Placement, len(request.Units))}
+	for i, unit := range request.Units {
+		batch.NoteCorrected(ctx, unit, model.Identification{Strategy: batch.EvidenceLearned, ExternalID: &model.ExternalID{Provider: "catalogue", ExternalID: "7"}})
+		result.Decisions[i] = library.UnitDecision{UnitID: request.UnitIDs[i], Decision: library.UnitQueue, Reason: batch.ReasonPreview}
+	}
+	return result, nil
+}
+
+func TestImport_SaysAUnitMatchesAnEarlierCorrection(t *testing.T) {
+	fx := newFixture(t, "Artist/Album/01.flac")
+	job := importjob.NewJob(importjob.Config{
+		FS: fx.fsys, Sessions: fx.sessions(), Policy: fixedPolicy(0.90), Unassigned: "music", Packs: library.NewPacks(fx.store), Clock: fx.clock,
+		Importers: map[string]batch.Importer{"music": correctedImporter{musicImporters(fx.tool, nil, nil)["music"]}}, Logger: slog.New(slog.DiscardHandler),
+	})
+	category := int64(9)
+	if err := fx.run(t, job, importjob.Payload{SourcePath: root, CategoryID: &category, Origin: library.ImportOriginManual}); err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	done, _ := fx.sessions().List(t.Context(), library.ImportDone, false)
+	units, _ := fx.sessions().ListUnits(t.Context(), done[0].ID)
+	if len(units) != 1 || units[0].Reason != library.UnitReasonLearned || !strings.Contains(units[0].CandidatesJSON, "catalogue") {
+		t.Fatalf("units = %+v, want one held saying a correction named it, with that reading", units)
 	}
 }

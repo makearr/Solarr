@@ -8,9 +8,23 @@ import (
 	"slices"
 
 	"github.com/makearr/Solarr/internal/db/library"
+	"github.com/makearr/Solarr/internal/identify/model"
 	importbatch "github.com/makearr/Solarr/internal/importing/batch"
 	"github.com/makearr/Solarr/internal/importing/inspect"
 )
+
+// explain adds to a unit's decision what identifying it found out beside the match.
+func explain(heard *importbatch.Heard, unit inspect.Unit, decision *library.UnitDecision) {
+	markSilent(heard, unit, decision)
+	said, ok := heard.Corrected(unit)
+	if !ok || decision.Reason != "" && decision.Reason != importbatch.ReasonPreview {
+		return
+	}
+	decision.Reason = library.UnitReasonLearned
+	if decision.CandidatesJSON == "" {
+		decision.CandidatesJSON = library.CandidatesJSON([]model.Identification{said})
+	}
+}
 
 // markSilent names the source a held, unidentified unit heard nothing from, so it is matched again instead of reading as
 // "nothing found".
@@ -147,7 +161,7 @@ func (j *Job) rematchBatch(ctx context.Context, committer ManualCommitter, sessi
 	placed := 0
 	for k, unit := range waiting {
 		decision := result.Decisions[k]
-		markSilent(heard, request.Units[k], &decision)
+		explain(heard, request.Units[k], &decision)
 		if result.Placements[k] != nil {
 			placement := *result.Placements[k]
 			placement.Release = origin

@@ -62,6 +62,9 @@ func (r Recall) Apply(ctx context.Context, request MatchRequest, unit inspect.Un
 	// The names stage of an import asks before the files are read; only the answer that places counts.
 	if len(used) > 0 && !request.NamesOnly {
 		r.Count(ctx, used...)
+		if len(found.Candidates) > 0 && found.Candidates[0].Strategy == EvidenceLearned {
+			NoteCorrected(ctx, unit, found.Candidates[0])
+		}
 	}
 	return found
 }

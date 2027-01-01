@@ -1116,7 +1116,7 @@ func (j *Job) commitCluster(
 			}
 			// Files brought for a known item are placed by hand, not matched again.
 			if itemID == nil && request.CategoryID != 0 {
-				markSilent(heard, request.Units[k], &groupDecisions[k])
+				explain(heard, request.Units[k], &groupDecisions[k])
 			}
 		}
 		origin := j.releases.originOf(ctx, group.importer, session.AcquisitionID, nameOfSource(session.SourcePath, loose))

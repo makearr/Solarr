@@ -66,7 +66,7 @@ func TestCorrectedNames(t *testing.T) {
 		{[]string{"Movies/one two.mkv", "Movies/three four.mkv"}, []string{"one two.mkv", "three four.mkv"}},
 		{[]string{"Some Band/Live/01.flac", "Some Band/Live/02.flac"}, []string{"Some Band Live"}},
 	} {
-		if got := CorrectedNames(c.paths); !reflect.DeepEqual(got, c.want) {
+		if got := CorrectedNames(c.paths, nil); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("CorrectedNames(%q) = %q, want %q", c.paths, got, c.want)
 		}
 	}
@@ -93,5 +93,28 @@ func TestDated(t *testing.T) {
 		if got := Dated(key); got != want {
 			t.Errorf("Dated(%q) = %v", key, got)
 		}
+	}
+}
+
+func TestReleaseRoot(t *testing.T) {
+	for name, c := range map[string]struct {
+		source string
+		files  []string
+		want   bool
+	}{
+		"a release and its file":      {"Harbor.Lights.2019.1080p", []string{"harbor.lights.2019.1080p.mkv"}, true},
+		"a release, a bare number":    {"Harbor.Lights.S01.1080p", []string{"01.mkv"}, true},
+		"a place with a plain name":   {"own2", []string{"Harbor.Lights.2019.mkv"}, false},
+		"a place, unnamed file":       {"shelf", []string{"01.mkv"}, false},
+		"a generic place with a year": {"Movies 2020", []string{"01.mkv"}, false},
+		"another name than the file":  {"Winter.Sorting.2021", []string{"Harbor.Lights.2019.mkv"}, false},
+	} {
+		if got := ReleaseRoot(c.source, c.files); got != c.want {
+			t.Errorf("%s: ReleaseRoot(%q, %q) = %v, want %v", name, c.source, c.files, got, c.want)
+		}
+	}
+	shared := func(folder string) bool { return folder == "shelf" }
+	if got := CorrectedNames([]string{"shelf/01.mkv"}, shared); len(got) != 0 {
+		t.Errorf("a shared folder spoke for its file: %q", got)
 	}
 }

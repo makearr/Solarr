@@ -615,6 +615,7 @@ function describeTransfer(methods: { method: TransferMethod; files: number }[]):
 }
 
 function reasonText(reason: string): string {
+  if (reason === "LEARNED") return t("importSessions.matchesCorrection");
   if (reason === "UNPAIRED") return t("importSessions.leftUnpaired");
   if (reason === "DISMISSED") return t("importSessions.dismissedUnpaired");
   if (reason === "TRACK_FILLED") return t("importSessions.trackFilled");

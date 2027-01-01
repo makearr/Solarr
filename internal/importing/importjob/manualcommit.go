@@ -338,12 +338,45 @@ func (m ManualCommitter) placeHeld(
 		}
 	}
 	if m.taught != nil && !paired.copyOnly {
-		m.taught(ctx, teachingOf(categoryID, reconstructed, nameOfSource(session.SourcePath, own != nil), request, placement))
+		source := nameOfSource(session.SourcePath, own != nil)
+		m.taught(ctx, teachingOf(categoryID, reconstructed, source, m.ownFolders(ctx, session, unit, reconstructed, source, request.Loose), request, placement))
 	}
 	if m.committed != nil {
 		m.committed(ctx)
 	}
 	return placement, nil
+}
+
+// ownFolders says which folder names a unit's correction may speak for.
+type ownFolders struct {
+	// source is the session's source folder being the unit's own release folder.
+	source bool
+	// shared answers for a folder below it that holds other units too.
+	shared func(folder string) bool
+}
+
+// ownFolders keeps a correction from naming a place: a folder other units lie in, or the source, unless it is the
+// release grabbed or reads as the release its one unit's files are.
+func (m ManualCommitter) ownFolders(
+	ctx context.Context, session library.Session, unit library.Unit, walked inspect.Unit, source string, loose bool,
+) ownFolders {
+	own := ownFolders{shared: func(folder string) bool {
+		if folder != unit.RelPath {
+			return false
+		}
+		sharing, err := m.sessions.UnitsInFolder(ctx, session.ID, folder)
+		return err != nil || len(sharing) > 1
+	}}
+	if loose || session.UnitsTotal != 1 || learned.NameKey(source) == "" {
+		return own
+	}
+	relPaths := make([]string, len(walked.Media))
+	for index, file := range walked.Media {
+		relPaths[index] = file.RelPath
+	}
+	atRoot := unit.RelPath == "" || unit.RelPath == "."
+	own.source = session.AcquisitionID != nil || atRoot && learned.ReleaseRoot(source, relPaths)
+	return own
 }
 
 // recordOverride records a person's placing; files the person left unpaired, and files the library did not take (no
@@ -654,16 +687,15 @@ func (m ManualCommitter) storedUnit(ctx context.Context, root string, unit libra
 }
 
 // teachingOf is what placing a held unit says of its names: these files are that work.
-func teachingOf(categoryID int64, unit inspect.Unit, source string, request importbatch.HeldRequest, placement library.Placement) library.Teaching {
+func teachingOf(categoryID int64, unit inspect.Unit, source string, own ownFolders, request importbatch.HeldRequest, placement library.Placement) library.Teaching {
 	relPaths := make([]string, len(unit.Media))
 	for index, file := range unit.Media {
 		relPaths[index] = file.RelPath
 	}
 	teaching := library.Teaching{
-		CategoryID: categoryID, Names: learned.CorrectedNames(relPaths), WorkID: placement.WorkID, Origin: learned.OriginImport,
+		CategoryID: categoryID, Names: learned.CorrectedNames(relPaths, own.shared), WorkID: placement.WorkID, Origin: learned.OriginImport,
 	}
-	// A download's folder is the release it was grabbed as; a loose file's source folder says nothing of it.
-	if !request.Loose && learned.NameKey(source) != "" {
+	if own.source {
 		teaching.Names = append(teaching.Names, source)
 	}
 	if request.As != nil {

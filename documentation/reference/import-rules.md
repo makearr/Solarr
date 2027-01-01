@@ -56,3 +56,10 @@ a unit a person has since decided, or whose session was dismissed or reverted, i
 and `batch.Listening` gives each unit its own. A type that answers a search from memory calls `httpx.Heed` with the
 kept error. Files brought for a known item are not matched again.
 
+## Which folder names a correction learns
+
+A file's own name, and a folder name only when that folder is the release: not the source folder of an import unless it
+was grabbed as that release or reads as the release its one unit's files are (`learned.ReleaseRoot`), not a folder
+several units of the import lie in, not a folder that holds files of another work, never a generic name. A unit whose
+work an earlier correction named carries the reason `LEARNED`.
+

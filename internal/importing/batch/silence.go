@@ -4,21 +4,24 @@ import (
 	"context"
 	"sync"
 
+	"github.com/makearr/Solarr/internal/identify/model"
 	"github.com/makearr/Solarr/internal/importing/inspect"
 	"github.com/makearr/Solarr/internal/platform/httpx"
 )
 
-// Heard keeps which sources stayed silent while each unit of an import was identified.
+// Heard keeps what identifying each unit of an import found out beside its match: the sources that stayed silent, and
+// the correction that said what it is.
 type Heard struct {
 	mu    sync.Mutex
 	units map[string]*httpx.Silences
+	said  map[string]model.Identification
 }
 
 type heardKey struct{}
 
 // Listen answers a context under which every matcher's silent sources are kept by unit.
 func Listen(ctx context.Context) (context.Context, *Heard) {
-	heard := &Heard{units: map[string]*httpx.Silences{}}
+	heard := &Heard{units: map[string]*httpx.Silences{}, said: map[string]model.Identification{}}
 	return context.WithValue(ctx, heardKey{}, heard), heard
 }
 
@@ -55,4 +58,23 @@ func (h *Heard) Silent(unit inspect.Unit) (httpx.Silence, bool) {
 		return httpx.Silence{}, false
 	}
 	return silences.Longest()
+}
+
+// NoteCorrected keeps that a correction said what the unit is.
+func NoteCorrected(ctx context.Context, unit inspect.Unit, said model.Identification) {
+	heard, listening := ctx.Value(heardKey{}).(*Heard)
+	if !listening {
+		return
+	}
+	heard.mu.Lock()
+	defer heard.mu.Unlock()
+	heard.said[unitID(unit)] = said
+}
+
+// Corrected is the correction's reading of the unit, false when none said what it is.
+func (h *Heard) Corrected(unit inspect.Unit) (model.Identification, bool) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	said, found := h.said[unitID(unit)]
+	return said, found
 }

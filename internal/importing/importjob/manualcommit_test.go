@@ -883,3 +883,38 @@ func TestManualCommitter_CommitHeldPlacesALooseFileAlone(t *testing.T) {
 		t.Errorf("call = %+v, want the one file below %s", call, root)
 	}
 }
+
+// A correction speaks for the release folder an import was of, never for the place the releases lie in.
+func TestManualCommitter_LearnsNoNameOfThePlaceAReleaseLiesIn(t *testing.T) {
+	for name, tc := range map[string]struct {
+		source, file string
+		wantSource   bool
+	}{
+		"a folder holding the release": {"own2", "Artist.Album.2019/01 one.flac", false},
+		"the release folder itself":    {"Artist.Album.2019", "01.flac", true},
+		"a release deeper in one":      {"Artist.Box.2019", "Artist.Album.2018/01.flac", false},
+		"a place holding a lone file":  {"own2", "01.flac", false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			fx := newFixture(t, tc.source+"/"+tc.file)
+			source := filepath.Join(root, tc.source)
+			fx.tool.byPath[filepath.Join(source, tc.file)] = mediatool.Tags{"musicbrainz_releasegroupid": releaseGroupMBID}
+			category := int64(7)
+			payload := importjob.Payload{SourcePath: source, Origin: library.ImportOriginManual, CategoryID: &category}
+			if err := fx.run(t, fx.job(t, 0.99), payload); err != nil {
+				t.Fatalf("Run: %v", err)
+			}
+			done, _ := fx.sessions().List(t.Context(), library.ImportDone, false)
+			units, _ := fx.sessions().ListUnits(t.Context(), done[0].ID)
+			var taught []string
+			manual := manualCommitter(fx, &fakeCommitter{workID: seedWork(t, fx)}).
+				WithTaught(func(_ context.Context, teaching library.Teaching) { taught = teaching.Names })
+			if _, err := manual.CommitHeld(t.Context(), units[0].ID); err != nil {
+				t.Fatalf("CommitHeld: %v", err)
+			}
+			if got := slices.Contains(taught, tc.source); got != tc.wantSource {
+				t.Errorf("taught %q: the source named = %v, want %v", taught, got, tc.wantSource)
+			}
+		})
+	}
+}

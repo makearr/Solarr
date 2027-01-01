@@ -205,6 +205,10 @@ func (m Matcher) matchUnitsInPlace(ctx context.Context, request batch.MatchReque
 		out := m.matchInPlace(ctx, asked)
 		if asked.said != nil && out.usedRule() {
 			m.Recall.Count(ctx, asked.said.ID)
+			batch.NoteCorrected(ctx, unit, model.Identification{
+				Strategy: batch.EvidenceLearned, Precedence: model.PrecedenceAsserted, Confidence: batch.SaidConfidence(*asked.said),
+				ExternalID: &model.ExternalID{Provider: asked.said.Provider, ExternalID: asked.said.ExternalID, Title: asked.said.Title},
+			})
 		}
 		matches[index] = withoutRefused(out.unitMatch(), rules)
 	}

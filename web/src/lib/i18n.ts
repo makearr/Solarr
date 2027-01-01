@@ -1622,6 +1622,7 @@ const catalogue = {
   "importSessions.trackFilled": "the track got a file in the meantime, so nothing was placed",
   "importSessions.notPlaced": "it was not placed; the file is where it was. Tasks says why",
   "importSessions.archiveUnreadable": "this archive could not be opened: {detail}",
+  "importSessions.matchesCorrection": "matches an earlier correction of yours",
   "importSessions.sourceSilent": "{source} did not answer. It is matched again by itself.",
   "importSessions.sourceSilentUntil": "{source} did not answer. It is matched again by itself after {time}.",
   "useFile.action": "Use a file I have",

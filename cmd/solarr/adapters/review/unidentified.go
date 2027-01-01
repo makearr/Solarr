@@ -118,8 +118,9 @@ func (a UnidentifiedResolver) ResolveUnidentified(
 		return workID, resolved, fmt.Errorf("%w: %w", apiserver.ErrInvalidChoice, err)
 	}
 	if err == nil && workID != 0 {
-		names := learned.CorrectedNames([]string{entry.RelPath})
-		if wholeFolder {
+		shared := a.sharedFolder(ctx, workID, entry.RootFolderID)
+		names := learned.CorrectedNames([]string{entry.RelPath}, shared)
+		if wholeFolder && !shared(path.Dir(entry.RelPath)) {
 			names = []string{path.Base(path.Dir(entry.RelPath))}
 		}
 		var over string
@@ -132,6 +133,27 @@ func (a UnidentifiedResolver) ResolveUnidentified(
 		})
 	}
 	return workID, resolved, err
+}
+
+// sharedFolder answers whether a folder of these roots holds files of another work, so its name speaks for neither.
+func (a UnidentifiedResolver) sharedFolder(ctx context.Context, workID int64, roots ...int64) func(folder string) bool {
+	return func(folder string) bool {
+		if folder == "." {
+			return true
+		}
+		for _, root := range roots {
+			byWork, err := a.Learned.FolderPaths(ctx, root, folder)
+			if err != nil {
+				return true
+			}
+			for other := range byWork {
+				if other != workID {
+					return true
+				}
+			}
+		}
+		return false
+	}
 }
 
 // RematchWork moves a work's files onto the work named, for a library that serves every one of their folders.
@@ -170,9 +192,17 @@ func (a UnidentifiedResolver) RematchWork(ctx context.Context, workID, categoryI
 	// Read before the files move to the other work.
 	var renamed []string
 	if a.Teach != nil {
-		if renamed, err = a.Learned.WorkPaths(ctx, workID); err != nil {
+		paths, err := a.Learned.WorkPaths(ctx, workID)
+		if err != nil {
 			return 0, err
 		}
+		var roots []int64
+		for _, file := range files {
+			if !slices.Contains(roots, file.RootFolderID) {
+				roots = append(roots, file.RootFolderID)
+			}
+		}
+		renamed = learned.CorrectedNames(paths, a.sharedFolder(ctx, workID, roots...))
 	}
 	target, err := rematcher.Rematch(ctx, categoryID, workID, media.Placement{Provider: provider, ExternalID: externalID})
 	switch {
@@ -186,7 +216,7 @@ func (a UnidentifiedResolver) RematchWork(ctx context.Context, workID, categoryI
 		return target, err
 	}
 	a.teach(ctx, library.Teaching{
-		CategoryID: categoryID, Names: learned.CorrectedNames(renamed), Provider: provider, ExternalID: externalID,
+		CategoryID: categoryID, Names: renamed, Provider: provider, ExternalID: externalID,
 		WorkID: target, Origin: learned.OriginRematch,
 	})
 	if wanted {
@@ -333,7 +363,7 @@ func (a UnidentifiedResolver) TakeBackMatch(ctx context.Context, rootFolderID in
 					alone[index] = path.Base(file)
 				}
 				a.teach(ctx, library.Teaching{
-					CategoryID: categoryID, Names: learned.CorrectedNames(paths), Alone: alone, WorkID: workID, Refuses: true,
+					CategoryID: categoryID, Names: learned.CorrectedNames(paths, a.sharedFolder(ctx, workID, rootFolderID)), Alone: alone, WorkID: workID, Refuses: true,
 					Origin: learned.OriginUnmatch,
 				})
 			}
