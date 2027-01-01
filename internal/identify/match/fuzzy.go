@@ -25,7 +25,8 @@ func wordSet(words string) map[string]bool {
 
 var numberWords = map[string]int{
 	"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10,
-	"eleven": 11, "twelve": 12, "thirteen": 13,
+	"eleven": 11, "twelve": 12, "thirteen": 13, "fourteen": 14, "fifteen": 15, "sixteen": 16, "seventeen": 17,
+	"eighteen": 18, "nineteen": 19, "twenty": 20,
 }
 
 var umlautSpellings = strings.NewReplacer("ae", "a", "oe", "o", "ue", "u")
@@ -53,6 +54,7 @@ func fuzzyTokens(title string) []fuzzyToken {
 	words := strings.Fields(titlekey.Fold(respell(moveTrailingArticle(strings.TrimSpace(strings.ToLower(withoutPlainForm(title))))), titlekey.Words))
 	tokens := make([]fuzzyToken, 0, len(words))
 	for _, word := range words {
+		word = titlekey.Synonym(word)
 		if fillerWords[word] {
 			continue
 		}

@@ -1,6 +1,8 @@
 package parsebook
 
 import (
+	"regexp"
+	"slices"
 	"strings"
 	"unicode"
 
@@ -13,7 +15,7 @@ func Names(name, title string, authors []string) bool {
 	name = releasename.Plain(name)
 	// The leading article stays: "A. F. Quell" starts with an initial, not with "a".
 	words := " " + titlekey.Fold(dotsToSpaces(name), titlekey.Words) + " "
-	if !containsTitle(words, title) || titlekey.OtherPart(name, title) || otherInSeries(name, title) {
+	if !containsTitle(" "+titlekey.Spoken(words)+" ", title, authors) || titlekey.OtherPart(name, title) || otherInSeries(name, title) {
 		return false
 	}
 	anyCompared := false
@@ -54,9 +56,9 @@ func isLatinName(text string) bool {
 	return strings.IndexFunc(text, func(r rune) bool { return unicode.Is(unicode.Latin, r) }) >= 0
 }
 
-func containsTitle(words, title string) bool {
-	for _, candidate := range titleForms(title) {
-		if candidate != "" && strings.Contains(words, " "+candidate+" ") {
+func containsTitle(words, title string, authors []string) bool {
+	for _, candidate := range writings(title, authors) {
+		if candidate != "" && strings.Contains(words, " "+titlekey.Spoken(candidate)+" ") {
 			return true
 		}
 	}
@@ -72,6 +74,35 @@ func titleForms(title string) []string {
 				forms = append(forms, short)
 			}
 		}
+	}
+	return forms
+}
+
+var (
+	// elided is "L'Amber", which a dotted release writes "L.Amber".
+	elided = regexp.MustCompile(`(?i)\b([ld])['’](\pL)`)
+	// possessive is "Somebody's Title".
+	possessive = regexp.MustCompile(`^(.{3,}?)['’]s\s+(\S.*)$`)
+	// germanLetters are written out where a release has no umlauts.
+	germanLetters = strings.NewReplacer("ä", "ae", "ö", "oe", "ü", "ue", "Ä", "Ae", "Ö", "Oe", "Ü", "Ue")
+)
+
+// writings are titleForms and the other ways a release writes the same title: umlauts written out, an elided article
+// set off, and without the author's name where the title leads with it.
+func writings(title string, authors []string) []string {
+	spellings := []string{title}
+	if found := possessive.FindStringSubmatch(title); found != nil &&
+		slices.ContainsFunc(authors, func(author string) bool { return AuthorKey(author) == AuthorKey(found[1]) }) {
+		spellings = append(spellings, found[2])
+	}
+	for _, spelled := range []string{germanLetters.Replace(title), elided.ReplaceAllString(title, "$1 $2")} {
+		if spelled != title {
+			spellings = append(spellings, spelled)
+		}
+	}
+	var forms []string
+	for _, spelled := range spellings {
+		forms = append(forms, titleForms(spelled)...)
 	}
 	return forms
 }

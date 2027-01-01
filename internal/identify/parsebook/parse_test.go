@@ -242,3 +242,23 @@ func TestParsePath_ADiscFolderIsNotTheBook(t *testing.T) {
 		}
 	}
 }
+
+func TestNames_ATitleWrittenAnotherWay(t *testing.T) {
+	cases := []struct {
+		name, title string
+		want        bool
+	}{
+		{"Mara Quell - Ember Roads Book Two (epub)", "Ember Roads Book 2", true},
+		{"Mara Quell - Ember Roads Pt. II", "Ember Roads Part 2", true},
+		{"Mara.Quell.L.Amber.2018.EPUB-GRP", "L'Amber", true},
+		{"Mara Quell - Rainbow Tide [EPUB]", "Mara Quell's Rainbow Tide", true},
+		{"Mara Quell - Rainbow Tide [EPUB]", "Noah's Rainbow Tide", false},
+		{"Mara Quell - Das Parfuem", "Das Parfüm", true},
+		{"Mara Quell - Ember Roads Book 3", "Ember Roads Book 2", false},
+	}
+	for _, c := range cases {
+		if got := parsebook.Names(c.name, c.title, []string{"Mara Quell"}); got != c.want {
+			t.Errorf("Names(%q, %q) = %v, want %v", c.name, c.title, got, c.want)
+		}
+	}
+}

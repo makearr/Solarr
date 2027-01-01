@@ -4,6 +4,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- A title written another way is recognised: "Book Two" and "Book 2", "Pt. II" and "Part 2", "Vol." and "Volume", "Mister" and "Mr", umlauts written out ("ue"), "L.Title" for "L'Title", and a book without the author's name in front of it.
 - More audio quality spellings are read from music release names (`WEBFLAC`, `FLAC24bit`, `FLAC_24_bit`, `Ogg-Vorbis Q10`, `@320`, WavPack, `[M4A-256]` as AAC), and tracker tags, ruTracker genre heads and "Discografia Completa" no longer end up in the album title.
 - A book search refuses another book of the series or author that carries the wanted title ("Title 3", "Title Rising"), and ranks a release whose title says more than the book's behind an exact one.
 - A book or audiobook search uses the author's other names, from its source and from the alias lists (a pen name, another spelling), and reads "Rowling, J.K.", "JK Rowling" and "J. K. Rowling" as one writer; a release by another writer of the same surname is listed as refused.
