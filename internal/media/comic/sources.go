@@ -331,6 +331,19 @@ func runsIn(series gcd.Series, year int) bool {
 // maxGCDPages bounds a name search: a short name matches many series and the one wanted is often not on the first page.
 const maxGCDPages = 3
 
+// pastTheTitle stops a name search once the series of that very name, which GCD lists first, are over: its pace allows
+// a page every two seconds, and a later page holds only longer names.
+func pastTheTitle(name string) func(gcd.Series) bool {
+	named := false
+	return func(series gcd.Series) bool {
+		if sameSeriesTitle(series.Name, name) {
+			named = true
+			return false
+		}
+		return named
+	}
+}
+
 // searchGCD reads a name search page by page until a result satisfies stop, the pages run out or maxGCDPages is read.
 func (s Sources) searchGCD(ctx context.Context, name string, stop func(gcd.Series) bool) ([]gcd.Series, error) {
 	var all []gcd.Series

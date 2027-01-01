@@ -1,6 +1,7 @@
 package comic
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -16,6 +17,7 @@ import (
 	"github.com/makearr/Solarr/internal/db/store/gen/librarydb"
 	"github.com/makearr/Solarr/internal/media"
 	"github.com/makearr/Solarr/internal/platform/clock"
+	"github.com/makearr/Solarr/internal/platform/parallel"
 )
 
 // Service looks comic series up at the providers of a library's order, stores them and keeps them current.
@@ -92,13 +94,12 @@ func (s Service) Search(ctx context.Context, categoryID int64, query string, lim
 	asks, widened := append([]string{query}, spellings(query)...), false
 	for i := 0; i < len(asks); i++ {
 		asked := asks[i]
-		for _, key := range s.order(categoryID) {
-			candidates, err := s.searchOne(ctx, key, kind, asked)
-			if err != nil {
-				s.warn(key, asked, err)
-				failure = err
+		for key, answer := range s.askSources(ctx, s.order(categoryID), kind, asked) {
+			if answer.err != nil {
+				s.warn(s.order(categoryID)[key], asked, answer.err)
+				failure = answer.err
 			}
-			for _, candidate := range candidates {
+			for _, candidate := range answer.found {
 				found = joinCandidate(found, candidate)
 			}
 		}
@@ -132,6 +133,26 @@ func (s Service) Search(ctx context.Context, categoryID int64, query string, lim
 		out = out[:limit]
 	}
 	return out, nil
+}
+
+// sourceAnswer is one source's hits for one query.
+type sourceAnswer struct {
+	found []Candidate
+	err   error
+}
+
+// askSources asks every source at once, each having its own pace, and answers them in the order given, which is the
+// order they are joined in.
+func (s Service) askSources(ctx context.Context, keys []string, kind, query string) []sourceAnswer {
+	answers := make([]sourceAnswer, len(keys))
+	panics := parallel.Do(ctx, len(keys), 0, func(ctx context.Context, i int) error {
+		answers[i].found, answers[i].err = s.searchOne(ctx, keys[i], kind, query)
+		return nil
+	})
+	for i, err := range panics {
+		answers[i].err = cmp.Or(answers[i].err, err)
+	}
+	return answers
 }
 
 // knownSpellings is how Wikidata writes a single word no source knows ("xmen"), which no rule can split.
@@ -326,7 +347,7 @@ func (s Service) searchOne(ctx context.Context, key, kind, query string) ([]Cand
 		if s.GCD == nil || isMangaKind(kind) {
 			return nil, nil
 		}
-		found, err := s.searchGCD(ctx, query, nil)
+		found, err := s.searchGCD(ctx, query, pastTheTitle(query))
 		failure = err
 		for _, one := range found {
 			out = append(out, Candidate{Title: one.Name, Publisher: one.Publisher, Year: one.YearBegan, End: one.YearEnded, Entries: one.IssueCount, Language: strings.ToLower(strings.TrimSpace(one.Language)), IDs: map[string]string{ProviderGCD: strconv.Itoa(one.ID)}})
