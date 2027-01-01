@@ -138,3 +138,11 @@ func TestCoverageKnownBySeriesIDHoldsTheEpisodeWhateverTheTitle(t *testing.T) {
 		t.Errorf("coverage = %v, %v, want episode 2", numbers, covered)
 	}
 }
+
+func TestQueriesAlsoAskWithoutTheLeadingArticle(t *testing.T) {
+	w := wanted{season: 1, title: "The Example Show", tvdb: "7", allCount: 10, missing: missingOf(3)}
+	want := []judge.Query{text("The Example Show S01E03"), text("Example Show S01E03")}
+	if got := w.queries()[1]; !reflect.DeepEqual(got, want) {
+		t.Errorf("text tier = %+v, want %+v", got, want)
+	}
+}

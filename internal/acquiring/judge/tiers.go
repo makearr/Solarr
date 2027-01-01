@@ -166,7 +166,7 @@ func AskThroughTiers(
 			walk.IndexerErrors = append(walk.IndexerErrors, IndexerError{IndexerID: conn.ID, IndexerName: conn.Name, Error: conn.Unreadable})
 		}
 	}
-	for tierIndex, queries := range tiers {
+	for tierIndex, queries := range withPlainSpellings(tiers) {
 		var asked []int
 		for index, conn := range conns {
 			if looking[index] && takesAny(conn, queries) {
