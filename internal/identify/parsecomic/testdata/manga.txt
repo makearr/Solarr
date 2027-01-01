@@ -81,3 +81,17 @@ Sky Lantern (2015) c030.cbz => series=Sky Lantern; year=2015; ch=30; ext=cbz
 Sky Lantern Complete (Digital).cbz => series=Sky Lantern; source=digital; ext=cbz; complete
 Sky Lantern Complete Series => series=Sky Lantern; complete
 Sky Lantern (2015) Collection.cbz => series=Sky Lantern; year=2015; ext=cbz; complete
+夜の港 第23巻 => series=夜の港; vol=23
+夜の港 09巻.cbz => series=夜の港; vol=9; ext=cbz
+夜の港 第03卷 => series=夜の港; vol=3
+夜の港 第1册 => series=夜の港; vol=1
+夜の港 第10話.cbz => series=夜の港; ch=10; ext=cbz
+밤의 항구 106화 => series=밤의 항구; ch=106
+밤의 항구 6권 => series=밤의 항구; vol=6
+밤의 항구 제5권 => series=밤의 항구; vol=5
+Ночной порт Том 1 Глава 3 => series=Ночной порт; vol=1; ch=3
+Ночной порт 7Том => series=Ночной порт; vol=7
+Ночной порт 2 Глава => series=Ночной порт; ch=2
+ท่าเรือ เล่ม 1 ตอนที่ 3 => series=ท่าเรือ; vol=1; ch=3
+ท่าเรือ เล่มที่ 5 => series=ท่าเรือ; vol=5
+Night Harbor Tome 2.cbz => series=Night Harbor; vol=2; ext=cbz

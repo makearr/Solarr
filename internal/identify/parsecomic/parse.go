@@ -90,6 +90,20 @@ var (
 	subtitle = regexp.MustCompile(`^(.+?\s(?:#-?\d+(?:\.\d+)?[A-Za-z]{0,3}|0\d{1,2}(?:\.\d+)?))\s+-\s+\p{L}.*$`)
 )
 
+// markerWords spell the volume and chapter words of other scripts as "v" and "c", ported from Kapowarr's and Kavita's
+// word tables (ATTRIBUTION.md).
+var markerWords = []struct {
+	pattern *regexp.Regexp
+	marker  string
+}{
+	{regexp.MustCompile(`(?:第|제)\s*(\d+(?:-\d+)?)\s*[巻卷册권]`), " v $1 "},
+	{regexp.MustCompile(`(\d+(?:-\d+)?)\s*[巻卷권]`), " v $1 "},
+	{regexp.MustCompile(`(?:[卷册]|[Тт]ом(?:а|a)?|เล่ม(?:ที่)?)\s*(\d+(?:-\d+)?)`), " v $1 "},
+	{regexp.MustCompile(`(\d+(?:-\d+)?)\s*[Тт]ом`), " v $1 "},
+	{regexp.MustCompile(`(?:[Гг]лава|ตอนที่)\s*(\d+(?:\.\d+)?)`), " c $1 "},
+	{regexp.MustCompile(`(?:第\s*)?(\d+(?:\.\d+)?(?:-\d+)?)\s*(?:[話话화회]|[Гг]лава)`), " c $1 "},
+}
+
 var publishers = map[string]string{"marvel": "Marvel", "dc": "DC", "image": "Image", "dark horse": "Dark Horse", "idw": "IDW", "boom": "Boom", "viz": "Viz", "kodansha": "Kodansha", "yen press": "Yen Press", "seven seas": "Seven Seas", "dynamite": "Dynamite", "oni press": "Oni Press"}
 
 var languages = map[string]string{"english": "en", "eng": "en", "en": "en", "japanese": "ja", "jp": "ja", "jpn": "ja", "french": "fr", "german": "de", "spanish": "es", "italian": "it", "korean": "ko", "chinese": "zh", "dutch": "nl"}
@@ -116,6 +130,10 @@ func Parse(name string) Claim {
 	if joined {
 		rest = c.takeJoined(rest, strings.Contains(written, "_"))
 	}
+	for _, word := range markerWords {
+		rest = word.pattern.ReplaceAllString(rest, word.marker)
+	}
+	rest = strings.Join(strings.Fields(rest), " ")
 	rest, order, tailYear := c.takeShape(rest)
 	rest = c.takeTitleMarkers(rest)
 	c.Series = strings.Trim(rest, " -:–—")

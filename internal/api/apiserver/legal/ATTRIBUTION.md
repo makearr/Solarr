@@ -213,6 +213,14 @@ When code is incorporated, record it as:
   own shape (the closing words, a zero-padded number, "Comics -").
 - Files: `internal/identify/parsecomic/`.
 
+### Volume and chapter words — from Kapowarr and Kavita (GPL-3.0)
+
+- Source: `github.com/Casvt/Kapowarr`, commit c191dda, `base/file_extraction.py`; `github.com/Kareadita/Kavita`,
+  commit 92063a6, `Kavita.Services/Scanner/Parser.cs` and `MangaParsingTests.cs`.
+- Taken: the words for volume and chapter in Japanese, Chinese, Korean, Russian and Thai.
+- Changed: a table of rewrites to "v" and "c" in front of the parser's own patterns; the test names are invented.
+- Files: `internal/identify/parsecomic/`.
+
 ---
 
 ## Corpus data (not code)
