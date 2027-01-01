@@ -8,6 +8,7 @@ import (
 
 	"github.com/makearr/Solarr/internal/api/apiserver"
 	"github.com/makearr/Solarr/internal/db/settings"
+	"github.com/makearr/Solarr/internal/metadata/gcd"
 	"github.com/makearr/Solarr/internal/metadata/metacache"
 	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/internal/platform/httpx"
@@ -25,7 +26,9 @@ const (
 	providerImages         = "images"
 
 	// imageMinInterval is the floor between two requests of the image bucket, which background fills take half of.
-	imageMinInterval        = 100 * time.Millisecond
+	imageMinInterval = 100 * time.Millisecond
+	// providerGCDRanked is the bucket of comics.org's version 2 API, whose refusals must not pause version 1.
+	providerGCDRanked       = "gcd-v2"
 	providerSkyhook         = "skyhook"
 	providerTVmaze          = "tvmaze"
 	providerTMDB            = "tmdb"
@@ -76,6 +79,7 @@ const (
 // providerLimits is every provider's pace, declared once (ADR-13): the metadata providers' in settings.MetadataProviders,
 // where a person may set their own, the rest here. A provider not listed is not paced.
 var providerLimits = withMetadataPaces(map[string]httpx.Limits{
+	providerGCDRanked: {MinInterval: 2 * time.Second, MaxConcurrent: metadataConcurrency},
 	// Wikipedia's REST API allows 200/s.
 	providerWikipedia: {MinInterval: 100 * time.Millisecond},
 	// LRCLIB asks for politeness only; one request a second.
@@ -168,6 +172,8 @@ const metadataConcurrency = 4
 type outbound struct {
 	limiter *httpx.Limiter
 	breaker *httpx.Breaker
+	// gcdBudget counts comics.org's scarce requests, which every client of the process shares.
+	gcdBudget *gcd.Budget
 }
 
 func (p *process) outbound() outbound {
@@ -176,6 +182,8 @@ func (p *process) outbound() outbound {
 		p.outboundShared = outbound{
 			limiter: httpx.NewLimiter(wall, httpx.Config{Providers: providerLimits, Prefixes: providerFamilyLimits, LivePace: p.livePace, LaneShares: p.laneShares}, nil),
 			breaker: httpx.NewBreaker(wall, httpx.BreakerConfig{OnRecovered: p.noteProviderRecovered}),
+
+			gcdBudget: gcd.NewBudget(wall),
 		}
 	})
 	return p.outboundShared

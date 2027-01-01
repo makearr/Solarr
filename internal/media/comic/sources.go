@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"regexp"
 	"slices"
 	"strconv"
@@ -20,6 +21,7 @@ import (
 	"github.com/makearr/Solarr/internal/metadata/mangaupdates"
 	"github.com/makearr/Solarr/internal/metadata/metron"
 	"github.com/makearr/Solarr/internal/metadata/wikidata"
+	"github.com/makearr/Solarr/internal/platform/httpx"
 )
 
 // ErrNoSource means no provider could be asked or none knew the series.
@@ -47,7 +49,10 @@ type MetronSource interface {
 // GCDSource is the part of the Grand Comics Database's client the service reads.
 type GCDSource interface {
 	SearchSeries(ctx context.Context, name string, page int) ([]gcd.Series, bool, error)
+	// RankedSeries and Issues are the scarce requests: gcd.ErrSpent when the hour's are used.
+	RankedSeries(ctx context.Context, name string, page int) ([]gcd.Series, bool, error)
 	Series(ctx context.Context, id int) (gcd.Series, error)
+	Issue(ctx context.Context, id int) (gcd.Issue, error)
 	Issues(ctx context.Context, seriesID, page int) ([]gcd.Issue, bool, error)
 }
 
@@ -81,6 +86,8 @@ type WikidataSource interface {
 type Hint struct {
 	Title string
 	Year  int
+	// Held are the refs of the parts the library has, which a source read one request a part need not ask again.
+	Held map[string]bool
 }
 
 // Sources are the providers a service asks; a nil one is not asked.
@@ -294,7 +301,7 @@ func (s Sources) askGCD(ctx context.Context, series *Series, hint Hint) {
 		matches := func(candidate gcd.Series) bool {
 			return sameTitle(candidate.Name, title) && runsIn(candidate, hint.Year)
 		}
-		found, err := s.searchGCD(ctx, title, matches)
+		found, err := s.searchGCD(ctx, title, func() func(gcd.Series) bool { return matches }, matches)
 		if err != nil {
 			s.warn(settings.ComicSourceGCD, title, err)
 			return
@@ -319,7 +326,7 @@ func (s Sources) askGCD(ctx context.Context, series *Series, hint Hint) {
 	series.fill(held.Name, held.Publisher, "", "", held.YearBegan, held.YearEnded)
 	series.Sources = append(series.Sources, settings.ComicSourceGCD)
 	if len(series.Parts) == 0 {
-		series.mergeParts(s.gcdIssues(ctx, held.ID))
+		series.mergeParts(s.gcdIssues(ctx, held, hint.Held))
 	}
 }
 
@@ -344,48 +351,132 @@ func pastTheTitle(name string) func(gcd.Series) bool {
 	}
 }
 
-// searchGCD reads a name search page by page until a result satisfies stop, the pages run out or maxGCDPages is read.
-func (s Sources) searchGCD(ctx context.Context, name string, stop func(gcd.Series) bool) ([]gcd.Series, error) {
-	var all []gcd.Series
+// searchGCD looks a name up. A person's search asks the ranked search, which lists the very name first, and the plain
+// one when it may not; anything else reads the plain one and asks the ranked one only when its pages end before a
+// wanted series. stop, made anew for each search, ends the paging.
+func (s Sources) searchGCD(ctx context.Context, name string, stop func() func(gcd.Series) bool, wanted func(gcd.Series) bool) ([]gcd.Series, error) {
+	person := httpx.PriorityFrom(ctx) <= httpx.PriorityUser
+	var ranked []gcd.Series
+	if person {
+		var err error
+		if ranked, _, err = readGCDPages(ctx, name, stop(), s.GCD.RankedSeries); err == nil {
+			return ranked, nil
+		}
+		s.warnRanked(name, err)
+	}
+	plain, cut, err := readGCDPages(ctx, name, stop(), s.GCD.SearchSeries)
+	if !person && cut && !slices.ContainsFunc(plain, wanted) {
+		var refused error
+		if ranked, _, refused = s.GCD.RankedSeries(ctx, name, 1); refused != nil {
+			s.warnRanked(name, refused)
+		}
+	}
+	for _, one := range plain {
+		if !slices.ContainsFunc(ranked, func(other gcd.Series) bool { return other.ID == one.ID }) {
+			ranked = append(ranked, one)
+		}
+	}
+	return ranked, err
+}
+
+// warnRanked logs a ranked request that failed; a spent budget is the ordinary course.
+func (s Sources) warnRanked(asked string, err error) {
+	if !errors.Is(err, gcd.ErrSpent) {
+		s.warn(settings.ComicSourceGCD, asked, err)
+	}
+}
+
+// readGCDPages reads a name search page by page until a result satisfies stop, the pages run out or maxGCDPages is
+// read; cut says more pages were left unread at that bound.
+func readGCDPages(ctx context.Context, name string, stop func(gcd.Series) bool,
+	read func(context.Context, string, int) ([]gcd.Series, bool, error),
+) (all []gcd.Series, cut bool, err error) {
 	for page := 1; page <= maxGCDPages; page++ {
-		found, more, err := s.GCD.SearchSeries(ctx, name, page)
+		found, more, err := read(ctx, name, page)
 		if err != nil {
-			return all, err
+			return all, false, err
 		}
 		all = append(all, found...)
 		if !more || (stop != nil && slices.ContainsFunc(found, stop)) {
-			break
+			return all, false, nil
 		}
 	}
-	return all, nil
+	return all, true, nil
 }
 
-// maxGCDIssuePages bounds the issues read of one series per refresh, variants included.
-const maxGCDIssuePages = 20
+const (
+	// maxGCDIssuePages bounds the bulk pages read of one series per refresh, variants included.
+	maxGCDIssuePages = 20
+	// maxGCDSingleIssues bounds the issues read one request each per refresh; a later refresh reads the ones after them.
+	maxGCDSingleIssues = 60
+)
 
-// gcdIssues reads a GCD series' issues, variants left out; a longer list than the bound is read from its start.
-func (s Sources) gcdIssues(ctx context.Context, seriesID int) []Part {
+// gcdIssues reads a GCD series' issues, variants left out: in bulk while that may be asked, else one by one those the
+// library does not have yet.
+func (s Sources) gcdIssues(ctx context.Context, series gcd.Series, held map[string]bool) []Part {
 	var parts []Part
 	for page := 1; page <= maxGCDIssuePages; page++ {
-		issues, more, err := s.GCD.Issues(ctx, seriesID, page)
+		issues, more, err := s.GCD.Issues(ctx, series.ID, page)
 		if err != nil {
-			s.warn(settings.ComicSourceGCD, strconv.Itoa(seriesID), err)
-			break
+			s.warnRanked(strconv.Itoa(series.ID), err)
+			return append(parts, s.gcdSingleIssues(ctx, series.Issues, held, parts)...)
 		}
 		for _, issue := range issues {
-			if issue.VariantOfID > 0 || issue.Number == "" {
-				continue
+			if part, listed := gcdPart(issue); listed {
+				parts = append(parts, part)
 			}
-			parts = append(parts, Part{
-				Kind: partKind(issue.Number), Number: issue.Number, Title: issue.Title, CoverDate: gcdDate(issue.KeyDate), Store: gcdDate(issue.OnSaleDate),
-				Pages: int(issue.Pages), Rating: issue.Rating, IDs: map[string]string{ProviderGCD: strconv.Itoa(issue.ID)},
-			})
 		}
 		if !more {
 			break
 		}
 	}
 	return parts
+}
+
+// gcdSingleIssues reads the issues of refs whose number is neither held nor read already.
+func (s Sources) gcdSingleIssues(ctx context.Context, refs []gcd.IssueRef, held map[string]bool, read []Part) []Part {
+	known := maps.Clone(held)
+	if known == nil {
+		known = map[string]bool{}
+	}
+	for _, part := range read {
+		known[part.Ref()] = true
+	}
+	var parts []Part
+	asked := 0
+	for _, ref := range refs {
+		if asked == maxGCDSingleIssues {
+			break
+		}
+		if ref.Number != "" && known[Part{Kind: partKind(ref.Number), Number: ref.Number}.Ref()] {
+			continue
+		}
+		asked++
+		issue, err := s.GCD.Issue(ctx, ref.ID)
+		if errors.Is(err, gcd.ErrNotFound) {
+			continue
+		}
+		if err != nil {
+			s.warn(settings.ComicSourceGCD, strconv.Itoa(ref.ID), err)
+			break
+		}
+		if part, listed := gcdPart(issue); listed {
+			known[part.Ref()] = true
+			parts = append(parts, part)
+		}
+	}
+	return parts
+}
+
+// gcdPart is an issue as a part of its series; a variant or one without a number is none.
+func gcdPart(issue gcd.Issue) (Part, bool) {
+	if issue.VariantOfID > 0 || issue.Number == "" {
+		return Part{}, false
+	}
+	return Part{
+		Kind: partKind(issue.Number), Number: issue.Number, Title: issue.Title, CoverDate: gcdDate(issue.KeyDate), Store: gcdDate(issue.OnSaleDate),
+		Pages: int(issue.Pages), Rating: issue.Rating, IDs: map[string]string{ProviderGCD: strconv.Itoa(issue.ID)},
+	}, true
 }
 
 // gcdDate drops the zero month and day GCD writes for a partial date ("1963-03-00" is "1963-03").

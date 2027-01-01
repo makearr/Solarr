@@ -916,6 +916,13 @@ func (p *process) bookRecords(key string) book.RecordProvider {
 	return provider
 }
 
+// gcdClient asks comics.org's two API versions on separate buckets, both within the process's one hourly budget.
+func (p *process) gcdClient() gcd.Client {
+	// comics.org answers a title search in up to a minute.
+	config := httpx.ClientConfig{Timeout: 120 * time.Second}
+	return gcd.New(p.providerClient(settings.ComicSourceGCD, nil, config), p.providerClient(providerGCDRanked, nil, config), p.outbound().gcdBudget)
+}
+
 // comicService is the comic service over the six providers, each on its own bucket and pace.
 func (p *process) comicService() comic.Service {
 	client := func(name string) *httpx.Client { return p.providerClient(name, nil, httpx.ClientConfig{}) }
@@ -924,7 +931,7 @@ func (p *process) comicService() comic.Service {
 		Sources: comic.Sources{
 			ComicVine:    comicvine.New(client(settings.ComicSourceComicVine), p.providerKey(settings.ComicSourceComicVine)),
 			Metron:       metron.New(client(settings.ComicSourceMetron), func() (string, string) { user, password, _ := strings.Cut(metronKey(), ":"); return user, password }),
-			GCD:          gcd.New(p.providerClient(settings.ComicSourceGCD, nil, httpx.ClientConfig{Timeout: 120 * time.Second})), // comics.org answers a title search in up to a minute
+			GCD:          p.gcdClient(),
 			AniList:      anilist.New(client(providerAniList)),
 			MangaUpdates: mangaupdates.New(client(settings.ComicSourceMangaUpdates)),
 			MangaDex:     mangadex.New(client(settings.ComicSourceMangaDex)),

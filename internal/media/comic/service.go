@@ -16,6 +16,7 @@ import (
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/db/store/gen/librarydb"
 	"github.com/makearr/Solarr/internal/media"
+	"github.com/makearr/Solarr/internal/metadata/gcd"
 	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/internal/platform/parallel"
 )
@@ -350,11 +351,13 @@ func (s Service) searchOne(ctx context.Context, key, kind, query string, all boo
 		if s.GCD == nil || isMangaKind(kind) {
 			return nil, nil
 		}
-		stop := pastTheTitle(query)
-		if all {
-			stop = nil
+		stop := func() func(gcd.Series) bool {
+			if all {
+				return nil
+			}
+			return pastTheTitle(query)
 		}
-		found, err := s.searchGCD(ctx, query, stop)
+		found, err := s.searchGCD(ctx, query, stop, func(one gcd.Series) bool { return sameSeriesTitle(one.Name, query) })
 		failure = err
 		for _, one := range found {
 			out = append(out, Candidate{Title: one.Name, Publisher: one.Publisher, Year: one.YearBegan, End: one.YearEnded, Entries: one.IssueCount, Language: strings.ToLower(strings.TrimSpace(one.Language)), IDs: map[string]string{ProviderGCD: strconv.Itoa(one.ID)}})
@@ -507,7 +510,15 @@ func (s Service) Refresh(ctx context.Context, categoryID, workID int64) (Series,
 	if err != nil {
 		return Series{}, err
 	}
-	series, err := s.Fetch(ctx, categoryID, provider, Hint{Title: basics.Title, Year: int(basics.Year)})
+	parts, err := s.Desired.AllParts(ctx, workID)
+	if err != nil {
+		return Series{}, err
+	}
+	held := make(map[string]bool, len(parts))
+	for _, part := range parts {
+		held[part.MediaRef] = true
+	}
+	series, err := s.Fetch(ctx, categoryID, provider, Hint{Title: basics.Title, Year: int(basics.Year), Held: held})
 	if err != nil {
 		return Series{}, err
 	}

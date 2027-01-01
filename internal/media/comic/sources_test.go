@@ -18,6 +18,10 @@ type fakeGCD struct {
 func (fakeGCD) SearchSeries(context.Context, string, int) ([]gcd.Series, bool, error) {
 	return nil, false, nil
 }
+func (fakeGCD) RankedSeries(context.Context, string, int) ([]gcd.Series, bool, error) {
+	return nil, false, gcd.ErrSpent
+}
+func (fakeGCD) Issue(context.Context, int) (gcd.Issue, error)     { return gcd.Issue{}, gcd.ErrNotFound }
 func (f fakeGCD) Series(context.Context, int) (gcd.Series, error) { return f.series, nil }
 func (f fakeGCD) Issues(_ context.Context, _, page int) ([]gcd.Issue, bool, error) {
 	*f.asked = append(*f.asked, page)
@@ -65,6 +69,10 @@ func (p pagedGCD) SearchSeries(_ context.Context, _ string, page int) ([]gcd.Ser
 	}
 	return p.pages[page-1], page < len(p.pages), nil
 }
+func (pagedGCD) RankedSeries(context.Context, string, int) ([]gcd.Series, bool, error) {
+	return nil, false, gcd.ErrSpent
+}
+func (pagedGCD) Issue(context.Context, int) (gcd.Issue, error) { return gcd.Issue{}, gcd.ErrNotFound }
 func (p pagedGCD) Series(_ context.Context, id int) (gcd.Series, error) {
 	return gcd.Series{ID: id, Name: "Wanted Tales", YearBegan: 1990}, nil
 }
@@ -92,7 +100,7 @@ func TestAGCDNameSearchStopsAtThePageBound(t *testing.T) {
 	for i := range pages {
 		pages[i] = []gcd.Series{{ID: i + 1, Name: "Other", YearBegan: 1990}}
 	}
-	found, err := (Sources{GCD: pagedGCD{read: &read, pages: pages}}).searchGCD(t.Context(), "x", nil)
+	found, err := (Sources{GCD: pagedGCD{read: &read, pages: pages}}).searchGCD(t.Context(), "x", func() func(gcd.Series) bool { return nil }, func(gcd.Series) bool { return false })
 	if err != nil || len(found) != 3 || !slices.Equal(read, []int{1, 2, 3}) {
 		t.Errorf("found %d, pages %v, error %v; want 3 results from pages 1 to 3", len(found), read, err)
 	}

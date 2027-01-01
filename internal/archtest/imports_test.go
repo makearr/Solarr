@@ -630,7 +630,7 @@ var allowedInternalImports = map[string][]string{
 	"internal/metadata/kitsu":           {"internal/platform/httpx"},
 	"internal/metadata/internetarchive": {"internal/platform/httpx"},
 	"internal/metadata/comicvine":       {"internal/platform/httpx"},
-	"internal/metadata/gcd":             {"internal/platform/httpx"},
+	"internal/metadata/gcd":             {"internal/platform/httpx", "internal/platform/clock"},
 	"internal/metadata/metron":          {"internal/platform/httpx"},
 	"internal/metadata/mangadex":        {"internal/platform/httpx"},
 	"internal/metadata/mangaupdates":    {"internal/platform/httpx"},

@@ -50,6 +50,10 @@ func TestSearch_AsksTheHyphenatedSpellingWhenNothingIsFound(t *testing.T) {
 	}
 }
 
+func (spelledGCD) RankedSeries(context.Context, string, int) ([]gcd.Series, bool, error) {
+	return nil, false, gcd.ErrSpent
+}
+
 type namedWikidata struct {
 	WikidataSource
 }

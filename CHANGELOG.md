@@ -41,7 +41,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 - Usenet comic releases (`Title.008.2025.HYBRID.COMIC.eBook-GRP`), a publisher or reading-order number before the series (`Marvel-Title.003...`, `059 - Title 008`) and "No 08" are read; such releases matched nothing before.
 - Many more comic and manga names are read: a story title after the issue number, "03 of 06", "Issue 3", "Ep. 014", "Tome 3", cover dates, a run named by its year, names joined by `_` or `-`.
 - Volume and chapter words in Japanese, Chinese, Korean, Russian and Thai (`第23巻`, `106화`, `Том 1 Глава 3`) are read.
-- The Grand Comics Database is read through its newer API: a search lists the series of that very name first, with publisher and issue count, and a series' whole issue list comes in a few requests instead of at most 60 issues.
+- The Grand Comics Database is used through both of its APIs: a search you make lists the series of that very name first, with publisher and issue count. Its newer API allows only 30 requests an hour, so scans rely on the older one and keep a share of the hour for your searches; when it is used up, searching and adding keep working, with issues then read one at a time, 60 per refresh.
 - A comic search for one word no source knows (`xmen`) is tried again as Wikidata writes it (`X-Men`).
 - A collected run whose issues are titled "Volume 1", "Book 2" takes files and releases numbered `v01`, `v02`; they matched no issue before.
 - A comics library organised by Mylar or Kapowarr is matched by id: the folder's `series.json`, `cvinfo` or `[cv-123]` tag, and AniList, MyAnimeList and MangaDex addresses in a file's ComicInfo.

@@ -24,7 +24,7 @@ offered only to the two adult kinds and refused by the others.
 - **ComicVine**: 200 requests an hour for each kind of request; a series' issue list is read a hundred issues a request,
   and the refresh sweep stops after twenty series a run so the budget is never exceeded.
 - **Grand Comics Database**: <https://www.comics.org>, data under CC BY-SA 4.0. A library that uses it credits
-  comics.org. Solarr reads series facts only; it does not list a series' issues from it.
+  comics.org. How it is asked: [Grand Comics Database requests](#grand-comics-database-requests).
 - A search no source answers is repeated with a word split, joined or hyphenated the other way, and a single word
   (`xmen`) also as Wikidata writes it.
 - **MangaDex** is metadata only: Solarr never downloads chapters from it. Its volume-to-chapter map decides which volume
@@ -121,12 +121,23 @@ A file holding several volumes or issues is named for both ends: `v04-05`; `{Vol
 
 The Kavita and Komga files setting has a **Preview** button beside it in File Management: `GET /categories/{id}/file-settings/{key}/preview?option=` runs the pass in that mode without writing (a media type declares which settings can, `media.FilePreviewing`) and answers how many files would be written. It opens every cbz of the library once, one after the other.
 
-## Grand Comics Database issues
+## Grand Comics Database requests
 
-GCD is read through its version 2 API: a title search answers the series of that very name first, with publisher and issue
-count, and a series' issues come a hundred a request (at most twenty requests a refresh, variant covers left out). It gives
-issues only to a series no other source listed; ComicVine's and Metron's lists win.
-Partial dates GCD writes with zeros ("1963-03-00") are kept as the part of the date it knows.
+comics.org has two APIs. Version 2 lists the series of the very name first, with publisher and issue count, and a series'
+issues a hundred a request, but allows an anonymous caller only 30 requests an hour. Version 1 is not throttled, lists a
+name search alphabetically without publisher names, and reads one issue a request. Solarr uses version 1 for the bulk:
+
+- **Your search** asks version 2, and version 1 when version 2 may not be asked or fails.
+- **A scan or other background work** asks version 1, and version 2 only when three pages did not reach the name.
+- **Issues** are listed through version 2. Without it they are read one by one, at most 60 a refresh, leaving out the
+  numbers the library already has, so later refreshes read the rest. Issues beyond that are not listed until then.
+
+Solarr asks version 2 at most 28 times an hour, background work at most while fewer than 18 were made, so ten stay for
+your searches. A refusal closes version 2 for as long as it asks (at most an hour) without pausing version 1. The count
+is kept in memory: after a restart the first refusal closes version 2 again.
+
+GCD gives issues only to a series no other source listed; ComicVine's and Metron's lists win. Variant covers are left
+out. Partial dates GCD writes with zeros ("1963-03-00") are kept as the part of the date it knows.
 
 ## Following a creator
 
