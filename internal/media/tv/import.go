@@ -768,7 +768,8 @@ func (i Importer) placeUnit(ctx context.Context, request batch.Request, unit ins
 		}
 	}
 
-	placement := &library.Placement{WorkID: workID, Extras: i.placeExtras(ctx, request.CategoryID, request.SourcePath, destRoot, unit, placed, methods)}
+	placement := &library.Placement{WorkID: workID}
+	placement.Extras, placement.Left = i.placeExtras(ctx, workID, request.CategoryID, request.SourcePath, destRoot, unit, placed, methods)
 	for index, p := range placed {
 		placement.MediaObjectIDs = append(placement.MediaObjectIDs, registered[index].MediaObjectID)
 		placement.LibraryPathIDs = append(placement.LibraryPathIDs, registered[index].LibraryPathID)
@@ -934,17 +935,18 @@ func inSeriesHome(rendered, home string, seriesOf folderOf) string {
 
 // placeExtras brings along the unit's other files that are named after a placed episode file (package placer).
 func (i Importer) placeExtras(
-	ctx context.Context, categoryID int64, sourceRoot string, destRoot settings.RootFolder, unit inspect.Unit, placed []placedEpisode, methods []mover.PlaceMethod,
-) []library.UnitExtra {
+	ctx context.Context, workID, categoryID int64, sourceRoot string, destRoot settings.RootFolder, unit inspect.Unit, placed []placedEpisode, methods []mover.PlaceMethod,
+) ([]library.UnitExtra, []library.LeftFile) {
 	if i.config.ExtraFiles == nil {
-		return nil
+		return nil, nil
 	}
 	owners := make([]placer.Owner, len(placed))
 	for index, one := range placed {
 		owners[index] = placer.Owner{SourceRel: one.file.media.RelPath, DestRel: one.Rel}
 	}
-	extras, _ := i.placer.Extras(ctx, placer.ExtraFiles{Extensions: i.config.ExtraFiles(categoryID)}, sourceRoot, destRoot, unit.Other, owners, methods)
-	return extras
+	extras, _, left := i.placer.Extras(ctx, placer.ExtraFiles{Extensions: i.config.ExtraFiles(categoryID), WorkID: workID, CategoryID: categoryID},
+		sourceRoot, destRoot, unit.Other, owners, methods)
+	return extras, left
 }
 
 func placedFiles(placed []placedEpisode) []placer.Placed {

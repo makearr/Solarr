@@ -487,6 +487,9 @@ type QualityProfileEntry struct {
 	MediaType string `yaml:"media_type,omitempty"`
 	Rules     string `yaml:"rules"`
 	Upgrade   string `yaml:"upgrade"`
+	// The subtitle rules are omitted when they are the defaults.
+	SubtitleForced  string `yaml:"subtitle_forced,omitempty"`
+	SubtitleHearing string `yaml:"subtitle_hearing_impaired,omitempty"`
 }
 
 // LanguageProfileEntry is one section 19.8 profile. Its fields are simple and
@@ -539,6 +542,14 @@ func (e RootEntry) policy(current RootFolder) settingsdb.SetRootFolderPolicyPara
 	return settingsdb.SetRootFolderPolicyParams{
 		ReadOnly: boolToInt(readOnly), AllowRename: boolToInt(allowRename), MinFreeBytes: minBytes, MinFreePercent: minPercent, ID: current.ID,
 	}
+}
+
+// notDefault is value, empty when it is the default, so an export leaves it out.
+func notDefault(value, standard string) string {
+	if value == standard {
+		return ""
+	}
+	return value
 }
 
 // ExclusionPatternEntry is one ADR-53 pattern keyed by natural category (ids are not portable); builtin patterns are not exported because every install gets them from its migration and an import would only add a non-builtin copy.
@@ -646,7 +657,8 @@ func (c *Cache) Export() Document {
 		qualityNameByID[profile.ID] = profile.Name
 		document.QualityProfiles = append(document.QualityProfiles, QualityProfileEntry{
 			Name: profile.Name, Rules: profile.RulesJSON, Upgrade: profile.UpgradeJSON,
-			MediaType: exportedMediaType(profile.MediaType),
+			MediaType:      exportedMediaType(profile.MediaType),
+			SubtitleForced: notDefault(profile.SubtitleForced, "keep"), SubtitleHearing: notDefault(profile.SubtitleHearing, "fallback"),
 		})
 	}
 	sort.Slice(document.QualityProfiles, func(i, j int) bool {
@@ -899,7 +911,7 @@ func (d Document) Validate(callerAddress netip.Addr) config.Problems {
 	knownQualityProfiles := make(map[string]bool, len(d.QualityProfiles))
 	for index, profile := range d.QualityProfiles {
 		where := fmt.Sprintf("quality_profiles[%d]", index)
-		for _, problem := range validateQualityProfile(profile.Name, profile.Rules, profile.Upgrade) {
+		for _, problem := range append(validateQualityProfile(profile.Name, profile.Rules, profile.Upgrade), subtitleRuleProblems(profile.SubtitleForced, profile.SubtitleHearing)...) {
 			problem.Path = where + "." + problem.Path
 			problems = append(problems, problem)
 		}
@@ -1162,6 +1174,11 @@ func (c *Cache) Import(ctx context.Context, cl clock.Clock, callerAddress netip.
 				Name: profile.Name, RulesJson: profile.Rules, UpgradeJson: profile.Upgrade, MediaType: profile.mediaType(),
 			})
 			if err != nil {
+				return fmt.Errorf("quality profile %q: %w", profile.Name, err)
+			}
+			if err := queries.SetQualityProfileSubtitles(ctx, settingsdb.SetQualityProfileSubtitlesParams{
+				SubtitleForced: cmp.Or(profile.SubtitleForced, "keep"), SubtitleHearingImpaired: cmp.Or(profile.SubtitleHearing, "fallback"), ID: created.ID,
+			}); err != nil {
 				return fmt.Errorf("quality profile %q: %w", profile.Name, err)
 			}
 			qualityIDByName[profile.Name] = created.ID

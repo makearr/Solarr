@@ -115,7 +115,7 @@ func (p *process) importPlacer(identity library.Identity) placer.Placer {
 	return placer.New(placer.Config{
 		FS: p.fsys, Roots: settingsview.DrainRoots{Cache: p.cache}, Affinity: p.cache, Identity: identity,
 		Blocked: library.NewBlockedContentStore(p.library), Clock: clock.NewSystem(), Logger: p.logger,
-		TransferLadder: p.transferLadder, GroupID: lookupGroupID,
+		TransferLadder: p.transferLadder, GroupID: lookupGroupID, SubtitlePolicy: p.subtitlePolicy,
 	})
 }
 

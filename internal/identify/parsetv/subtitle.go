@@ -19,7 +19,12 @@ func subtitleLanguage(token string) string {
 // IsSubtitleSuffix reports whether what sits between a video's name and a subtitle's extension (".en.forced", "") is only
 // language and flag claims, so ".Extended.en" after "Film.2010" marks another video's subtitle.
 func IsSubtitleSuffix(middle string) bool {
+	stated := false
 	for _, token := range strings.FieldsFunc(middle, func(r rune) bool { return r == '.' || r == '_' || r == ' ' }) {
+		// A number after the language tells two subtitles alike in all else apart (".en.2").
+		if stated && len(token) <= 2 && strings.Trim(token, "0123456789") == "" {
+			continue
+		}
 		switch token = strings.ToLower(token); token {
 		case "forced", "sdh", "cc", "hi", "default":
 			continue
@@ -27,6 +32,7 @@ func IsSubtitleSuffix(middle string) bool {
 		if subtitleLanguage(token) == "" {
 			return false
 		}
+		stated = true
 	}
 	return true
 }

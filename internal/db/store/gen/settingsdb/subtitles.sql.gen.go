@@ -21,7 +21,7 @@ func (q *Queries) GetSubtitleProvider(ctx context.Context, provider string) (Sub
 }
 
 const listCategorySubtitle = `-- name: ListCategorySubtitle :many
-SELECT category_id, enabled, languages_json, forced, hearing_impaired, min_score FROM category_subtitle ORDER BY category_id
+SELECT category_id, enabled, languages_json, min_score FROM category_subtitle ORDER BY category_id
 `
 
 func (q *Queries) ListCategorySubtitle(ctx context.Context) ([]CategorySubtitle, error) {
@@ -37,8 +37,6 @@ func (q *Queries) ListCategorySubtitle(ctx context.Context) ([]CategorySubtitle,
 			&i.CategoryID,
 			&i.Enabled,
 			&i.LanguagesJson,
-			&i.Forced,
-			&i.HearingImpaired,
 			&i.MinScore,
 		); err != nil {
 			return nil, err
@@ -82,18 +80,16 @@ func (q *Queries) ListSubtitleProviders(ctx context.Context) ([]SubtitleProvider
 }
 
 const upsertCategorySubtitle = `-- name: UpsertCategorySubtitle :exec
-INSERT INTO category_subtitle (category_id, enabled, languages_json, forced, hearing_impaired, min_score) VALUES (?, ?, ?, ?, ?, ?)
-ON CONFLICT (category_id) DO UPDATE SET enabled = excluded.enabled, languages_json = excluded.languages_json, forced = excluded.forced,
-  hearing_impaired = excluded.hearing_impaired, min_score = excluded.min_score
+INSERT INTO category_subtitle (category_id, enabled, languages_json, min_score) VALUES (?, ?, ?, ?)
+ON CONFLICT (category_id) DO UPDATE SET enabled = excluded.enabled, languages_json = excluded.languages_json,
+  min_score = excluded.min_score
 `
 
 type UpsertCategorySubtitleParams struct {
-	CategoryID      int64
-	Enabled         int64
-	LanguagesJson   string
-	Forced          string
-	HearingImpaired string
-	MinScore        int64
+	CategoryID    int64
+	Enabled       int64
+	LanguagesJson string
+	MinScore      int64
 }
 
 func (q *Queries) UpsertCategorySubtitle(ctx context.Context, arg UpsertCategorySubtitleParams) error {
@@ -101,8 +97,6 @@ func (q *Queries) UpsertCategorySubtitle(ctx context.Context, arg UpsertCategory
 		arg.CategoryID,
 		arg.Enabled,
 		arg.LanguagesJson,
-		arg.Forced,
-		arg.HearingImpaired,
 		arg.MinScore,
 	)
 	return err

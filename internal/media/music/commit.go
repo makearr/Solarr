@@ -422,7 +422,7 @@ func (c Committer) CommitMatchedUnit(
 		owners[index] = placer.Owner{SourceRel: media.RelPath, DestRel: destRelPaths[index]}
 	}
 	// Lidarr's "Import Extra Files": an album-wide file (a cue sheet) goes to the album's folder too.
-	placedExtras, extrasSkipped := c.placer.Extras(ctx, placer.ExtraFiles{Extensions: extensions, Folder: true}, sourceRoot, destRoot, unit.Other, owners, methods)
+	placedExtras, extrasSkipped, _ := c.placer.Extras(ctx, placer.ExtraFiles{Extensions: extensions, Folder: true}, sourceRoot, destRoot, unit.Other, owners, methods)
 	extras := make([]string, len(placedExtras))
 	for index, extra := range placedExtras {
 		extras[index] = extra.RelPath

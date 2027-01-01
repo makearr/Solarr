@@ -12,6 +12,7 @@ import (
 
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/identify/parsetv"
+	"github.com/makearr/Solarr/internal/identify/subtitlefile"
 	"github.com/makearr/Solarr/internal/identify/subtitlesync"
 	"github.com/makearr/Solarr/internal/metadata/subtitleprovider"
 	"github.com/makearr/Solarr/internal/platform/clock"
@@ -71,6 +72,8 @@ type Candidate struct {
 	Decision Decision
 	// Manual marks a subtitle a person picked: it replaces a Solarr-downloaded one whatever the scores, and is never upgraded by the job.
 	Manual bool
+	// Better marks a subtitle of the kind the profile asks for that replaces one of the other kind, whatever the scores.
+	Better bool
 }
 
 // maxScore is what a person's own pick is recorded with, so the upgrade pass leaves it alone.
@@ -105,8 +108,8 @@ func (f *Fetcher) search(ctx context.Context, provider subtitleprovider.Provider
 }
 
 // targetOf reads what the file's own name says besides the work's title and year.
-func targetOf(file library.VideoFile, want subtitleWant, hearingImpaired string, now time.Time) Target {
-	target := Target{FileName: path.Base(file.RelPath), Title: file.Title, Year: file.Year, Language: want.Language, Forced: want.Forced, HearingImpaired: hearingImpaired}
+func targetOf(file library.VideoFile, want subtitleWant, policy subtitlefile.Policy, now time.Time) Target {
+	target := Target{FileName: path.Base(file.RelPath), Title: file.Title, Year: file.Year, Language: want.Language, Forced: want.Forced, Policy: policy}
 	if info, ok := parsetv.Parse(stem(file.RelPath), now); ok && info.SeasonNumber > 0 && len(info.EpisodeNumbers) > 0 {
 		target.Season, target.Episode = info.SeasonNumber, info.EpisodeNumbers[0]
 		if info.SeriesTitle != "" {
@@ -123,7 +126,7 @@ type subtitleWant struct {
 
 // Search lists every provider's subtitles for one wanted subtitle of a file, best first; those refused are listed too, last.
 // A provider that fails is skipped and named in failed.
-func (f *Fetcher) Search(ctx context.Context, file library.VideoFile, language string, forced bool, hearingImpaired string) (candidates []Candidate, failed []string, err error) {
+func (f *Fetcher) Search(ctx context.Context, file library.VideoFile, language string, forced bool, policy subtitlefile.Policy) (candidates []Candidate, failed []string, err error) {
 	providers, err := f.Providers.Enabled(ctx)
 	if err != nil {
 		return nil, nil, err
@@ -132,7 +135,7 @@ func (f *Fetcher) Search(ctx context.Context, file library.VideoFile, language s
 	if err != nil {
 		return nil, nil, err
 	}
-	target := targetOf(file, subtitleWant{language, forced}, hearingImpaired, f.Clock.Now())
+	target := targetOf(file, subtitleWant{language, forced}, policy, f.Clock.Now())
 	query := subtitleprovider.Query{Title: target.Title, Year: target.Year, Season: target.Season, Episode: target.Episode, IMDb: file.IMDb, TMDb: file.TMDb, Languages: []string{language}}
 	if absolute, ok := f.AbsolutePath(file.RootFolderID, file.RelPath); ok {
 		if info, statErr := f.FS.Stat(absolute); statErr == nil {
@@ -163,6 +166,11 @@ func (f *Fetcher) Search(ctx context.Context, file library.VideoFile, language s
 		switch {
 		case (a.Decision.Rejected == "") != (b.Decision.Rejected == ""):
 			if a.Decision.Rejected == "" {
+				return -1
+			}
+			return 1
+		case a.Decision.Rejected == "" && policy.Preferred(a.HearingImpaired) != policy.Preferred(b.HearingImpaired):
+			if policy.Preferred(a.HearingImpaired) {
 				return -1
 			}
 			return 1
@@ -219,7 +227,7 @@ func (f *Fetcher) Fetch(ctx context.Context, file library.VideoFile, candidate C
 // Upgrade writes a better candidate in place of old, a sidecar Solarr downloaded: old goes to the recycle bin only once
 // the new subtitle is fully written beside it.
 func (f *Fetcher) Upgrade(ctx context.Context, file library.VideoFile, candidate Candidate, tracks []library.SubtitleTrack, old library.SubtitleTrack) (library.SubtitleTrack, error) {
-	if old.Provider == "" || !old.Sidecar || candidate.Decision.Score <= old.Score {
+	if old.Provider == "" || !old.Sidecar || (candidate.Decision.Score <= old.Score && !candidate.Better) {
 		return library.SubtitleTrack{}, fmt.Errorf("%w: %s", ErrExists, old.FileName)
 	}
 	return f.place(ctx, file, candidate, tracks, &old)

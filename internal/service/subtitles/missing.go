@@ -32,13 +32,28 @@ type WantedFile struct {
 	Missing []subtitlefile.Want
 	// Weak are the sidecars Solarr downloaded that a better score could replace.
 	Weak []library.SubtitleTrack
+	// Policy is what the video's quality profile keeps.
+	Policy subtitlefile.Policy
 }
+
+// Policies answers what the quality profile of a work in a library keeps of subtitles.
+type Policies func(ctx context.Context, workID, categoryID int64) (subtitlefile.Policy, error)
 
 // Lister finds what a library's files lack.
 type Lister struct {
 	Profiles Profiles
 	Files    Files
 	Roots    Roots
+	// Policies is nil where no profile is read: every video then follows the default.
+	Policies Policies
+}
+
+// PolicyOf is what the work's quality profile keeps.
+func (l Lister) PolicyOf(ctx context.Context, workID, categoryID int64) (subtitlefile.Policy, error) {
+	if l.Policies == nil {
+		return subtitlefile.Policy{}, nil
+	}
+	return l.Policies(ctx, workID, categoryID)
 }
 
 // pageSize is how many files one read looks at; a long library is walked in pages.
@@ -46,13 +61,6 @@ const pageSize = 200
 
 // listReads bounds the pages one listing request walks.
 const listReads = 25
-
-// RulesOf is a profile as the rules the pure matcher takes.
-func RulesOf(profile settings.SubtitleProfile) subtitlefile.Rules {
-	return subtitlefile.Rules{
-		Languages: profile.Languages, Forced: subtitlefile.Preference(profile.Forced), HearingImpaired: subtitlefile.Preference(profile.HearingImpaired),
-	}
-}
 
 // TracksOf are a file's subtitle tracks as the pure matcher reads them.
 func TracksOf(file library.VideoFile) []subtitlefile.Track {
@@ -137,7 +145,7 @@ func (l Lister) walk(ctx context.Context, categoryID, afterID int64, limit, read
 		return nil, 0, err
 	}
 	roots := l.Roots(categoryID)
-	rules := RulesOf(profile)
+	policies := map[int64]subtitlefile.Policy{}
 	for read := 0; len(found) < limit && read < reads; read++ {
 		page, err := l.Files.VideoFiles(ctx, roots, afterID, pageSize)
 		if err != nil {
@@ -145,7 +153,15 @@ func (l Lister) walk(ctx context.Context, categoryID, afterID int64, limit, read
 		}
 		for _, file := range page {
 			afterID = file.MediaObjectID
-			if wanted, ok := pick(rules, file); ok {
+			policy, known := policies[file.WorkID]
+			if !known {
+				if policy, err = l.PolicyOf(ctx, file.WorkID, categoryID); err != nil {
+					return nil, 0, err
+				}
+				policies[file.WorkID] = policy
+			}
+			if wanted, ok := pick(subtitlefile.Rules{Languages: profile.Languages, Policy: policy}, file); ok {
+				wanted.Policy = policy
 				found = append(found, wanted)
 				if len(found) == limit {
 					return found, afterID, nil

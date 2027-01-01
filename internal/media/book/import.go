@@ -263,7 +263,7 @@ func (p placing) Place(ctx context.Context, request batch.Request, unit inspect.
 		placement.ItemID = attached.ItemID
 	}
 	if p.config.ExtraFiles != nil {
-		placement.Extras, _ = p.config.Placer.Extras(ctx, placer.ExtraFiles{Extensions: p.config.ExtraFiles(request.CategoryID)}, request.SourcePath, destRoot, unit.Other, owners[:1], methods)
+		placement.Extras, _, placement.Left = p.config.Placer.Extras(ctx, placer.ExtraFiles{Extensions: p.config.ExtraFiles(request.CategoryID), WorkID: workID, CategoryID: request.CategoryID}, request.SourcePath, destRoot, unit.Other, owners[:1], methods)
 	}
 	return placement, nil
 }

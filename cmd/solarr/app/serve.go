@@ -1003,7 +1003,8 @@ func (p *process) newServer(authConfig apiserver.AuthConfig, prober *egress.Prob
 			Store: library.NewSubtitles(p.library), Registry: p.media, Fetcher: p.subtitleFetcher(), CategoryOfRoot: p.categoryOfRoot,
 			Lister: subtitles.Lister{
 				Profiles: p.cache, Files: library.NewSubtitles(p.library),
-				Roots: func(categoryID int64) []int64 { return rootIDs(p.cache.Snapshot().RootFoldersForCategory(categoryID)) },
+				Roots:    func(categoryID int64) []int64 { return rootIDs(p.cache.Snapshot().RootFoldersForCategory(categoryID)) },
+				Policies: p.subtitlePolicy,
 			},
 		},
 		Bazarr:       bazarrReader{p: p},

@@ -6,6 +6,7 @@ import (
 	"unicode"
 
 	"github.com/makearr/Solarr/internal/identify/parsetv"
+	"github.com/makearr/Solarr/internal/identify/subtitlefile"
 	"github.com/makearr/Solarr/internal/metadata/subtitleprovider"
 )
 
@@ -30,8 +31,8 @@ type Target struct {
 	Season, Episode int
 	Language        string
 	Forced          bool
-	// HearingImpaired is the library's rule: "ignore", "only" or "any".
-	HearingImpaired string
+	// Policy is what the video's quality profile keeps.
+	Policy subtitlefile.Policy
 }
 
 // Component is one part of a score.
@@ -68,7 +69,7 @@ func Score(target Target, candidate subtitleprovider.Candidate) Decision {
 		return Decision{Rejected: RejectLanguage}
 	case candidate.Forced != target.Forced:
 		return Decision{Rejected: RejectForced}
-	case target.HearingImpaired == "ignore" && candidate.HearingImpaired, target.HearingImpaired == "only" && !candidate.HearingImpaired:
+	case target.Policy.HearingImpaired == subtitlefile.Drop && candidate.HearingImpaired:
 		return Decision{Rejected: RejectHearingImpaired}
 	}
 	titleFits := true

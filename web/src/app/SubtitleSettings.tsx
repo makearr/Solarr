@@ -199,21 +199,6 @@ function LibraryRowForm({ library }: { library: Library }) {
           <input className={inputStyle} value={languages} onChange={(event) => setLanguages(event.target.value)} />
         </label>
         <label className={labelStyle}>
-          {t("subtitleSettings.forced")}
-          <select className={inputStyle} value={draft.forced} onChange={(event) => setDraft({ ...draft, forced: event.target.value as LibraryRow["forced"] })}>
-            <option value="ignore">{t("subtitleSettings.forcedIgnore")}</option>
-            <option value="also">{t("subtitleSettings.forcedAlso")}</option>
-          </select>
-        </label>
-        <label className={labelStyle}>
-          {t("subtitleSettings.hearingImpaired")}
-          <select className={inputStyle} value={draft.hearing_impaired} onChange={(event) => setDraft({ ...draft, hearing_impaired: event.target.value as LibraryRow["hearing_impaired"] })}>
-            <option value="any">{t("subtitleSettings.hearingAny")}</option>
-            <option value="ignore">{t("subtitleSettings.hearingIgnore")}</option>
-            <option value="only">{t("subtitleSettings.hearingOnly")}</option>
-          </select>
-        </label>
-        <label className={labelStyle}>
           {t("subtitleSettings.minScore")}
           <input type="number" min={0} max={100} className={`${inputStyle} w-24`} value={draft.min_score} onChange={(event) => setDraft({ ...draft, min_score: Number(event.target.value) })} />
         </label>

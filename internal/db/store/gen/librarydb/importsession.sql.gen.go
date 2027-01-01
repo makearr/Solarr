@@ -1443,6 +1443,20 @@ func (q *Queries) SetImportUnitPlacement(ctx context.Context, arg SetImportUnitP
 	return err
 }
 
+const setImportUnitReason = `-- name: SetImportUnitReason :exec
+UPDATE import_unit SET reason = ?1 WHERE id = ?2
+`
+
+type SetImportUnitReasonParams struct {
+	Reason sql.NullString
+	ID     int64
+}
+
+func (q *Queries) SetImportUnitReason(ctx context.Context, arg SetImportUnitReasonParams) error {
+	_, err := q.db.ExecContext(ctx, setImportUnitReason, arg.Reason, arg.ID)
+	return err
+}
+
 const setImportUnitSize = `-- name: SetImportUnitSize :exec
 UPDATE import_unit SET file_count = ?1, bytes = ?2 WHERE id = ?3
 `

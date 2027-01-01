@@ -9,6 +9,7 @@ import (
 
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
+	"github.com/makearr/Solarr/internal/identify/subtitlefile"
 	"github.com/makearr/Solarr/internal/jobs"
 	"github.com/makearr/Solarr/internal/metadata/subtitleprovider"
 	"github.com/makearr/Solarr/internal/platform/clock"
@@ -159,7 +160,7 @@ func (j *Job) file(ctx context.Context, profile settings.SubtitleProfile, wanted
 		if run.finished() {
 			return nil
 		}
-		track, fetched, err := j.fetchBest(ctx, wanted.File, subtitleWant{want.Language, want.Forced}, profile.HearingImpaired, profile.MinScore, run,
+		track, fetched, err := j.fetchBest(ctx, wanted.File, subtitleWant{want.Language, want.Forced}, wanted.Policy, profile.MinScore, run,
 			func(best Candidate) (library.SubtitleTrack, error) {
 				return j.Fetcher.Fetch(ctx, wanted.File, best, tracks)
 			})
@@ -180,8 +181,15 @@ func (j *Job) upgrade(ctx context.Context, profile settings.SubtitleProfile, wan
 		if run.finished() {
 			return nil
 		}
-		track, fetched, err := j.fetchBest(ctx, wanted.File, subtitleWant{old.Language, old.Forced}, profile.HearingImpaired, max(profile.MinScore, old.Score+1), run,
+		// A kind the profile does not ask for first is replaced by one it does, whatever the scores.
+		better := !wanted.Policy.Preferred(old.HearingImpaired)
+		least := max(profile.MinScore, old.Score+1)
+		if better {
+			least = profile.MinScore
+		}
+		track, fetched, err := j.fetchBest(ctx, wanted.File, subtitleWant{old.Language, old.Forced}, wanted.Policy, least, run,
 			func(best Candidate) (library.SubtitleTrack, error) {
+				best.Better = better && wanted.Policy.Preferred(best.HearingImpaired)
 				return j.Fetcher.Upgrade(ctx, wanted.File, best, tracks, old)
 			})
 		if err != nil {
@@ -196,13 +204,13 @@ func (j *Job) upgrade(ctx context.Context, profile settings.SubtitleProfile, wan
 
 // fetchBest searches one wanted subtitle and places the best that reaches minScore; a provider that refuses the download
 // is left out for the rest of the run and the next best is taken.
-func (j *Job) fetchBest(ctx context.Context, file library.VideoFile, want subtitleWant, hearingImpaired string, minScore int, run *runState,
+func (j *Job) fetchBest(ctx context.Context, file library.VideoFile, want subtitleWant, policy subtitlefile.Policy, minScore int, run *runState,
 	place func(Candidate) (library.SubtitleTrack, error)) (library.SubtitleTrack, bool, error) {
 	if err := ctx.Err(); err != nil {
 		return library.SubtitleTrack{}, false, err
 	}
 	run.searches++
-	candidates, failed, err := j.Fetcher.Search(ctx, file, want.Language, want.Forced, hearingImpaired)
+	candidates, failed, err := j.Fetcher.Search(ctx, file, want.Language, want.Forced, policy)
 	if err != nil {
 		return library.SubtitleTrack{}, false, err
 	}

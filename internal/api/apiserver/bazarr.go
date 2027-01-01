@@ -112,11 +112,9 @@ func subtitleProviderLabel(key string) (bool, string) {
 	return false, ""
 }
 
-// profileOf turns a Bazarr profile into a library's: its languages in order, forced tracks wanted when any language asks for
-// them, and hearing-impaired ones required when every language does and accepted when any does.
+// profileOf turns a Bazarr profile into a library's: its languages in order. Which kinds are kept is the quality profile's.
 func profileOf(categoryID int64, minScore int, from BazarrProfile) settings.SubtitleProfile {
-	profile := settings.SubtitleProfile{CategoryID: categoryID, Enabled: true, Forced: "ignore", HearingImpaired: "ignore", MinScore: minScore}
-	hearing := 0
+	profile := settings.SubtitleProfile{CategoryID: categoryID, Enabled: true, MinScore: minScore}
 	for _, language := range from.Languages {
 		code := strings.ToLower(language.Language)
 		if len(code) > 2 {
@@ -125,18 +123,6 @@ func profileOf(categoryID int64, minScore int, from BazarrProfile) settings.Subt
 		if !slices.Contains(profile.Languages, code) && len(profile.Languages) < 8 {
 			profile.Languages = append(profile.Languages, code)
 		}
-		if language.Forced {
-			profile.Forced = "also"
-		}
-		if language.HearingImpaired {
-			hearing++
-		}
-	}
-	switch {
-	case hearing > 0 && hearing == len(from.Languages):
-		profile.HearingImpaired = "only"
-	case hearing > 0:
-		profile.HearingImpaired = "any"
 	}
 	return profile
 }

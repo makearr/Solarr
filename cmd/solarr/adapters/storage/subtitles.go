@@ -1,12 +1,14 @@
 package storage
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"errors"
 
 	"github.com/makearr/Solarr/internal/api/apiserver"
 	"github.com/makearr/Solarr/internal/db/library"
+	"github.com/makearr/Solarr/internal/identify/subtitlefile"
 	"github.com/makearr/Solarr/internal/media"
 	"github.com/makearr/Solarr/internal/metadata/subtitleprovider"
 	"github.com/makearr/Solarr/internal/service/subtitles"
@@ -89,14 +91,15 @@ func (s Subtitles) SearchSubtitles(ctx context.Context, workID, mediaObjectID in
 	if err != nil {
 		return nil, nil, "", err
 	}
-	rule := hearingImpaired
-	if rule == "" {
-		rule = "any"
-		if profile, _, profileErr := s.Lister.Profile(ctx, s.CategoryOfRoot(file.RootFolderID)); profileErr == nil && profile.HearingImpaired != "" {
-			rule = profile.HearingImpaired
-		}
+	policy, err := s.Lister.PolicyOf(ctx, workID, s.CategoryOfRoot(file.RootFolderID))
+	if err != nil {
+		return nil, nil, "", err
 	}
-	found, failed, err := s.Fetcher.Search(ctx, file, language, forced, rule)
+	if hearingImpaired != "" {
+		policy.HearingImpaired = subtitlefile.HearingRule(hearingImpaired)
+	}
+	rule := string(cmp.Or(policy.HearingImpaired, subtitlefile.Fallback))
+	found, failed, err := s.Fetcher.Search(ctx, file, language, forced, policy)
 	if err != nil {
 		return nil, nil, "", err
 	}

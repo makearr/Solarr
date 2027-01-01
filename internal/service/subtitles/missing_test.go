@@ -28,6 +28,11 @@ func (f fakeFiles) VideoFiles(_ context.Context, _ []int64, after int64, size in
 	return page, nil
 }
 
+// noForced is a quality profile that keeps no forced subtitles.
+func noForced(context.Context, int64, int64) (subtitlefile.Policy, error) {
+	return subtitlefile.Policy{DropForced: true}, nil
+}
+
 func TestLister_MissingListsOnlyFilesLackingAWantedSubtitleAndPages(t *testing.T) {
 	english := library.SubtitleTrack{Language: "en"}
 	files := fakeFiles{
@@ -36,8 +41,8 @@ func TestLister_MissingListsOnlyFilesLackingAWantedSubtitleAndPages(t *testing.T
 		{MediaObjectID: 3, Tracks: []library.SubtitleTrack{english}},
 		{MediaObjectID: 4},
 	}
-	profile := settings.SubtitleProfile{CategoryID: 5, Enabled: true, Languages: []string{"en"}, Forced: "ignore", HearingImpaired: "any"}
-	lister := Lister{Profiles: fakeProfiles{profile}, Files: files, Roots: func(int64) []int64 { return []int64{9} }}
+	profile := settings.SubtitleProfile{CategoryID: 5, Enabled: true, Languages: []string{"en"}}
+	lister := Lister{Profiles: fakeProfiles{profile}, Files: files, Roots: func(int64) []int64 { return []int64{9} }, Policies: noForced}
 
 	found, next, err := lister.Missing(t.Context(), 5, 0, 1)
 	if err != nil || len(found) != 1 || found[0].File.MediaObjectID != 2 || next != 2 {
@@ -63,7 +68,7 @@ func TestLister_CountMissingCountsEachWantedLanguageAndForcedApart(t *testing.T)
 		{MediaObjectID: 2},
 		{MediaObjectID: 3, Tracks: []library.SubtitleTrack{{Language: "de"}}},
 	}
-	profile := settings.SubtitleProfile{CategoryID: 5, Enabled: true, Languages: []string{"en", "de"}, Forced: "also", HearingImpaired: "any"}
+	profile := settings.SubtitleProfile{CategoryID: 5, Enabled: true, Languages: []string{"en", "de"}}
 	lister := Lister{Profiles: fakeProfiles{profile}, Files: files, Roots: func(int64) []int64 { return []int64{9} }}
 
 	got, err := lister.CountMissing(t.Context(), 5)
@@ -89,7 +94,7 @@ func TestLister_MissingInAgreesWithTheCounterOfEachWant(t *testing.T) {
 		}
 		files = append(files, file)
 	}
-	profile := settings.SubtitleProfile{CategoryID: 5, Enabled: true, Languages: []string{"en", "de"}, Forced: "also", HearingImpaired: "any"}
+	profile := settings.SubtitleProfile{CategoryID: 5, Enabled: true, Languages: []string{"en", "de"}}
 	lister := Lister{Profiles: fakeProfiles{profile}, Files: files, Roots: func(int64) []int64 { return []int64{9} }}
 
 	counts, err := lister.CountMissing(t.Context(), 5)

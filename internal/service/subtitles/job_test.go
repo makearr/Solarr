@@ -19,7 +19,7 @@ func TestJob_FetchesWhatTheProfileWantsAndNothingBelowTheMinimum(t *testing.T) {
 		{Provider: "a", ID: "good", Language: "en", HashMatch: true, FeatureTitle: "Invented Film", FeatureYear: 2010},
 	}}
 	fetcher, tracks, fsys := newFetcher(t, provider)
-	profile := settings.SubtitleProfile{CategoryID: 5, Enabled: true, Languages: []string{"en", "de"}, Forced: "ignore", HearingImpaired: "any", MinScore: 60}
+	profile := settings.SubtitleProfile{CategoryID: 5, Enabled: true, Languages: []string{"en", "de"}, MinScore: 60}
 	files := fakeFiles{film}
 	job := &Job{
 		Profiles: fakeProfiles{profile}, Fetcher: fetcher, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
@@ -66,7 +66,7 @@ func TestJob_UpgradesADownloadedSidecarOnABetterScore(t *testing.T) {
 	fetcher.Recycle = func(_ context.Context, _ library.VideoFile, sidecarPath string) error {
 		return fsys.Remove(sidecarPath)
 	}
-	profile := settings.SubtitleProfile{CategoryID: 5, Enabled: true, Languages: []string{"en"}, Forced: "ignore", HearingImpaired: "any", MinScore: 20}
+	profile := settings.SubtitleProfile{CategoryID: 5, Enabled: true, Languages: []string{"en"}, MinScore: 20}
 	file := film
 	file.Tracks = []library.SubtitleTrack{{Sidecar: true, FileName: sidecarEnglish, Language: "en", Provider: "a", Score: 20}}
 	job := &Job{
@@ -92,7 +92,7 @@ func TestJob_GoesOnWithoutAProviderThatRefusesTheDownload(t *testing.T) {
 	spent := &fakeProvider{key: "spent", found: offer("spent", true), refuse: true}
 	other := &fakeProvider{key: "other", found: offer("other", false)}
 	fetcher, tracks, _ := newFetcher(t, spent, other)
-	profile := settings.SubtitleProfile{CategoryID: 5, Enabled: true, Languages: []string{"en"}, Forced: "ignore", HearingImpaired: "any", MinScore: 20}
+	profile := settings.SubtitleProfile{CategoryID: 5, Enabled: true, Languages: []string{"en"}, MinScore: 20}
 	job := &Job{
 		Profiles: fakeProfiles{profile}, Fetcher: fetcher, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
 		Lister: Lister{Profiles: fakeProfiles{profile}, Files: fakeFiles{film}, Roots: func(int64) []int64 { return []int64{1} }},
@@ -113,5 +113,36 @@ func TestRunState_EndsOnceEveryProviderRefused(t *testing.T) {
 	run.refused["b"] = true
 	if !run.finished() {
 		t.Error("went on with every provider refusing")
+	}
+}
+
+// A downloaded subtitle of the kind the profile asks for second is replaced by the first kind, whatever the scores; the
+// fallback rule takes a normal one over one for the hearing impaired that scores higher.
+func TestJob_UpgradesToTheKindTheProfileAsksForFirst(t *testing.T) {
+	provider := &fakeProvider{key: "a", found: []subtitleprovider.Candidate{
+		{Provider: "a", ID: "hi", Language: "en", HearingImpaired: true, HashMatch: true, FeatureTitle: "Invented Film", FeatureYear: 2010},
+		{Provider: "a", ID: "normal", Language: "en", FeatureTitle: "Invented Film", FeatureYear: 2010},
+	}}
+	fetcher, tracks, fsys := newFetcher(t, provider)
+	const sidecarHearing = "Invented Film (2010).en.hi.srt"
+	writeSidecar(t, fsys, sidecarHearing, "old")
+	fetcher.Recycle = func(_ context.Context, _ library.VideoFile, sidecarPath string) error {
+		return fsys.Remove(sidecarPath)
+	}
+	profile := settings.SubtitleProfile{CategoryID: 5, Enabled: true, Languages: []string{"en"}, MinScore: 20}
+	file := film
+	file.Tracks = []library.SubtitleTrack{{Sidecar: true, FileName: sidecarHearing, Language: "en", HearingImpaired: true, Provider: "a", Score: 60}}
+	job := &Job{
+		Profiles: fakeProfiles{profile}, Fetcher: fetcher, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
+		Lister: Lister{Profiles: fakeProfiles{profile}, Files: fakeFiles{file}, Roots: func(int64) []int64 { return []int64{1} }, Policies: noForced},
+	}
+	if err := job.Run(t.Context(), jobs.Job{}); err != nil {
+		t.Fatal(err)
+	}
+	if len(tracks.replaced) != 1 || tracks.replaced[0].HearingImpaired || tracks.replaced[0].Score >= 60 {
+		t.Errorf("recorded %+v, want the normal one that scores lower", tracks.replaced)
+	}
+	if _, err := fsys.Stat("/lib/Invented Film (2010)/" + sidecarHearing); err == nil {
+		t.Error("the replaced sidecar is still there")
 	}
 }

@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"path"
 	"regexp"
@@ -18,10 +19,12 @@ import (
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/identify/model"
 	"github.com/makearr/Solarr/internal/identify/parsetv"
+	"github.com/makearr/Solarr/internal/identify/subtitlefile"
 	"github.com/makearr/Solarr/internal/importing/inspect"
 	"github.com/makearr/Solarr/internal/moving/mover"
 	"github.com/makearr/Solarr/internal/moving/placement"
 	"github.com/makearr/Solarr/internal/platform/clock"
+	"github.com/makearr/Solarr/internal/platform/filekind"
 	"github.com/makearr/Solarr/internal/platform/fsx"
 )
 
@@ -56,6 +59,8 @@ type Config struct {
 	Logger         *slog.Logger
 	TransferLadder func() []mover.PlaceMethod
 	GroupID        func(name string) (int, error)
+	// SubtitlePolicy is what the quality profile of a work in a library keeps; nil keeps the defaults.
+	SubtitlePolicy func(ctx context.Context, workID, categoryID int64) (subtitlefile.Policy, error)
 }
 
 // Placer places the files of one unit for a media type that names them itself.
@@ -304,27 +309,53 @@ type Owner struct{ SourceRel, DestRel string }
 type ExtraFiles struct {
 	Extensions []string
 	Folder     bool
+	// WorkID and CategoryID name whose quality profile says which subtitles are kept.
+	WorkID, CategoryID int64
+}
+
+// extra is one of the unit's other files and where it would go.
+type extra struct {
+	file    inspect.File
+	destRel string
+	// owner is the placed video a subtitle belongs to, "" for any other file.
+	owner string
+	left  subtitlefile.Reason
 }
 
 // Extras brings along the unit's files named after a placed file under its new name, keeping what follows (".en.srt"),
-// and with Folder the rest; one already there or not placeable is skipped, never the import's failure.
+// and with Folder the rest; one already there or not placeable is skipped, never the import's failure. Of a video's
+// subtitles those its quality profile keeps are brought; left names the others, which stay in the source.
 func (p Placer) Extras(
 	ctx context.Context, wanted ExtraFiles, sourceRoot string, destRoot settings.RootFolder, others []inspect.File, owners []Owner, methods []mover.PlaceMethod,
-) (extras []library.UnitExtra, skipped []string) {
+) (extras []library.UnitExtra, skipped []string, left []library.LeftFile) {
 	extensions := map[string]bool{}
 	for _, extension := range wanted.Extensions {
 		extensions["."+strings.ToLower(extension)] = true
 	}
-	claimed := map[string]bool{}
+	var planned []extra
 	for _, other := range others {
 		if !extensions[strings.ToLower(path.Ext(other.RelPath))] || len(owners) == 0 {
 			continue
 		}
-		destRel := namedAfterOwner(owners, other.RelPath)
-		if destRel == "" && wanted.Folder {
-			destRel = path.Join(besideOwners(owners, other.RelPath), fsx.SanitiseComponent(path.Base(other.RelPath)))
+		one := extra{file: other}
+		var owner *Owner
+		one.destRel, owner = namedAfterOwner(owners, other.RelPath)
+		if owner != nil && filekind.Of(other.RelPath) == filekind.Subtitle {
+			one.owner = owner.DestRel
 		}
-		if destRel == "" {
+		if one.destRel == "" && wanted.Folder {
+			one.destRel = path.Join(besideOwners(owners, other.RelPath), fsx.SanitiseComponent(path.Base(other.RelPath)))
+		}
+		if one.destRel != "" {
+			planned = append(planned, one)
+		}
+	}
+	p.chooseSubtitles(ctx, wanted, sourceRoot, planned)
+	claimed := map[string]bool{}
+	for _, one := range planned {
+		other, destRel := one.file, one.destRel
+		if one.left != "" {
+			left = append(left, library.LeftFile{RelPath: other.RelPath, Reason: string(one.left)})
 			continue
 		}
 		destAbs := path.Join(destRoot.Path, destRel)
@@ -340,12 +371,90 @@ func (p Placer) Extras(
 		claimed[destRel] = true
 		extras = append(extras, library.UnitExtra{RootFolderID: destRoot.ID, RelPath: destRel})
 	}
-	return extras, skipped
+	return extras, skipped, left
+}
+
+// subtitleReadLimit is the most of a subtitle that is read to tell it from its neighbours.
+const subtitleReadLimit = 8 << 20
+
+// chooseSubtitles applies the quality profile to each placed video's subtitles: what is left out is marked, and what the
+// content told apart takes that into its name.
+func (p Placer) chooseSubtitles(ctx context.Context, wanted ExtraFiles, sourceRoot string, planned []extra) {
+	groups := map[string][]int{}
+	var order []string
+	for index, one := range planned {
+		if one.owner == "" {
+			continue
+		}
+		if _, seen := groups[one.owner]; !seen {
+			order = append(order, one.owner)
+		}
+		groups[one.owner] = append(groups[one.owner], index)
+	}
+	if len(order) == 0 {
+		return
+	}
+	var policy subtitlefile.Policy
+	if p.config.SubtitlePolicy != nil {
+		found, err := p.config.SubtitlePolicy(ctx, wanted.WorkID, wanted.CategoryID)
+		if err != nil {
+			p.logger.Warn("import: could not read the quality profile for subtitles, using the defaults", slog.Any("error", err))
+		} else {
+			policy = found
+		}
+	}
+	for _, owner := range order {
+		members := groups[owner]
+		stem := strings.TrimSuffix(owner, path.Ext(owner))
+		files := make([]subtitlefile.File, len(members))
+		for position, index := range members {
+			files[position].Track, _ = subtitlefile.Of("x" + strings.TrimPrefix(planned[index].destRel, stem))
+			// A lone subtitle has nothing to be told from, so it is not read.
+			if len(members) > 1 {
+				files[position].Data = p.readSubtitle(path.Join(sourceRoot, planned[index].file.RelPath))
+			}
+		}
+		for position, choice := range subtitlefile.Choose(policy, files) {
+			one := &planned[members[position]]
+			one.left = choice.Left
+			one.destRel = markedName(one.destRel, files[position].Track, choice)
+		}
+	}
+}
+
+// readSubtitle is a subtitle's content, nil when it cannot be read.
+func (p Placer) readSubtitle(name string) []byte {
+	file, err := p.config.FS.Open(name)
+	if err != nil {
+		return nil
+	}
+	defer func() { _ = file.Close() }()
+	data, err := io.ReadAll(io.LimitReader(file, subtitleReadLimit))
+	if err != nil {
+		return nil
+	}
+	return data
+}
+
+// markedName adds to a subtitle's name what its content showed and its number among alike ones.
+func markedName(destRel string, named subtitlefile.Track, choice subtitlefile.Choice) string {
+	extension := path.Ext(destRel)
+	name := strings.TrimSuffix(destRel, extension)
+	if choice.Track.Forced && !named.Forced {
+		name += ".forced"
+	}
+	if choice.Track.HearingImpaired && !named.HearingImpaired {
+		name += ".hi"
+	}
+	if choice.Number > 0 {
+		name += "." + strconv.Itoa(choice.Number)
+	}
+	return name + extension
 }
 
 // namedAfterOwner is where a file named after a placed file goes: the placed file's new name with what followed the old
 // one, its extension lower-cased; "" for a file named after none.
-func namedAfterOwner(owners []Owner, rel string) string {
+func namedAfterOwner(owners []Owner, rel string) (string, *Owner) {
 	owner, suffix := ownerOf(owners, rel)
 	if owner == nil {
 		owner, suffix = ownerOf(owners, outOfSubsFolder(rel))
@@ -354,11 +463,11 @@ func namedAfterOwner(owners []Owner, rel string) string {
 		owner, suffix = languageSubtitle(owners, rel)
 	}
 	if owner == nil {
-		return ""
+		return "", nil
 	}
 	extension := path.Ext(suffix)
 	suffix = strings.TrimSuffix(suffix, extension) + strings.ToLower(extension)
-	return strings.TrimSuffix(owner.DestRel, path.Ext(owner.DestRel)) + parsetv.CanonicalSubtitleSuffix(suffix)
+	return strings.TrimSuffix(owner.DestRel, path.Ext(owner.DestRel)) + parsetv.CanonicalSubtitleSuffix(suffix), owner
 }
 
 // besideOwners is the new folder of the placed files that sat in rel's folder, else of the first placed file.

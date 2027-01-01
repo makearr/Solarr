@@ -312,6 +312,8 @@ type QualityProfile struct {
 	UpgradeJSON string
 	// MediaType is what the profile judges; a library is offered only profiles of its own type.
 	MediaType string
+	// SubtitleForced and SubtitleHearing say which subtitle files are kept and fetched (video profiles).
+	SubtitleForced, SubtitleHearing string
 }
 
 // LanguageProfile is section 19.8's policy: language is its own axis, belonging to

@@ -1,9 +1,12 @@
 package probe
 
 import (
+	"fmt"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/platform/clock"
@@ -52,4 +55,46 @@ func TestSidecarSubtitleTracks_ReadsLanguageForcedAndHearingImpairedFromTheName(
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("tracks = %+v\nwant %+v", got, want)
 	}
+}
+
+func TestSidecarSubtitleTracks_TellsTwoAlikeNamesApartByContent(t *testing.T) {
+	fsys := fsx.NewMem(clock.NewFakeAtEpoch())
+	if err := fsys.MkdirAll("/films/Film", 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for name, content := range map[string]string{
+		"Film.mkv":      "",
+		"Film.en.srt":   cues(500, ""),
+		"Film.en.2.srt": cues(40, ""),
+		"Film.de.srt":   cues(40, ""),
+		"Film.en.3.srt": cues(500, "[door slams] "),
+	} {
+		file, err := fsys.Create("/films/Film/" + name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, _ = file.Write([]byte(content))
+		_ = file.Close()
+	}
+	got := map[string][2]bool{}
+	for _, track := range sidecarSubtitleTracks(&folderListings{fsys: fsys}, "/films/Film/Film.mkv") {
+		got[track.FileName] = [2]bool{track.Forced, track.HearingImpaired}
+	}
+	want := map[string][2]bool{"Film.en.srt": {}, "Film.en.2.srt": {true, false}, "Film.en.3.srt": {false, true}, "Film.de.srt": {}}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("forced and hearing impaired = %v, want %v", got, want)
+	}
+}
+
+// cues is a subtitle of count cues over 40 minutes, each starting with extra.
+func cues(count int, extra string) string {
+	var out strings.Builder
+	step := 40 * time.Minute / time.Duration(count)
+	stamp := func(at time.Duration) string {
+		return fmt.Sprintf("%02d:%02d:%02d,000", int(at.Hours()), int(at.Minutes())%60, int(at.Seconds())%60)
+	}
+	for index := range count {
+		fmt.Fprintf(&out, "%d\n%s --> %s\n%sHello.\n\n", index+1, stamp(time.Duration(index)*step), stamp(time.Duration(index+1)*step), extra)
+	}
+	return out.String()
 }

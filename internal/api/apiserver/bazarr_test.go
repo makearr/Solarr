@@ -103,8 +103,8 @@ func TestBazarr_ApplyBuildsALibraryProfileAndSwitchesProvidersOn(t *testing.T) {
 			got = profile
 		}
 	}
-	want := settings.SubtitleProfile{CategoryID: films.ID, Enabled: true, Languages: []string{"en", "de"}, Forced: "also", HearingImpaired: "any", MinScore: settings.DefaultSubtitleMinScore}
-	if !slices.Equal(got.Languages, want.Languages) || got.Forced != want.Forced || got.HearingImpaired != want.HearingImpaired || !got.Enabled || got.MinScore != want.MinScore {
+	want := settings.SubtitleProfile{CategoryID: films.ID, Enabled: true, Languages: []string{"en", "de"}, MinScore: settings.DefaultSubtitleMinScore}
+	if !slices.Equal(got.Languages, want.Languages) || !got.Enabled || got.MinScore != want.MinScore {
 		t.Errorf("profile = %+v, want %+v", got, want)
 	}
 	states, _ := fixture.cache.SubtitleProviderStates(t.Context())

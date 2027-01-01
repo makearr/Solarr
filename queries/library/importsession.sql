@@ -161,6 +161,9 @@ UPDATE import_unit SET decision = sqlc.arg(decision), confidence = sqlc.arg(conf
                         candidates_json = sqlc.arg(candidates_json), reason = sqlc.arg(reason)
 WHERE id = sqlc.arg(id);
 
+-- name: SetImportUnitReason :exec
+UPDATE import_unit SET reason = sqlc.arg(reason) WHERE id = sqlc.arg(id);
+
 -- A unit split by a partial pairing keeps only the files that were placed.
 -- name: SetImportUnitSize :exec
 UPDATE import_unit SET file_count = sqlc.arg(file_count), bytes = sqlc.arg(bytes) WHERE id = sqlc.arg(id);

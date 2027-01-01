@@ -413,21 +413,19 @@ func TestSubtitleSettings_SaveAProfileAndListItBack(t *testing.T) {
 	if recorder := fixture.do(putSubtitles(t, reader, target, `{"enabled":true,"languages":["en"],"forced":"ignore","hearing_impaired":"any","min_score":60}`)); recorder.Code != http.StatusForbidden {
 		t.Errorf("reader: status = %d, want 403", recorder.Code)
 	}
-	if recorder := fixture.do(putSubtitles(t, admin, target, `{"enabled":true,"languages":["english"],"forced":"ignore","hearing_impaired":"any","min_score":60}`)); recorder.Code != http.StatusBadRequest {
+	if recorder := fixture.do(putSubtitles(t, admin, target, `{"enabled":true,"languages":["english"],"min_score":60}`)); recorder.Code != http.StatusBadRequest {
 		t.Errorf("bad language: status = %d, want 400", recorder.Code)
 	}
-	if recorder := fixture.do(putSubtitles(t, admin, target, `{"enabled":true,"languages":["en","de"],"forced":"also","hearing_impaired":"only","min_score":70}`)); recorder.Code != http.StatusOK {
+	if recorder := fixture.do(putSubtitles(t, admin, target, `{"enabled":true,"languages":["en","de"],"min_score":70}`)); recorder.Code != http.StatusOK {
 		t.Fatalf("save: status = %d, body %s", recorder.Code, recorder.Body)
 	}
 	recorder := fixture.do(authedGet(t, admin, "/api/v1/settings/subtitles"))
 	var body struct {
 		Providers []struct{ Key string }
 		Libraries []struct {
-			Enabled         bool
-			Languages       []string
-			Forced          string
-			HearingImpaired string `json:"hearing_impaired"`
-			MinScore        int    `json:"min_score"`
+			Enabled   bool
+			Languages []string
+			MinScore  int `json:"min_score"`
 		}
 	}
 	if err := json.Unmarshal(recorder.Body.Bytes(), &body); err != nil {
@@ -437,7 +435,7 @@ func TestSubtitleSettings_SaveAProfileAndListItBack(t *testing.T) {
 		t.Fatalf("body = %s", recorder.Body)
 	}
 	got := body.Libraries[0]
-	if !got.Enabled || !slices.Equal(got.Languages, []string{"en", "de"}) || got.Forced != "also" || got.HearingImpaired != "only" || got.MinScore != 70 {
+	if !got.Enabled || !slices.Equal(got.Languages, []string{"en", "de"}) || got.MinScore != 70 {
 		t.Errorf("library = %+v", got)
 	}
 }

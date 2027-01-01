@@ -1,6 +1,7 @@
 package apiserver
 
 import (
+	"context"
 	"net/http"
 
 	"github.com/makearr/Solarr/internal/api/apiserver/gen"
@@ -38,6 +39,10 @@ func (s *Server) CreateQualityProfile(w http.ResponseWriter, r *http.Request) {
 
 	created, err := s.auth.Settings.CreateQualityProfileFor(r.Context(), derefOr(body.MediaType, settings.UnstatedProfileMediaType),
 		body.Name, body.Rules, body.Upgrade)
+	if err == nil {
+		err = s.setSubtitleRules(r.Context(), created.ID, body.SubtitleForced, body.SubtitleHearingImpaired)
+		created, _ = s.auth.Settings.Snapshot().QualityProfile(created.ID)
+	}
 	if err != nil {
 		s.writeSettingsProblem(w, err, "The profile has problems", "the profile", "Nothing was created.")
 		return
@@ -77,7 +82,11 @@ func (s *Server) UpdateQualityProfile(w http.ResponseWriter, r *http.Request, id
 		return
 	}
 
-	if err := s.auth.Settings.UpdateQualityProfile(r.Context(), id, body.Name, body.Rules, body.Upgrade); err != nil {
+	err := s.auth.Settings.UpdateQualityProfile(r.Context(), id, body.Name, body.Rules, body.Upgrade)
+	if err == nil {
+		err = s.setSubtitleRules(r.Context(), id, body.SubtitleForced, body.SubtitleHearingImpaired)
+	}
+	if err != nil {
 		s.writeSettingsProblem(w, err, "The profile has problems", "the profile", "Nothing was changed.")
 		return
 	}
@@ -107,8 +116,17 @@ func (s *Server) DeleteQualityProfile(w http.ResponseWriter, r *http.Request, id
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// setSubtitleRules saves a profile's subtitle rules; one left out stays.
+func (s *Server) setSubtitleRules(ctx context.Context, id int64, forced *gen.QualityProfileWriteSubtitleForced, hearing *gen.QualityProfileWriteSubtitleHearingImpaired) error {
+	if forced == nil && hearing == nil {
+		return nil
+	}
+	return s.auth.Settings.SetQualityProfileSubtitles(ctx, id, string(derefOr(forced, "")), string(derefOr(hearing, "")))
+}
+
 func qualityProfileView(p settings.QualityProfile) gen.QualityProfile {
-	return gen.QualityProfile{Id: p.ID, Name: p.Name, Rules: p.RulesJSON, Upgrade: p.UpgradeJSON, MediaType: p.MediaType}
+	return gen.QualityProfile{Id: p.ID, Name: p.Name, Rules: p.RulesJSON, Upgrade: p.UpgradeJSON, MediaType: p.MediaType,
+		SubtitleForced: gen.QualityProfileSubtitleForced(p.SubtitleForced), SubtitleHearingImpaired: gen.QualityProfileSubtitleHearingImpaired(p.SubtitleHearing)}
 }
 
 // ListLanguageProfiles returns every section 19.8 language profile.

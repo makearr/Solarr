@@ -129,7 +129,7 @@ func PlaceSingleFile(
 	}
 	if deps.ExtraFiles != nil {
 		owners := []placer.Owner{{SourceRel: file.RelPath, DestRel: destRel}}
-		placement.Extras, _ = deps.Placer.Extras(ctx, placer.ExtraFiles{Extensions: deps.ExtraFiles(request.CategoryID)}, request.SourcePath, destRoot, unit.Other, owners, methods)
+		placement.Extras, _, placement.Left = deps.Placer.Extras(ctx, placer.ExtraFiles{Extensions: deps.ExtraFiles(request.CategoryID), WorkID: workID, CategoryID: request.CategoryID}, request.SourcePath, destRoot, unit.Other, owners, methods)
 	}
 	return placement, nil
 }

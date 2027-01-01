@@ -7180,8 +7180,8 @@ paths:
         - name: hearing_impaired
           in: query
           required: false
-          description: Overrides the library profile's rule for hearing-impaired tracks.
-          schema: { type: string, enum: [ignore, only, any] }
+          description: Overrides the quality profile's rule for hearing-impaired subtitles.
+          schema: { type: string, enum: [keep, drop, prefer, fallback] }
       responses:
         "200":
           description: Every candidate, the usable ones first, best first.
@@ -15521,12 +15521,10 @@ components:
 
     SubtitleLibraryRow:
       type: object
-      required: [enabled, languages, forced, hearing_impaired, min_score]
+      required: [enabled, languages, min_score]
       properties:
         enabled: { type: boolean }
         languages: { type: array, items: { type: string }, description: Two-letter codes in order of preference. }
-        forced: { type: string, enum: [ignore, also] }
-        hearing_impaired: { type: string, enum: [ignore, only, any] }
         min_score: { type: integer, minimum: 0, maximum: 100 }
 
     SubtitleLibrary:
@@ -15581,8 +15579,8 @@ components:
       properties:
         hearing_impaired_rule:
           type: string
-          enum: [ignore, only, any]
-          description: The rule the candidates were judged by, the library's unless the request overrode it.
+          enum: [keep, drop, prefer, fallback]
+          description: The rule the candidates were judged by, the quality profile's unless the request overrode it.
         candidates:
           type: array
           items: { $ref: "#/components/schemas/SubtitleCandidate" }
@@ -21970,8 +21968,13 @@ components:
         internal/identify/score owns that shape (Parse/ParseUpgrade); this
         layer only checks a name and that they decode (settings.
         validateQualityProfile).
-      required: [id, name, rules, upgrade, media_type]
+      required: [id, name, rules, upgrade, media_type, subtitle_forced, subtitle_hearing_impaired]
       properties:
+        subtitle_forced: { type: string, enum: [keep, drop], description: Whether forced subtitles are kept and fetched. }
+        subtitle_hearing_impaired:
+          type: string
+          enum: [keep, drop, prefer, fallback]
+          description: Subtitles for the hearing impaired are kept beside the others, never, preferred, or only when a language has no other.
         id: { type: integer, format: int64 }
         name: { type: string }
         media_type:
@@ -21994,6 +21997,8 @@ components:
           description: Set when a profile is created, music when absent; an update cannot change it.
         rules: { type: string }
         upgrade: { type: string }
+        subtitle_forced: { type: string, enum: [keep, drop], description: Absent leaves it as it is. }
+        subtitle_hearing_impaired: { type: string, enum: [keep, drop, prefer, fallback], description: Absent leaves it as it is. }
 
     QualityProfileCheck:
       type: object

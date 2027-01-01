@@ -18,7 +18,7 @@ func TestSubtitleProfile_IsOffUntilSavedAndValidatedWhenSaved(t *testing.T) {
 	if err != nil || len(profiles) != 1 || profiles[0].Enabled || profiles[0].MinScore != settings.DefaultSubtitleMinScore {
 		t.Fatalf("profiles = %+v, %v; want one library with the profile off", profiles, err)
 	}
-	saved := settings.SubtitleProfile{CategoryID: category.ID, Enabled: true, Languages: []string{"de", "en"}, Forced: "also", HearingImpaired: "ignore", MinScore: 70}
+	saved := settings.SubtitleProfile{CategoryID: category.ID, Enabled: true, Languages: []string{"de", "en"}, MinScore: 70}
 	if err := cache.SetSubtitleProfile(t.Context(), saved); err != nil {
 		t.Fatal(err)
 	}
@@ -27,10 +27,9 @@ func TestSubtitleProfile_IsOffUntilSavedAndValidatedWhenSaved(t *testing.T) {
 		t.Errorf("profile = %+v, want %+v", profiles[0], saved)
 	}
 	for name, bad := range map[string]settings.SubtitleProfile{
-		"a language twice":      {CategoryID: category.ID, Languages: []string{"en", "en"}, Forced: "ignore", HearingImpaired: "any", MinScore: 60},
-		"a language not a code": {CategoryID: category.ID, Languages: []string{"english"}, Forced: "ignore", HearingImpaired: "any", MinScore: 60},
-		"a forced rule unknown": {CategoryID: category.ID, Forced: "sometimes", HearingImpaired: "any", MinScore: 60},
-		"a score past 100":      {CategoryID: category.ID, Forced: "ignore", HearingImpaired: "any", MinScore: 101},
+		"a language twice":      {CategoryID: category.ID, Languages: []string{"en", "en"}, MinScore: 60},
+		"a language not a code": {CategoryID: category.ID, Languages: []string{"english"}, MinScore: 60},
+		"a score past 100":      {CategoryID: category.ID, MinScore: 101},
 	} {
 		if err := cache.SetSubtitleProfile(t.Context(), bad); err == nil {
 			t.Errorf("%s was saved", name)

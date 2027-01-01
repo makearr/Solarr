@@ -1092,3 +1092,15 @@ func (d Desired) PartsByRef(ctx context.Context, workID int64) (map[string]Monit
 	}
 	return parts, nil
 }
+
+// FirstItemOfWork is one wanted item of a work, 0 when it has none: an item's own profile is set on all of a work's.
+func (d Desired) FirstItemOfWork(ctx context.Context, workID int64) (int64, error) {
+	id, err := librarydb.New(d.store.Read()).FirstItemOfWork(ctx, workID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, nil
+	}
+	if err != nil {
+		return 0, fmt.Errorf("library: item of work %d: %w", workID, err)
+	}
+	return id, nil
+}

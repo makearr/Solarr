@@ -356,7 +356,7 @@ func subtitleLibraryView(library settings.SubtitleLibrary) gen.SubtitleLibrary {
 	profile := library.SubtitleProfile
 	return gen.SubtitleLibrary{
 		CategoryId: profile.CategoryID, Name: library.Name, MediaType: library.MediaType, Enabled: profile.Enabled, Languages: append([]string{}, profile.Languages...),
-		Forced: gen.SubtitleLibraryForced(profile.Forced), HearingImpaired: gen.SubtitleLibraryHearingImpaired(profile.HearingImpaired), MinScore: profile.MinScore,
+		MinScore: profile.MinScore,
 	}
 }
 
@@ -447,7 +447,7 @@ func (s *Server) SetSubtitleLibrary(w http.ResponseWriter, r *http.Request, cate
 		return
 	}
 	profile := settings.SubtitleProfile{
-		CategoryID: categoryID, Enabled: body.Enabled, Languages: body.Languages, Forced: string(body.Forced), HearingImpaired: string(body.HearingImpaired), MinScore: body.MinScore,
+		CategoryID: categoryID, Enabled: body.Enabled, Languages: body.Languages, MinScore: body.MinScore,
 	}
 	if s.writeSubtitleProblem(w, s.auth.Settings.SetSubtitleProfile(r.Context(), profile)) {
 		return

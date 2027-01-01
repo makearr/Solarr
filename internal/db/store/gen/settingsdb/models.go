@@ -198,12 +198,10 @@ type CategoryRootFolder struct {
 }
 
 type CategorySubtitle struct {
-	CategoryID      int64
-	Enabled         int64
-	LanguagesJson   string
-	Forced          string
-	HearingImpaired string
-	MinScore        int64
+	CategoryID    int64
+	Enabled       int64
+	LanguagesJson string
+	MinScore      int64
 }
 
 type CategoryTarget struct {
@@ -514,12 +512,14 @@ type Proxy struct {
 }
 
 type QualityProfile struct {
-	ID            int64
-	Name          string
-	RulesJson     string
-	UpgradeJson   string
-	SuggestedRank int64
-	MediaType     string
+	ID                      int64
+	Name                    string
+	RulesJson               string
+	UpgradeJson             string
+	SuggestedRank           int64
+	MediaType               string
+	SubtitleForced          string
+	SubtitleHearingImpaired string
 }
 
 type QualityTarget struct {

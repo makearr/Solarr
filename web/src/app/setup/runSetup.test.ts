@@ -54,8 +54,8 @@ describe("buildTasks", () => {
 
 describe("starterProfile", () => {
   const profiles = [
-    { id: 1, name: "Lossy 320", media_type: "music", rules: "{}", upgrade: "{}" },
-    { id: 2, name: "Space conscious", media_type: "music", rules: "{}", upgrade: "{}" },
+    { id: 1, name: "Lossy 320", media_type: "music", rules: "{}", upgrade: "{}", subtitle_forced: "keep" as const, subtitle_hearing_impaired: "fallback" as const },
+    { id: 2, name: "Space conscious", media_type: "music", rules: "{}", upgrade: "{}", subtitle_forced: "keep" as const, subtitle_hearing_impaired: "fallback" as const },
   ];
   it("finds the shipped profile a starter means, and none for the *Arr's or the default", () => {
     expect(starterProfile(profiles, "music", "balanced")?.id).toBe(1);

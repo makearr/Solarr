@@ -95,3 +95,20 @@ CREATE TABLE alias_list (
   entries       INTEGER NOT NULL DEFAULT 0,
   report_json   TEXT    NOT NULL DEFAULT ''
 );
+
+-- Which subtitle files a profile keeps: forced ones, and what to do with those for the hearing impaired.
+ALTER TABLE quality_profile ADD COLUMN subtitle_forced TEXT NOT NULL DEFAULT 'keep' CHECK (subtitle_forced IN ('keep', 'drop'));
+ALTER TABLE quality_profile ADD COLUMN subtitle_hearing_impaired TEXT NOT NULL DEFAULT 'fallback' CHECK (subtitle_hearing_impaired IN ('keep', 'drop', 'prefer', 'fallback'));
+
+-- The libraries' old hearing-impaired rules move to the profiles they use; libraries that disagree leave the default.
+UPDATE quality_profile SET subtitle_hearing_impaired = (
+  SELECT CASE WHEN COUNT(DISTINCT s.hearing_impaired) = 1
+              THEN CASE MIN(s.hearing_impaired) WHEN 'ignore' THEN 'drop' WHEN 'only' THEN 'prefer' ELSE 'fallback' END
+              ELSE 'fallback' END
+  FROM category_subtitle s JOIN category c ON c.id = s.category_id
+  WHERE EXISTS (SELECT 1 FROM library_setting l, json_each(l.value_json) p WHERE l.category_id = c.id AND l.key = 'quality.profiles' AND p.value = quality_profile.id)
+     OR (NOT EXISTS (SELECT 1 FROM library_setting l WHERE l.category_id = c.id AND l.key = 'quality.profiles')
+         AND quality_profile.name IN ('Any', 'Movie Any') AND quality_profile.media_type = c.media_type)
+);
+ALTER TABLE category_subtitle DROP COLUMN forced;
+ALTER TABLE category_subtitle DROP COLUMN hearing_impaired;

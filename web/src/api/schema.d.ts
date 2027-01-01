@@ -10569,10 +10569,6 @@ export interface components {
             enabled: boolean;
             /** @description Two-letter codes in order of preference. */
             languages: string[];
-            /** @enum {string} */
-            forced: "ignore" | "also";
-            /** @enum {string} */
-            hearing_impaired: "ignore" | "only" | "any";
             min_score: number;
         };
         SubtitleLibrary: components["schemas"]["SubtitleLibraryRow"] & {
@@ -10610,10 +10606,10 @@ export interface components {
         };
         SubtitleSearch: {
             /**
-             * @description The rule the candidates were judged by, the library's unless the request overrode it.
+             * @description The rule the candidates were judged by, the quality profile's unless the request overrode it.
              * @enum {string}
              */
-            hearing_impaired_rule: "ignore" | "only" | "any";
+            hearing_impaired_rule: "keep" | "drop" | "prefer" | "fallback";
             candidates: components["schemas"]["SubtitleCandidate"][];
             failed_providers: string[];
         };
@@ -16995,6 +16991,16 @@ export interface components {
         };
         /** @description ADR-40's policy: hard gates, then lexicographic tiers, then an additive score. `rules` and `upgrade` are kept as opaque JSON here -- internal/identify/score owns that shape (Parse/ParseUpgrade); this layer only checks a name and that they decode (settings. validateQualityProfile). */
         QualityProfile: {
+            /**
+             * @description Whether forced subtitles are kept and fetched.
+             * @enum {string}
+             */
+            subtitle_forced: "keep" | "drop";
+            /**
+             * @description Subtitles for the hearing impaired are kept beside the others, never, preferred, or only when a language has no other.
+             * @enum {string}
+             */
+            subtitle_hearing_impaired: "keep" | "drop" | "prefer" | "fallback";
             /** Format: int64 */
             id: number;
             name: string;
@@ -17011,6 +17017,16 @@ export interface components {
             media_type?: string;
             rules: string;
             upgrade: string;
+            /**
+             * @description Absent leaves it as it is.
+             * @enum {string}
+             */
+            subtitle_forced?: "keep" | "drop";
+            /**
+             * @description Absent leaves it as it is.
+             * @enum {string}
+             */
+            subtitle_hearing_impaired?: "keep" | "drop" | "prefer" | "fallback";
         };
         QualityProfileCheck: {
             problems: {
@@ -28635,8 +28651,8 @@ export interface operations {
                 media_object_id: number;
                 language: string;
                 forced?: boolean;
-                /** @description Overrides the library profile's rule for hearing-impaired tracks. */
-                hearing_impaired?: "ignore" | "only" | "any";
+                /** @description Overrides the quality profile's rule for hearing-impaired subtitles. */
+                hearing_impaired?: "keep" | "drop" | "prefer" | "fallback";
             };
             header?: never;
             path: {

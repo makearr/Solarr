@@ -1,16 +1,19 @@
 -- Quality and language profiles (ADR-40, section 19.8).
 
 -- name: ListQualityProfiles :many
-SELECT id, name, rules_json, upgrade_json, suggested_rank, media_type FROM quality_profile
+SELECT id, name, rules_json, upgrade_json, suggested_rank, media_type, subtitle_forced, subtitle_hearing_impaired FROM quality_profile
 ORDER BY media_type, suggested_rank, name;
 
 -- name: CreateQualityProfile :one
 INSERT INTO quality_profile (name, rules_json, upgrade_json, media_type)
 VALUES (?, ?, ?, ?)
-RETURNING id, name, rules_json, upgrade_json, suggested_rank, media_type;
+RETURNING id, name, rules_json, upgrade_json, suggested_rank, media_type, subtitle_forced, subtitle_hearing_impaired;
 
 -- name: UpdateQualityProfile :exec
 UPDATE quality_profile SET name = ?, rules_json = ?, upgrade_json = ? WHERE id = ?;
+
+-- name: SetQualityProfileSubtitles :exec
+UPDATE quality_profile SET subtitle_forced = ?, subtitle_hearing_impaired = ? WHERE id = ?;
 
 -- name: DeleteQualityProfile :exec
 DELETE FROM quality_profile WHERE id = ?;

@@ -22,7 +22,8 @@ func (p *process) registerSubtitleJob(registry *jobs.Registry, executor *jobs.Ex
 		Profiles: p.cache, Fetcher: p.subtitleFetcher(), Logger: p.logger, Counts: library.NewSubtitles(p.library), Clock: clock.NewSystem(),
 		Lister: subtitles.Lister{
 			Profiles: p.cache, Files: library.NewSubtitles(p.library),
-			Roots: func(categoryID int64) []int64 { return rootIDs(p.cache.Snapshot().RootFoldersForCategory(categoryID)) },
+			Roots:    func(categoryID int64) []int64 { return rootIDs(p.cache.Snapshot().RootFoldersForCategory(categoryID)) },
+			Policies: p.subtitlePolicy,
 		},
 	}
 	// Safe mode fetches nothing but still keeps the missing counters, which only read.

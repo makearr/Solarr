@@ -62,7 +62,10 @@ export function SubtitlesPanel({ workId }: { workId: number }) {
   );
 }
 
-const HEARING_RULE = { any: "subtitleSearch.hearingAny", ignore: "subtitleSearch.hearingIgnore", only: "subtitleSearch.hearingOnly" } as const;
+const HEARING_RULE = {
+  keep: "subtitleSearch.hearingKeep", drop: "subtitleSearch.hearingDrop", prefer: "subtitleSearch.hearingPrefer", fallback: "subtitleSearch.hearingFallback",
+} as const;
+type HearingRule = keyof typeof HEARING_RULE;
 
 type Candidate = components["schemas"]["SubtitleCandidate"];
 
@@ -71,8 +74,8 @@ export function SubtitleSearchDialog({ workId, mediaObjectId, onClose }: { workI
   const queryClient = useQueryClient();
   const [language, setLanguage] = useState("en");
   const [forced, setForced] = useState(false);
-  const [hearing, setHearing] = useState<"" | "ignore" | "only" | "any">("");
-  const [asked, setAsked] = useState<{ language: string; forced: boolean; hearing: "" | "ignore" | "only" | "any" } | null>(null);
+  const [hearing, setHearing] = useState<"" | HearingRule>("");
+  const [asked, setAsked] = useState<{ language: string; forced: boolean; hearing: "" | HearingRule } | null>(null);
   const search = useQuery({
     queryKey: ["subtitle-search", workId, mediaObjectId, asked],
     enabled: asked !== null,
@@ -120,9 +123,9 @@ export function SubtitleSearchDialog({ workId, mediaObjectId, onClose }: { workI
           {t("subtitleSearch.hearing")}
           <select className={inputStyle} value={hearing} onChange={(event) => setHearing(event.target.value as typeof hearing)}>
             <option value="">{t("subtitleSearch.hearingLibrary")}</option>
-            <option value="any">{t("subtitleSearch.hearingAny")}</option>
-            <option value="ignore">{t("subtitleSearch.hearingIgnore")}</option>
-            <option value="only">{t("subtitleSearch.hearingOnly")}</option>
+            {Object.entries(HEARING_RULE).map(([rule, label]) => (
+              <option key={rule} value={rule}>{t(label)}</option>
+            ))}
           </select>
         </label>
         <Button busy={search.isFetching} disabled={!/^[a-z]{2}$/.test(language)} onClick={() => setAsked({ language, forced, hearing })}>

@@ -462,6 +462,8 @@ func convertQualityProfiles(rows []settingsdb.QualityProfile) []QualityProfile {
 			RulesJSON:   row.RulesJson,
 			UpgradeJSON: row.UpgradeJson,
 			MediaType:   row.MediaType,
+
+			SubtitleForced: row.SubtitleForced, SubtitleHearing: row.SubtitleHearingImpaired,
 		})
 	}
 	return profiles

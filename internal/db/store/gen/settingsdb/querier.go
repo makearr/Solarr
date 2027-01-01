@@ -283,6 +283,7 @@ type Querier interface {
 	SetPreference(ctx context.Context, arg SetPreferenceParams) error
 	SetProviderDefinitionEnabled(ctx context.Context, arg SetProviderDefinitionEnabledParams) error
 	SetProviderDefinitionSettings(ctx context.Context, arg SetProviderDefinitionSettingsParams) error
+	SetQualityProfileSubtitles(ctx context.Context, arg SetQualityProfileSubtitlesParams) error
 	// The capacity-polling job's own write: everything it probes, in one
 	// statement, so a root's reading is never partially updated.
 	SetRootFolderCapacity(ctx context.Context, arg SetRootFolderCapacityParams) error

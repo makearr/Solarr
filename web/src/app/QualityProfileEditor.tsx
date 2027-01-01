@@ -213,6 +213,8 @@ export function ProfileForm({
   const [asJSON, setAsJSON] = useState(false);
   const [jsonError, setJsonError] = useState<string>();
   const [upgrade, setUpgrade] = useState(initial?.upgrade ?? DEFAULT_UPGRADE);
+  const [forcedSubtitles, setForcedSubtitles] = useState<QualityProfile["subtitle_forced"]>(initial?.subtitle_forced ?? "keep");
+  const [hearingSubtitles, setHearingSubtitles] = useState<QualityProfile["subtitle_hearing_impaired"]>(initial?.subtitle_hearing_impaired ?? "fallback");
   const isVideo = VIDEO.has(mediaType);
   const hasForm = AUDIO.has(mediaType) || isVideo;
   const built = () => (isVideo ? buildVideoRules(initial?.rules ?? "", name, video) : buildAudioRules(initial?.rules ?? "", name, rules));
@@ -225,6 +227,7 @@ export function ProfileForm({
         rules: hasForm && !asJSON ? built() : json,
         upgrade,
         media_type: mediaType,
+        ...(isVideo && { subtitle_forced: forcedSubtitles, subtitle_hearing_impaired: hearingSubtitles }),
       };
       const { error } = initial
         ? await api.PATCH("/qualityprofiles/{id}", { params: { path: { id: initial.id } }, body })
@@ -278,6 +281,30 @@ export function ProfileForm({
 
       {hasForm && !asJSON && !isVideo && <AudioRulesForm rules={rules} onChange={setRules} />}
       {hasForm && !asJSON && isVideo && <VideoRulesForm rules={video} onChange={setVideo} />}
+      {isVideo && (
+        <fieldset className="flex flex-col gap-1.5">
+          <legend className="text-xs font-medium">{t("qualityProfileEditor.subtitles")}</legend>
+          <p className="text-xs text-ink-muted">{t("qualityProfileEditor.subtitlesHelp")}</p>
+          <div className="flex flex-wrap gap-3">
+            <label className={labelStyle}>
+              {t("qualityProfileEditor.forcedSubtitles")}
+              <select className={input} value={forcedSubtitles} onChange={(event) => setForcedSubtitles(event.target.value as typeof forcedSubtitles)}>
+                <option value="keep">{t("qualityProfileEditor.subtitlesKeep")}</option>
+                <option value="drop">{t("qualityProfileEditor.subtitlesDrop")}</option>
+              </select>
+            </label>
+            <label className={labelStyle}>
+              {t("qualityProfileEditor.hearingSubtitles")}
+              <select className={input} value={hearingSubtitles} onChange={(event) => setHearingSubtitles(event.target.value as typeof hearingSubtitles)}>
+                <option value="fallback">{t("qualityProfileEditor.subtitlesFallback")}</option>
+                <option value="prefer">{t("qualityProfileEditor.subtitlesPrefer")}</option>
+                <option value="keep">{t("qualityProfileEditor.subtitlesKeep")}</option>
+                <option value="drop">{t("qualityProfileEditor.subtitlesDrop")}</option>
+              </select>
+            </label>
+          </div>
+        </fieldset>
+      )}
       {(!hasForm || asJSON) && (
         <label className={labelStyle}>
           {hasForm ? t("qualityProfileEditor.rulesJson") : t("qualityProfileEditor.isNotBuiltYetSoIts", { mediaType: mediaTypeName(mediaType) })}

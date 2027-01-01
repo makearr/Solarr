@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/makearr/Solarr/internal/db/library"
+	"github.com/makearr/Solarr/internal/identify/subtitlefile"
 	"github.com/makearr/Solarr/internal/metadata/subtitleprovider"
 	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/internal/platform/fsx"
@@ -86,7 +87,7 @@ func TestFetcher_ChoosesTheBestAllowedWritesItAndSkipsWhatWasRejected(t *testing
 	down := &fakeProvider{key: "b", fail: true}
 	fetcher, tracks, fsys := newFetcher(t, a, down)
 
-	candidates, failed, err := fetcher.Search(t.Context(), film, "en", false, "any")
+	candidates, failed, err := fetcher.Search(t.Context(), film, "en", false, subtitlefile.Policy{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -122,7 +123,7 @@ func TestFetcher_ChoosesTheBestAllowedWritesItAndSkipsWhatWasRejected(t *testing
 	if err := fetcher.Reject(t.Context(), film.MediaObjectID, "a", "1"); err != nil {
 		t.Fatal(err)
 	}
-	candidates, _, err = fetcher.Search(t.Context(), film, "en", false, "any")
+	candidates, _, err = fetcher.Search(t.Context(), film, "en", false, subtitlefile.Policy{})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -92,7 +92,7 @@ func (q *Queries) CreateLanguageProfile(ctx context.Context, arg CreateLanguageP
 const createQualityProfile = `-- name: CreateQualityProfile :one
 INSERT INTO quality_profile (name, rules_json, upgrade_json, media_type)
 VALUES (?, ?, ?, ?)
-RETURNING id, name, rules_json, upgrade_json, suggested_rank, media_type
+RETURNING id, name, rules_json, upgrade_json, suggested_rank, media_type, subtitle_forced, subtitle_hearing_impaired
 `
 
 type CreateQualityProfileParams struct {
@@ -117,6 +117,8 @@ func (q *Queries) CreateQualityProfile(ctx context.Context, arg CreateQualityPro
 		&i.UpgradeJson,
 		&i.SuggestedRank,
 		&i.MediaType,
+		&i.SubtitleForced,
+		&i.SubtitleHearingImpaired,
 	)
 	return i, err
 }
@@ -490,7 +492,7 @@ func (q *Queries) ListLanguageProfiles(ctx context.Context) ([]LanguageProfile, 
 
 const listQualityProfiles = `-- name: ListQualityProfiles :many
 
-SELECT id, name, rules_json, upgrade_json, suggested_rank, media_type FROM quality_profile
+SELECT id, name, rules_json, upgrade_json, suggested_rank, media_type, subtitle_forced, subtitle_hearing_impaired FROM quality_profile
 ORDER BY media_type, suggested_rank, name
 `
 
@@ -511,6 +513,8 @@ func (q *Queries) ListQualityProfiles(ctx context.Context) ([]QualityProfile, er
 			&i.UpgradeJson,
 			&i.SuggestedRank,
 			&i.MediaType,
+			&i.SubtitleForced,
+			&i.SubtitleHearingImpaired,
 		); err != nil {
 			return nil, err
 		}
@@ -674,6 +678,21 @@ INSERT OR IGNORE INTO category_target_auto (category_id) VALUES (?)
 
 func (q *Queries) SetCategoryTargetAuto(ctx context.Context, categoryID int64) error {
 	_, err := q.db.ExecContext(ctx, setCategoryTargetAuto, categoryID)
+	return err
+}
+
+const setQualityProfileSubtitles = `-- name: SetQualityProfileSubtitles :exec
+UPDATE quality_profile SET subtitle_forced = ?, subtitle_hearing_impaired = ? WHERE id = ?
+`
+
+type SetQualityProfileSubtitlesParams struct {
+	SubtitleForced          string
+	SubtitleHearingImpaired string
+	ID                      int64
+}
+
+func (q *Queries) SetQualityProfileSubtitles(ctx context.Context, arg SetQualityProfileSubtitlesParams) error {
+	_, err := q.db.ExecContext(ctx, setQualityProfileSubtitles, arg.SubtitleForced, arg.SubtitleHearingImpaired, arg.ID)
 	return err
 }
 

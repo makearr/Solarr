@@ -419,6 +419,8 @@ type Placement struct {
 	TransferMethods []string
 	// Extras are the extra files placed beside the media, so revert can find them.
 	Extras []UnitExtra
+	// Left are the subtitle files the quality profile kept out, which stay in the source; shown on the unit.
+	Left []LeftFile
 	// Release is what was known of the release the files came in, kept with each file; nil when nothing was.
 	Release *ReleaseOrigin
 	// ByHand is a placement a person named the work of: no scan matches these files elsewhere by their tags.
@@ -439,6 +441,15 @@ type UnitExtra struct {
 	RootFolderID int64
 	RelPath      string
 }
+
+// LeftFile is a file of the unit that was not brought along, and why.
+type LeftFile struct {
+	RelPath string `json:"file"`
+	Reason  string `json:"reason"`
+}
+
+// LeftReason is the prefix of a unit reason listing the files its placement left behind, as JSON.
+const LeftReason = "LEFT|"
 
 // RecordPlacement writes a unit's placement in one transaction; work_id non-null is what "actually placed" means, plus one import_unit_file row per object.
 func (s ImportSessions) RecordPlacement(ctx context.Context, unitID int64, placement Placement) error {
@@ -496,6 +507,15 @@ func (s ImportSessions) recordPlacement(ctx context.Context, queries *librarydb.
 			}); err != nil {
 				return fmt.Errorf("record release of file %d: %w", mediaObjectID, err)
 			}
+		}
+	}
+	if len(placement.Left) > 0 {
+		listed, err := json.Marshal(placement.Left)
+		if err != nil {
+			return fmt.Errorf("list the files unit %d left: %w", unitID, err)
+		}
+		if err := queries.SetImportUnitReason(ctx, librarydb.SetImportUnitReasonParams{ID: unitID, Reason: sql.NullString{String: LeftReason + string(listed), Valid: true}}); err != nil {
+			return fmt.Errorf("record the files unit %d left: %w", unitID, err)
 		}
 	}
 	for _, extra := range placement.Extras {

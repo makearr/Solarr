@@ -1,6 +1,7 @@
 package settings
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"encoding/json"
@@ -582,7 +583,42 @@ func (c *Cache) CreateQualityProfileFor(
 		return QualityProfile{}, fmt.Errorf("settings: create quality profile %q: %w", name, err)
 	}
 	return QualityProfile{ID: created.ID, Name: created.Name, RulesJSON: created.RulesJson,
-		UpgradeJSON: created.UpgradeJson, MediaType: created.MediaType}, nil
+		UpgradeJSON: created.UpgradeJson, MediaType: created.MediaType,
+		SubtitleForced: created.SubtitleForced, SubtitleHearing: created.SubtitleHearingImpaired}, nil
+}
+
+// The values a profile's subtitle rules take.
+var (
+	subtitleForcedRules  = []string{"keep", "drop"}
+	subtitleHearingRules = []string{"keep", "drop", "prefer", "fallback"}
+)
+
+// subtitleRuleProblems checks the subtitle rules, an empty one being the default.
+func subtitleRuleProblems(forced, hearing string) config.Problems {
+	var problems config.Problems
+	if forced != "" && !slices.Contains(subtitleForcedRules, forced) {
+		problems = append(problems, config.Problem{Path: "subtitle_forced", Value: forced, Expectation: "keep or drop"})
+	}
+	if hearing != "" && !slices.Contains(subtitleHearingRules, hearing) {
+		problems = append(problems, config.Problem{Path: "subtitle_hearing_impaired", Value: hearing, Expectation: "keep, drop, prefer or fallback"})
+	}
+	return problems
+}
+
+// SetQualityProfileSubtitles sets which subtitles a profile keeps; an empty value leaves that one as it is.
+func (c *Cache) SetQualityProfileSubtitles(ctx context.Context, id int64, forced, hearing string) error {
+	profile, found := c.Snapshot().QualityProfile(id)
+	if !found {
+		return fmt.Errorf("%w: quality profile %d", ErrNotFound, id)
+	}
+	if problems := subtitleRuleProblems(forced, hearing); len(problems) > 0 {
+		return problems
+	}
+	return c.write(ctx, func(ctx context.Context, queries *settingsdb.Queries) error {
+		return queries.SetQualityProfileSubtitles(ctx, settingsdb.SetQualityProfileSubtitlesParams{
+			SubtitleForced: cmp.Or(forced, profile.SubtitleForced), SubtitleHearingImpaired: cmp.Or(hearing, profile.SubtitleHearing), ID: id,
+		})
+	})
 }
 
 // UpdateQualityProfile replaces a quality profile's policy.

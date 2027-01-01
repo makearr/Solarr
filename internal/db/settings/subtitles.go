@@ -38,15 +38,13 @@ var SubtitleProviders = []SubtitleProvider{
 	{Key: SubtitleSubsource, Label: "Subsource", Account: "api key"},
 }
 
-// SubtitleProfile is what one library wants for subtitles: languages in order of preference, how forced and hearing-impaired
-// tracks count, and the least score a downloaded subtitle may have.
+// SubtitleProfile is what one library wants for subtitles: languages in order of preference and the least score a downloaded
+// subtitle may have. Which kinds are kept is the quality profile's.
 type SubtitleProfile struct {
-	CategoryID      int64
-	Enabled         bool
-	Languages       []string
-	Forced          string
-	HearingImpaired string
-	MinScore        int
+	CategoryID int64
+	Enabled    bool
+	Languages  []string
+	MinScore   int
 }
 
 // DefaultSubtitleMinScore is the least score a profile starts with.
@@ -68,9 +66,9 @@ func (c *Cache) SubtitleProfiles(ctx context.Context) ([]SubtitleProfile, error)
 	}
 	var out []SubtitleProfile
 	for _, category := range c.Snapshot().Categories() {
-		one := SubtitleProfile{CategoryID: category.ID, Forced: "ignore", HearingImpaired: "any", MinScore: DefaultSubtitleMinScore, Languages: []string{}}
+		one := SubtitleProfile{CategoryID: category.ID, MinScore: DefaultSubtitleMinScore, Languages: []string{}}
 		if row, found := saved[category.ID]; found {
-			one.Enabled, one.Forced, one.HearingImpaired, one.MinScore = row.Enabled == 1, row.Forced, row.HearingImpaired, int(row.MinScore)
+			one.Enabled, one.MinScore = row.Enabled == 1, int(row.MinScore)
 			if err := json.Unmarshal([]byte(row.LanguagesJson), &one.Languages); err != nil {
 				return nil, fmt.Errorf("settings: subtitle languages of library %d: %w", category.ID, err)
 			}
@@ -117,12 +115,6 @@ func (c *Cache) SetSubtitleProfile(ctx context.Context, profile SubtitleProfile)
 			problems = append(problems, config.Problem{Path: "languages", Value: language, Expectation: "each language once, as a two-letter code such as en"})
 		}
 	}
-	if !slices.Contains([]string{"ignore", "also"}, profile.Forced) {
-		problems = append(problems, config.Problem{Path: "forced", Value: profile.Forced, Expectation: "ignore or also"})
-	}
-	if !slices.Contains([]string{"ignore", "only", "any"}, profile.HearingImpaired) {
-		problems = append(problems, config.Problem{Path: "hearing_impaired", Value: profile.HearingImpaired, Expectation: "ignore, only or any"})
-	}
 	if profile.MinScore < 0 || profile.MinScore > 100 {
 		problems = append(problems, config.Problem{Path: "min_score", Value: fmt.Sprint(profile.MinScore), Expectation: "0 to 100"})
 	}
@@ -136,7 +128,7 @@ func (c *Cache) SetSubtitleProfile(ctx context.Context, profile SubtitleProfile)
 	return c.write(ctx, func(ctx context.Context, queries *settingsdb.Queries) error {
 		return queries.UpsertCategorySubtitle(ctx, settingsdb.UpsertCategorySubtitleParams{
 			CategoryID: profile.CategoryID, Enabled: boolToInt(profile.Enabled), LanguagesJson: string(languages),
-			Forced: profile.Forced, HearingImpaired: profile.HearingImpaired, MinScore: int64(profile.MinScore),
+			MinScore: int64(profile.MinScore),
 		})
 	})
 }

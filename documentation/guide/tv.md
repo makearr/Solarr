@@ -126,7 +126,8 @@ A TV library's **Quality** page takes a **target** of picture quality (resolutio
 file type; a part left on "any" is free). Releases that match it are ranked first inside the profile's own
 limits. Each episode on the series page shows what the probe measured (resolution, codec, HDR, audio, size,
 subtitles) and whether it meets the target. Subtitles count from the file's own tracks and from sidecar files
-beside it (`Show - S01E01.eng.srt`); a language profile can require or prefer a subtitle language.
+beside it (`Show - S01E01.eng.srt`); a language profile can require or prefer a subtitle language. Which subtitle
+files an import brings along is set in the quality profile (see the subtitles reference).
 
 "Quality against the target" in Statistics counts the files that miss the library's cutoff; the cutoff check
 refreshes it. The probe reads video files in the background: a first pass over a large library takes hours and

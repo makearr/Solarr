@@ -4,11 +4,12 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/makearr/Solarr/internal/identify/subtitlefile"
 	"github.com/makearr/Solarr/internal/metadata/subtitleprovider"
 )
 
 func TestScore(t *testing.T) {
-	target := Target{FileName: "Invented.Film.2010.1080p.BluRay.x264-GRP.mkv", Title: "Invented Film", Year: 2010, Language: "en", HearingImpaired: "any"}
+	target := Target{FileName: "Invented.Film.2010.1080p.BluRay.x264-GRP.mkv", Title: "Invented Film", Year: 2010, Language: "en"}
 	cases := []struct {
 		name      string
 		candidate subtitleprovider.Candidate
@@ -33,13 +34,9 @@ func TestScore(t *testing.T) {
 }
 
 func TestScore_HearingImpairedAndEpisodeRules(t *testing.T) {
-	episode := Target{FileName: "Invented.Show.S01E02.720p.WEB-DL-GRP.mkv", Title: "Invented Show", Season: 1, Episode: 2, Language: "en", HearingImpaired: "only"}
-	if got := Score(episode, subtitleprovider.Candidate{Language: "en", Season: 1, Episode: 2}); got.Rejected != RejectHearingImpaired {
-		t.Errorf("a plain track under an only-hearing-impaired rule: %+v", got)
-	}
-	episode.HearingImpaired = "ignore"
+	episode := Target{FileName: "Invented.Show.S01E02.720p.WEB-DL-GRP.mkv", Title: "Invented Show", Season: 1, Episode: 2, Language: "en", Policy: subtitlefile.Policy{HearingImpaired: subtitlefile.Drop}}
 	if got := Score(episode, subtitleprovider.Candidate{Language: "en", HearingImpaired: true, Season: 1, Episode: 2}); got.Rejected != RejectHearingImpaired {
-		t.Errorf("a hearing-impaired track under an ignore rule: %+v", got)
+		t.Errorf("a hearing impaired one the profile drops: %+v", got)
 	}
 	if got := Score(episode, subtitleprovider.Candidate{Language: "en", Season: 1, Episode: 3}); got.Rejected != RejectNumbering {
 		t.Errorf("another episode: %+v", got)

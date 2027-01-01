@@ -643,3 +643,6 @@ JOIN work w ON w.id = d.work_id
 WHERE d.category_id = ?
 GROUP BY o.id
 ORDER BY o.id;
+
+-- name: FirstItemOfWork :one
+SELECT id FROM desired_item WHERE work_id = ? ORDER BY id LIMIT 1;

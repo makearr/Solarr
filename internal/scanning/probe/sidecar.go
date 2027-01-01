@@ -3,7 +3,9 @@ package probe
 import (
 	"cmp"
 	"context"
+	"io"
 	"path"
+	"slices"
 	"strings"
 
 	"github.com/makearr/Solarr/internal/db/library"
@@ -58,7 +60,35 @@ func sidecarSubtitleTracks(folders *folderListings, videoPath string) []library.
 			Sidecar: true, FileName: entry.Name, Language: named.Language, Forced: named.Forced, HearingImpaired: named.HearingImpaired, Format: named.Format,
 		})
 	}
+	tellSidecarsApart(folders, path.Dir(videoPath), tracks)
 	return tracks
+}
+
+// sidecarReadLimit is the most of a subtitle that is read to tell it from its neighbours.
+const sidecarReadLimit = 8 << 20
+
+// tellSidecarsApart marks, from their content, sidecars of one language their names leave alike.
+func tellSidecarsApart(folders *folderListings, folder string, tracks []library.SubtitleTrack) {
+	files := make([]subtitlefile.File, len(tracks))
+	for index, track := range tracks {
+		files[index].Track = subtitlefile.Track{Language: track.Language, Forced: track.Forced, HearingImpaired: track.HearingImpaired, Format: track.Format}
+	}
+	named := make([]subtitlefile.Track, len(files))
+	for index := range files {
+		named[index] = files[index].Track
+	}
+	if !slices.Contains(subtitlefile.Ambiguous(named), true) || folders.fsys == nil {
+		return
+	}
+	for index, track := range tracks {
+		if file, err := folders.fsys.Open(path.Join(folder, track.FileName)); err == nil {
+			files[index].Data, _ = io.ReadAll(io.LimitReader(file, sidecarReadLimit))
+			_ = file.Close()
+		}
+	}
+	for index, told := range subtitlefile.TellApart(files) {
+		tracks[index].Forced, tracks[index].HearingImpaired = told.Forced, told.HearingImpaired
+	}
 }
 
 // recordSubtitles keeps the video's embedded streams and sidecar files as its subtitle tracks.

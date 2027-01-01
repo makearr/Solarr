@@ -3985,6 +3985,90 @@ func (e ProxyKind) Valid() bool {
 	}
 }
 
+// Defines values for QualityProfileSubtitleForced.
+const (
+	QualityProfileSubtitleForcedDrop QualityProfileSubtitleForced = "drop"
+	QualityProfileSubtitleForcedKeep QualityProfileSubtitleForced = "keep"
+)
+
+// Valid indicates whether the value is a known member of the QualityProfileSubtitleForced enum.
+func (e QualityProfileSubtitleForced) Valid() bool {
+	switch e {
+	case QualityProfileSubtitleForcedDrop:
+		return true
+	case QualityProfileSubtitleForcedKeep:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for QualityProfileSubtitleHearingImpaired.
+const (
+	QualityProfileSubtitleHearingImpairedDrop     QualityProfileSubtitleHearingImpaired = "drop"
+	QualityProfileSubtitleHearingImpairedFallback QualityProfileSubtitleHearingImpaired = "fallback"
+	QualityProfileSubtitleHearingImpairedKeep     QualityProfileSubtitleHearingImpaired = "keep"
+	QualityProfileSubtitleHearingImpairedPrefer   QualityProfileSubtitleHearingImpaired = "prefer"
+)
+
+// Valid indicates whether the value is a known member of the QualityProfileSubtitleHearingImpaired enum.
+func (e QualityProfileSubtitleHearingImpaired) Valid() bool {
+	switch e {
+	case QualityProfileSubtitleHearingImpairedDrop:
+		return true
+	case QualityProfileSubtitleHearingImpairedFallback:
+		return true
+	case QualityProfileSubtitleHearingImpairedKeep:
+		return true
+	case QualityProfileSubtitleHearingImpairedPrefer:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for QualityProfileWriteSubtitleForced.
+const (
+	QualityProfileWriteSubtitleForcedDrop QualityProfileWriteSubtitleForced = "drop"
+	QualityProfileWriteSubtitleForcedKeep QualityProfileWriteSubtitleForced = "keep"
+)
+
+// Valid indicates whether the value is a known member of the QualityProfileWriteSubtitleForced enum.
+func (e QualityProfileWriteSubtitleForced) Valid() bool {
+	switch e {
+	case QualityProfileWriteSubtitleForcedDrop:
+		return true
+	case QualityProfileWriteSubtitleForcedKeep:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for QualityProfileWriteSubtitleHearingImpaired.
+const (
+	QualityProfileWriteSubtitleHearingImpairedDrop     QualityProfileWriteSubtitleHearingImpaired = "drop"
+	QualityProfileWriteSubtitleHearingImpairedFallback QualityProfileWriteSubtitleHearingImpaired = "fallback"
+	QualityProfileWriteSubtitleHearingImpairedKeep     QualityProfileWriteSubtitleHearingImpaired = "keep"
+	QualityProfileWriteSubtitleHearingImpairedPrefer   QualityProfileWriteSubtitleHearingImpaired = "prefer"
+)
+
+// Valid indicates whether the value is a known member of the QualityProfileWriteSubtitleHearingImpaired enum.
+func (e QualityProfileWriteSubtitleHearingImpaired) Valid() bool {
+	switch e {
+	case QualityProfileWriteSubtitleHearingImpairedDrop:
+		return true
+	case QualityProfileWriteSubtitleHearingImpairedFallback:
+		return true
+	case QualityProfileWriteSubtitleHearingImpairedKeep:
+		return true
+	case QualityProfileWriteSubtitleHearingImpairedPrefer:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for QueueItemClientState.
 const (
 	QueueItemClientStateCompleted   QueueItemClientState = "completed"
@@ -4648,99 +4732,24 @@ func (e SubtitleCandidateRejected) Valid() bool {
 	}
 }
 
-// Defines values for SubtitleLibraryForced.
-const (
-	SubtitleLibraryForcedAlso   SubtitleLibraryForced = "also"
-	SubtitleLibraryForcedIgnore SubtitleLibraryForced = "ignore"
-)
-
-// Valid indicates whether the value is a known member of the SubtitleLibraryForced enum.
-func (e SubtitleLibraryForced) Valid() bool {
-	switch e {
-	case SubtitleLibraryForcedAlso:
-		return true
-	case SubtitleLibraryForcedIgnore:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for SubtitleLibraryHearingImpaired.
-const (
-	SubtitleLibraryHearingImpairedAny    SubtitleLibraryHearingImpaired = "any"
-	SubtitleLibraryHearingImpairedIgnore SubtitleLibraryHearingImpaired = "ignore"
-	SubtitleLibraryHearingImpairedOnly   SubtitleLibraryHearingImpaired = "only"
-)
-
-// Valid indicates whether the value is a known member of the SubtitleLibraryHearingImpaired enum.
-func (e SubtitleLibraryHearingImpaired) Valid() bool {
-	switch e {
-	case SubtitleLibraryHearingImpairedAny:
-		return true
-	case SubtitleLibraryHearingImpairedIgnore:
-		return true
-	case SubtitleLibraryHearingImpairedOnly:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for SubtitleLibraryRowForced.
-const (
-	SubtitleLibraryRowForcedAlso   SubtitleLibraryRowForced = "also"
-	SubtitleLibraryRowForcedIgnore SubtitleLibraryRowForced = "ignore"
-)
-
-// Valid indicates whether the value is a known member of the SubtitleLibraryRowForced enum.
-func (e SubtitleLibraryRowForced) Valid() bool {
-	switch e {
-	case SubtitleLibraryRowForcedAlso:
-		return true
-	case SubtitleLibraryRowForcedIgnore:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for SubtitleLibraryRowHearingImpaired.
-const (
-	SubtitleLibraryRowHearingImpairedAny    SubtitleLibraryRowHearingImpaired = "any"
-	SubtitleLibraryRowHearingImpairedIgnore SubtitleLibraryRowHearingImpaired = "ignore"
-	SubtitleLibraryRowHearingImpairedOnly   SubtitleLibraryRowHearingImpaired = "only"
-)
-
-// Valid indicates whether the value is a known member of the SubtitleLibraryRowHearingImpaired enum.
-func (e SubtitleLibraryRowHearingImpaired) Valid() bool {
-	switch e {
-	case SubtitleLibraryRowHearingImpairedAny:
-		return true
-	case SubtitleLibraryRowHearingImpairedIgnore:
-		return true
-	case SubtitleLibraryRowHearingImpairedOnly:
-		return true
-	default:
-		return false
-	}
-}
-
 // Defines values for SubtitleSearchHearingImpairedRule.
 const (
-	SubtitleSearchHearingImpairedRuleAny    SubtitleSearchHearingImpairedRule = "any"
-	SubtitleSearchHearingImpairedRuleIgnore SubtitleSearchHearingImpairedRule = "ignore"
-	SubtitleSearchHearingImpairedRuleOnly   SubtitleSearchHearingImpairedRule = "only"
+	SubtitleSearchHearingImpairedRuleDrop     SubtitleSearchHearingImpairedRule = "drop"
+	SubtitleSearchHearingImpairedRuleFallback SubtitleSearchHearingImpairedRule = "fallback"
+	SubtitleSearchHearingImpairedRuleKeep     SubtitleSearchHearingImpairedRule = "keep"
+	SubtitleSearchHearingImpairedRulePrefer   SubtitleSearchHearingImpairedRule = "prefer"
 )
 
 // Valid indicates whether the value is a known member of the SubtitleSearchHearingImpairedRule enum.
 func (e SubtitleSearchHearingImpairedRule) Valid() bool {
 	switch e {
-	case SubtitleSearchHearingImpairedRuleAny:
+	case SubtitleSearchHearingImpairedRuleDrop:
 		return true
-	case SubtitleSearchHearingImpairedRuleIgnore:
+	case SubtitleSearchHearingImpairedRuleFallback:
 		return true
-	case SubtitleSearchHearingImpairedRuleOnly:
+	case SubtitleSearchHearingImpairedRuleKeep:
+		return true
+	case SubtitleSearchHearingImpairedRulePrefer:
 		return true
 	default:
 		return false
@@ -7401,19 +7410,22 @@ func (e GetWorkArtworkParamsSize) Valid() bool {
 
 // Defines values for SearchSubtitlesParamsHearingImpaired.
 const (
-	SearchSubtitlesParamsHearingImpairedAny    SearchSubtitlesParamsHearingImpaired = "any"
-	SearchSubtitlesParamsHearingImpairedIgnore SearchSubtitlesParamsHearingImpaired = "ignore"
-	SearchSubtitlesParamsHearingImpairedOnly   SearchSubtitlesParamsHearingImpaired = "only"
+	SearchSubtitlesParamsHearingImpairedDrop     SearchSubtitlesParamsHearingImpaired = "drop"
+	SearchSubtitlesParamsHearingImpairedFallback SearchSubtitlesParamsHearingImpaired = "fallback"
+	SearchSubtitlesParamsHearingImpairedKeep     SearchSubtitlesParamsHearingImpaired = "keep"
+	SearchSubtitlesParamsHearingImpairedPrefer   SearchSubtitlesParamsHearingImpaired = "prefer"
 )
 
 // Valid indicates whether the value is a known member of the SearchSubtitlesParamsHearingImpaired enum.
 func (e SearchSubtitlesParamsHearingImpaired) Valid() bool {
 	switch e {
-	case SearchSubtitlesParamsHearingImpairedAny:
+	case SearchSubtitlesParamsHearingImpairedDrop:
 		return true
-	case SearchSubtitlesParamsHearingImpairedIgnore:
+	case SearchSubtitlesParamsHearingImpairedFallback:
 		return true
-	case SearchSubtitlesParamsHearingImpairedOnly:
+	case SearchSubtitlesParamsHearingImpairedKeep:
+		return true
+	case SearchSubtitlesParamsHearingImpairedPrefer:
 		return true
 	default:
 		return false
@@ -14578,9 +14590,21 @@ type QualityProfile struct {
 	// Rules ADR-40's rule JSON -- internal/identify/score.Parse's own shape.
 	Rules string `json:"rules"`
 
+	// SubtitleForced Whether forced subtitles are kept and fetched.
+	SubtitleForced QualityProfileSubtitleForced `json:"subtitle_forced"`
+
+	// SubtitleHearingImpaired Subtitles for the hearing impaired are kept beside the others, never, preferred, or only when a language has no other.
+	SubtitleHearingImpaired QualityProfileSubtitleHearingImpaired `json:"subtitle_hearing_impaired"`
+
 	// Upgrade ADR-40's upgrade JSON -- internal/identify/score.ParseUpgrade's own shape.
 	Upgrade string `json:"upgrade"`
 }
+
+// QualityProfileSubtitleForced Whether forced subtitles are kept and fetched.
+type QualityProfileSubtitleForced string
+
+// QualityProfileSubtitleHearingImpaired Subtitles for the hearing impaired are kept beside the others, never, preferred, or only when a language has no other.
+type QualityProfileSubtitleHearingImpaired string
 
 // QualityProfileCheck defines model for QualityProfileCheck.
 type QualityProfileCheck struct {
@@ -14605,8 +14629,20 @@ type QualityProfileWrite struct {
 	MediaType *string `json:"media_type,omitempty"`
 	Name      string  `json:"name"`
 	Rules     string  `json:"rules"`
-	Upgrade   string  `json:"upgrade"`
+
+	// SubtitleForced Absent leaves it as it is.
+	SubtitleForced *QualityProfileWriteSubtitleForced `json:"subtitle_forced,omitempty"`
+
+	// SubtitleHearingImpaired Absent leaves it as it is.
+	SubtitleHearingImpaired *QualityProfileWriteSubtitleHearingImpaired `json:"subtitle_hearing_impaired,omitempty"`
+	Upgrade                 string                                      `json:"upgrade"`
 }
+
+// QualityProfileWriteSubtitleForced Absent leaves it as it is.
+type QualityProfileWriteSubtitleForced string
+
+// QualityProfileWriteSubtitleHearingImpaired Absent leaves it as it is.
+type QualityProfileWriteSubtitleHearingImpaired string
 
 // QualityTarget defines model for QualityTarget.
 type QualityTarget struct {
@@ -15928,10 +15964,8 @@ type SubtitleChoice struct {
 
 // SubtitleLibrary defines model for SubtitleLibrary.
 type SubtitleLibrary struct {
-	CategoryId      int64                          `json:"category_id"`
-	Enabled         bool                           `json:"enabled"`
-	Forced          SubtitleLibraryForced          `json:"forced"`
-	HearingImpaired SubtitleLibraryHearingImpaired `json:"hearing_impaired"`
+	CategoryId int64 `json:"category_id"`
+	Enabled    bool  `json:"enabled"`
 
 	// Languages Two-letter codes in order of preference.
 	Languages []string `json:"languages"`
@@ -15940,28 +15974,14 @@ type SubtitleLibrary struct {
 	Name      string   `json:"name"`
 }
 
-// SubtitleLibraryForced defines model for SubtitleLibrary.Forced.
-type SubtitleLibraryForced string
-
-// SubtitleLibraryHearingImpaired defines model for SubtitleLibrary.HearingImpaired.
-type SubtitleLibraryHearingImpaired string
-
 // SubtitleLibraryRow defines model for SubtitleLibraryRow.
 type SubtitleLibraryRow struct {
-	Enabled         bool                              `json:"enabled"`
-	Forced          SubtitleLibraryRowForced          `json:"forced"`
-	HearingImpaired SubtitleLibraryRowHearingImpaired `json:"hearing_impaired"`
+	Enabled bool `json:"enabled"`
 
 	// Languages Two-letter codes in order of preference.
 	Languages []string `json:"languages"`
 	MinScore  int      `json:"min_score"`
 }
-
-// SubtitleLibraryRowForced defines model for SubtitleLibraryRow.Forced.
-type SubtitleLibraryRowForced string
-
-// SubtitleLibraryRowHearingImpaired defines model for SubtitleLibraryRow.HearingImpaired.
-type SubtitleLibraryRowHearingImpaired string
 
 // SubtitleProviderRequest defines model for SubtitleProviderRequest.
 type SubtitleProviderRequest struct {
@@ -15986,11 +16006,11 @@ type SubtitleSearch struct {
 	Candidates      []SubtitleCandidate `json:"candidates"`
 	FailedProviders []string            `json:"failed_providers"`
 
-	// HearingImpairedRule The rule the candidates were judged by, the library's unless the request overrode it.
+	// HearingImpairedRule The rule the candidates were judged by, the quality profile's unless the request overrode it.
 	HearingImpairedRule SubtitleSearchHearingImpairedRule `json:"hearing_impaired_rule"`
 }
 
-// SubtitleSearchHearingImpairedRule The rule the candidates were judged by, the library's unless the request overrode it.
+// SubtitleSearchHearingImpairedRule The rule the candidates were judged by, the quality profile's unless the request overrode it.
 type SubtitleSearchHearingImpairedRule string
 
 // SubtitleSettings defines model for SubtitleSettings.
@@ -20066,7 +20086,7 @@ type SearchSubtitlesParams struct {
 	Language      string `form:"language" json:"language"`
 	Forced        *bool  `form:"forced,omitempty" json:"forced,omitempty"`
 
-	// HearingImpaired Overrides the library profile's rule for hearing-impaired tracks.
+	// HearingImpaired Overrides the quality profile's rule for hearing-impaired subtitles.
 	HearingImpaired *SearchSubtitlesParamsHearingImpaired `form:"hearing_impaired,omitempty" json:"hearing_impaired,omitempty"`
 }
 

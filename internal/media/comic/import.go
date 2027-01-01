@@ -309,7 +309,7 @@ func (p placing) placeFiles(ctx context.Context, request batch.Request, chosen [
 		recordPageFacts(ctx, p.config.Physical, entry.MediaObjectID, path.Ext(chosen[index].file.RelPath), chosen[index].facts, now.Unix())
 	}
 	if p.config.ExtraFiles != nil {
-		placement.Extras, _ = p.config.Placer.Extras(ctx, placer.ExtraFiles{Extensions: p.config.ExtraFiles(request.CategoryID)}, request.SourcePath, destRoot, nil, owners[:1], methods)
+		placement.Extras, _, placement.Left = p.config.Placer.Extras(ctx, placer.ExtraFiles{Extensions: p.config.ExtraFiles(request.CategoryID), WorkID: workID, CategoryID: request.CategoryID}, request.SourcePath, destRoot, nil, owners[:1], methods)
 	}
 	return placement, nil
 }

@@ -428,6 +428,17 @@ func (q *Queries) DropWorkItemsTheTargetHas(ctx context.Context, arg DropWorkIte
 	return err
 }
 
+const firstItemOfWork = `-- name: FirstItemOfWork :one
+SELECT id FROM desired_item WHERE work_id = ? ORDER BY id LIMIT 1
+`
+
+func (q *Queries) FirstItemOfWork(ctx context.Context, workID int64) (int64, error) {
+	row := q.db.QueryRowContext(ctx, firstItemOfWork, workID)
+	var id int64
+	err := row.Scan(&id)
+	return id, err
+}
+
 const getCounter = `-- name: GetCounter :one
 SELECT scope, metric, value, updated_at FROM counter WHERE scope = ? AND metric = ?
 `

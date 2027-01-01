@@ -637,6 +637,7 @@ type Querier interface {
 	FinishMoveJob(ctx context.Context, arg FinishMoveJobParams) error
 	// Only a completed sweep moves the watermark and clears the cursor.
 	FinishScan(ctx context.Context, arg FinishScanParams) error
+	FirstItemOfWork(ctx context.Context, workID int64) (int64, error)
 	// Whether the folder also holds another work's files, and so is not one work's own; from_path and to_path bound it.
 	FolderHoldsOtherWork(ctx context.Context, arg FolderHoldsOtherWorkParams) (int64, error)
 	ForgetCategoryInImportUnits(ctx context.Context, categoryID sql.NullInt64) error
@@ -2059,6 +2060,7 @@ type Querier interface {
 	// ResolveWorksDetailed have all succeeded for one unit -- work_id becoming
 	// non-null is what "actually placed" means from here on.
 	SetImportUnitPlacement(ctx context.Context, arg SetImportUnitPlacementParams) error
+	SetImportUnitReason(ctx context.Context, arg SetImportUnitReasonParams) error
 	// A unit split by a partial pairing keeps only the files that were placed.
 	SetImportUnitSize(ctx context.Context, arg SetImportUnitSizeParams) error
 	SetItemFileRefs(ctx context.Context, arg SetItemFileRefsParams) error
