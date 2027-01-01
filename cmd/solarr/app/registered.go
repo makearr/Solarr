@@ -1035,7 +1035,7 @@ func (p *process) comicModule() comic.Module {
 		Searching: comic.NewSearching(grab, conns, clock.NewSystem()),
 		Files: comic.Files{
 			Resolver: resolver, FS: p.fsys, Unidentified: library.NewUnidentified(p.library), Physical: library.NewPhysical(p.library), Clock: clock.NewSystem(),
-			Identity: p.libraryIdentity(), AllowAgain: catalog.AllowAgain, RootPath: func(id int64) (string, bool) {
+			Identity: p.libraryIdentity(), AllowAgain: catalog.AllowAgain, Recall: p.recall(), Numbering: p.teachNumbering(), RootPath: func(id int64) (string, bool) {
 				root, found := p.cache.Snapshot().RootFolder(id)
 				return root.Path, found
 			},

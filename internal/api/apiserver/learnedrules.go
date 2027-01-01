@@ -86,7 +86,10 @@ func learnedRuleView(rule learned.Rule) gen.LearnedRule {
 			view.Convention = &convention
 		}
 	case learned.KindNumbering:
-		view.Name, view.PartGroup, view.Part = path.Base(rule.Shown), &rule.PartGroup, &rule.Part
+		view.Name, view.Part = path.Base(rule.Shown), &rule.Part
+		if rule.PartGroup >= 0 {
+			view.PartGroup = &rule.PartGroup
+		}
 	}
 	if rule.WorkID != 0 {
 		view.WorkId = &rule.WorkID

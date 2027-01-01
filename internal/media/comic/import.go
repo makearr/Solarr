@@ -140,7 +140,7 @@ func (p placing) Place(ctx context.Context, request batch.Request, unit inspect.
 			return nil, &batch.RejectedError{MediaType: MediaType, Rejections: []model.Rejection{*rejection}}
 		}
 		claims := append(claimsOfPath(file.RelPath, facts), downloadClaims(request.FolderName())...)
-		keys := PartKeys(claims, manga)
+		keys := taughtKeys(ctx, p.config.Recall, request.CategoryID, workID, file.RelPath, manga, PartKeys(claims, manga))
 		if len(keys) == 0 && len(files) == 1 {
 			keys = p.config.Resolver.Service.onlyPart(ctx, workID)
 		}

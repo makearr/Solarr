@@ -19673,7 +19673,7 @@ components:
         title: { type: string }
         work_id: { type: integer, format: int64 }
         convention: { type: string, enum: [dated, numbered, titled], description: The kind of names a preference holds for. }
-        part_group: { type: integer, description: The season a numbering rule placed the named file in. }
+        part_group: { type: integer, description: 'The season a numbering rule placed the named file in, absent where parts have no groups.' }
         part: { type: integer, description: The episode a numbering rule placed the named file on. }
         origin: { type: string, enum: [review, import, rematch, unmatch, search, suggestion] }
         state: { type: string, enum: [active, suggested, refused] }

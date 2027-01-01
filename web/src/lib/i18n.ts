@@ -2601,6 +2601,7 @@ const catalogue = {
   "learned.says.providerNumbered": "Prefer readings from {name} for numbered names",
   "learned.says.providerTitled": "Prefer readings from {name} for names by title",
   "learned.says.numbering": "“{name}” is season {season}, episode {episode} of {title}, and its group's other files are numbered alike",
+  "learned.says.numberingUngrouped": "“{name}” is number {episode} of {title}, and the series' other files are numbered alike",
   "learned.says.alias": "“{name}” is another name of {title}",
   "learned.origin.review": "Review",
   "learned.origin.import": "Import",

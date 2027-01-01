@@ -11693,7 +11693,7 @@ type LearnedRule struct {
 	// Part The episode a numbering rule placed the named file on.
 	Part *int `json:"part,omitempty"`
 
-	// PartGroup The season a numbering rule placed the named file in.
+	// PartGroup The season a numbering rule placed the named file in, absent where parts have no groups.
 	PartGroup *int `json:"part_group,omitempty"`
 
 	// Refuses The name is not the title rather than that it is.

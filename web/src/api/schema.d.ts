@@ -14822,7 +14822,7 @@ export interface components {
              * @enum {string}
              */
             convention?: "dated" | "numbered" | "titled";
-            /** @description The season a numbering rule placed the named file in. */
+            /** @description The season a numbering rule placed the named file in, absent where parts have no groups. */
             part_group?: number;
             /** @description The episode a numbering rule placed the named file on. */
             part?: number;

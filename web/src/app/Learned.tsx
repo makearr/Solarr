@@ -23,8 +23,8 @@ const ROW_HEIGHT = 96;
 export type LearnedSearch = { state?: State; library?: number; q?: string };
 
 /** What a rule says, as a message key: a name that is or is not a title, or a preferred source. */
-export function ruleSentence(rule: Pick<Rule, "kind" | "refuses" | "convention">): MessageKey {
-  if (rule.kind === "numbering") return "learned.says.numbering";
+export function ruleSentence(rule: Pick<Rule, "kind" | "refuses" | "convention" | "part_group">): MessageKey {
+  if (rule.kind === "numbering") return rule.part_group === undefined ? "learned.says.numberingUngrouped" : "learned.says.numbering";
   if (rule.kind === "alias") return "learned.says.alias";
   if (rule.kind === "provider") {
     if (rule.convention === "dated") return "learned.says.providerDated";

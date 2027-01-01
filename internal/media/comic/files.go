@@ -4,8 +4,11 @@ import (
 	"context"
 	"fmt"
 	"path"
+	"slices"
 
 	"github.com/makearr/Solarr/internal/db/library"
+	"github.com/makearr/Solarr/internal/identify/learned"
+	"github.com/makearr/Solarr/internal/importing/batch"
 	"github.com/makearr/Solarr/internal/media"
 	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/internal/platform/fsx"
@@ -25,6 +28,9 @@ type Files struct {
 	RootPath func(rootFolderID int64) (string, bool)
 	// AllowAgain lifts the exclusion of a series a person names on purpose; nil lifts nothing.
 	AllowAgain func(ctx context.Context, provider, externalID string) error
+	Recall     batch.Recall
+	// Numbering keeps how a series' files number their issues; nil keeps nothing.
+	Numbering func(ctx context.Context, rule learned.Rule)
 }
 
 var _ media.PlacingFiles = Files{}
@@ -52,6 +58,8 @@ func (f Files) PlaceFile(ctx context.Context, categoryID, mediaObjectID int64, p
 		if files, err = f.Unidentified.InFolder(ctx, entry.RootFolderID, entry.RelPath); err != nil {
 			return 0, 0, err
 		}
+		// The named file first: the number typed for it is what the files beside it are then read by.
+		files = append([]int64{mediaObjectID}, slices.DeleteFunc(files, func(id int64) bool { return id == mediaObjectID })...)
 	}
 	now := f.Clock.Now()
 	manga := isMangaKind(f.Resolver.Service.kind(categoryID))
@@ -63,6 +71,12 @@ func (f Files) PlaceFile(ctx context.Context, categoryID, mediaObjectID int64, p
 		}
 		facts, _ := Probe(ctx, f.FS, path.Join(f.rootPathOf(waiting.RootFolderID), waiting.RelPath))
 		keys := PartKeys(claimsOfPath(waiting.RelPath, facts), manga)
+		stated := id == mediaObjectID && len(placement.Parts) > 0
+		if stated {
+			keys = statedKeys(keys, placement.Parts, manga)
+		} else {
+			keys = taughtKeys(ctx, f.Recall, categoryID, workID, waiting.RelPath, manga, keys)
+		}
 		if len(keys) == 0 && len(files) == 1 {
 			keys = f.Resolver.Service.onlyPart(ctx, workID)
 		}
@@ -85,6 +99,12 @@ func (f Files) PlaceFile(ctx context.Context, categoryID, mediaObjectID int64, p
 			return workID, placed, err
 		}
 		placed++
+		if stated && f.Numbering != nil {
+			if rule, ok := NumberingRule(waiting.RelPath, manga, placement.Parts[0]); ok {
+				rule.CategoryID, rule.WorkID = &categoryID, workID
+				f.Numbering(ctx, rule)
+			}
+		}
 		if f.Identity != nil {
 			if present, err := f.Identity.AnyUnverified(ctx); err != nil {
 				return workID, placed, err
