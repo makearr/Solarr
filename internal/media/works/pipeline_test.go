@@ -88,7 +88,7 @@ func TestPipeline_EachPlacingOutcomeIsOneDecisionForEveryType(t *testing.T) {
 		{UnitID: 2, Decision: library.UnitSkip, Reason: batch.ReasonNothingNew, Confidence: 0.95, CandidatesJSON: "[]"},
 		{UnitID: 3, Decision: library.UnitSkip, Reason: blocked.Error()},
 		{UnitID: 4, Decision: library.UnitSkip, Reason: library.UnitReasonBelowProfile},
-		{UnitID: 5, Decision: library.UnitQueue, Reason: refused.Error(), Confidence: 0.95, CandidatesJSON: "[]"},
+		{UnitID: 5, Decision: library.UnitQueue, Reason: `REFUSED|rules|[{"rule":"size"}]`, Confidence: 0.95, CandidatesJSON: "[]"},
 		resolved,
 		{UnitID: 7, Decision: library.UnitCommit, Reason: noRoot.Error(), Confidence: 0.95, CandidatesJSON: "[]"},
 		{UnitID: 8, Decision: library.UnitFailed, Reason: "disk on fire", Confidence: 0.95, CandidatesJSON: "[]"},

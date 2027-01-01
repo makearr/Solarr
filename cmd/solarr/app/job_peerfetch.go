@@ -17,6 +17,7 @@ import (
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/db/statistics"
+	"github.com/makearr/Solarr/internal/importing/batch"
 	"github.com/makearr/Solarr/internal/importing/importjob"
 	"github.com/makearr/Solarr/internal/importing/inspect"
 	"github.com/makearr/Solarr/internal/jobs"
@@ -455,13 +456,13 @@ func refuseHeldUnits(ctx context.Context, imports library.ImportSessions, sessio
 		var skipped []library.UnitDecision
 		for _, unit := range units {
 			if unit.Decision == library.UnitFailed {
-				failure, broken = unit.Reason, true
+				failure, broken = batch.ReasonText(unit.Reason), true
 			}
 			if unit.Decision != library.UnitQueue {
 				continue
 			}
-			held[unit.RelPath] = unit.Reason
-			failure = unit.Reason
+			held[unit.RelPath] = batch.ReasonText(unit.Reason)
+			failure = held[unit.RelPath]
 			skipped = append(skipped, library.UnitDecision{
 				UnitID: unit.ID, Decision: library.UnitSkip, Confidence: unit.Confidence, CandidatesJSON: unit.CandidatesJSON, Reason: unit.Reason,
 			})

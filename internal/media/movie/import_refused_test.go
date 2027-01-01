@@ -47,8 +47,9 @@ func TestImportOfATooShortFileHoldsTheUnitAndNamesNoRemovedFilm(t *testing.T) {
 		t.Fatalf("units = %+v, %v", units, err)
 	}
 	const reason = "movie: refused by the import rules: length does not fit: file 2 min, expected 100 min"
-	if got := units[0]; got.Decision != library.UnitQueue || got.WorkID != nil || got.EditionID != nil || got.Reason != reason {
-		t.Fatalf("unit = %+v, want it held for %q naming no work", got, reason)
+	const held = `REFUSED|rules|[{"rule":"sample","got":"2 min","wanted":"100 min"}]`
+	if got := units[0]; got.Decision != library.UnitQueue || got.WorkID != nil || got.EditionID != nil || got.Reason != held {
+		t.Fatalf("unit = %+v, want it held for %q naming no work", got, held)
 	}
 	candidates, err := library.UnitCandidates(units[0].CandidatesJSON)
 	if err != nil || len(candidates) != 1 || candidates[0].ExternalID == nil || candidates[0].ExternalID.ExternalID != "603" {

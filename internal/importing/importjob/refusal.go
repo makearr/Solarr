@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/makearr/Solarr/internal/db/library"
 	importbatch "github.com/makearr/Solarr/internal/importing/batch"
@@ -37,7 +38,7 @@ func refusedReason(err error) string {
 	case errors.As(err, &other):
 		kind, detail = refusalOtherType, other.Title
 	case errors.As(err, &rejected):
-		kind, detail = refusalRules, rejected.Error()
+		kind, detail = refusalRules, strings.TrimPrefix(rejected.Reason(), importbatch.RefusedRulesPrefix)
 	case errors.Is(err, importbatch.ErrNothingToPlace):
 		kind, detail = refusalNothingNew, ""
 	case errors.Is(err, ErrNoCandidate), errors.Is(err, importbatch.ErrUnresolved):

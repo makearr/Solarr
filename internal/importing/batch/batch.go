@@ -562,24 +562,77 @@ type SkipError struct {
 
 func (e *SkipError) Error() string { return e.Reason }
 
-// RejectedError is a unit whose files the import rules refused; its text is the Review queue's reason.
+// RejectedError is a unit whose files the import rules refused: Error is for logs, Reason is what the unit keeps.
 type RejectedError struct {
 	MediaType  string
 	Rejections []model.Rejection
+}
+
+// RefusedRulesPrefix starts the reason of a unit the import rules refused; a JSON list of RefusedRule follows it.
+const RefusedRulesPrefix = "REFUSED|rules|"
+
+// RefusedRule is one rule that refused a unit; Got and Wanted are set only for a file too short for its work.
+type RefusedRule struct {
+	Rule   string `json:"rule"`
+	Got    string `json:"got,omitempty"`
+	Wanted string `json:"wanted,omitempty"`
+}
+
+// rules names each rule once, however many files it refused.
+func (e *RejectedError) rules() []RefusedRule {
+	var named []RefusedRule
+	for _, rejection := range e.Rejections {
+		one := RefusedRule{Rule: rejection.Rule}
+		if rejection.Field == "runtime" && strings.HasSuffix(rejection.Got, " min") {
+			one.Got, one.Wanted = rejection.Got, rejection.Wanted
+		}
+		if at := slices.IndexFunc(named, func(r RefusedRule) bool { return r.Rule == one.Rule }); at < 0 {
+			named = append(named, one)
+		} else if named[at].Got == "" {
+			named[at] = one
+		}
+	}
+	return named
+}
+
+// Reason is worded by the web; a failed audio check keeps its sentence, which the download poll looks for.
+func (e *RejectedError) Reason() string {
+	if len(e.audioFailures()) > 0 {
+		return e.Error()
+	}
+	listed, err := json.Marshal(e.rules())
+	if err != nil {
+		return e.Error()
+	}
+	return RefusedRulesPrefix + string(listed)
 }
 
 func (e *RejectedError) Error() string {
 	if failed := e.audioFailures(); len(failed) > 0 {
 		return library.UnitReasonAudioGate + ": " + strings.Join(failed, ", ")
 	}
-	names := make([]string, len(e.Rejections))
-	for index, rejection := range e.Rejections {
-		names[index] = rejection.Rule
-		if rejection.Field == "runtime" && strings.HasSuffix(rejection.Got, " min") {
-			names[index] = "length does not fit: file " + rejection.Got + ", expected " + rejection.Wanted
+	return e.MediaType + ": " + rulesText(e.rules())
+}
+
+func rulesText(refused []RefusedRule) string {
+	names := make([]string, len(refused))
+	for index, one := range refused {
+		names[index] = one.Rule
+		if one.Got != "" {
+			names[index] = "length does not fit: file " + one.Got + ", expected " + one.Wanted
 		}
 	}
-	return e.MediaType + ": refused by the import rules: " + strings.Join(names, ", ")
+	return "refused by the import rules: " + strings.Join(names, ", ")
+}
+
+// ReasonText is a unit's reason for a plain-text place such as the history, which has no wording of its own for rules.
+func ReasonText(reason string) string {
+	listed, found := strings.CutPrefix(reason, RefusedRulesPrefix)
+	var refused []RefusedRule
+	if !found || json.Unmarshal([]byte(listed), &refused) != nil {
+		return reason
+	}
+	return rulesText(refused)
 }
 
 // audioFailures words the measured audio gates that refused files, with what was measured.

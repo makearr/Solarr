@@ -271,7 +271,7 @@ func (p Pipeline[P]) unplaced(
 		return library.UnitDecision{UnitID: decision.UnitID, Decision: library.UnitSkip, Reason: library.UnitReasonWorse}
 	case errors.As(err, &refused):
 		// Held for a person with the rule that refused it, as the *Arrs leave such files in the download folder.
-		decision.Decision, decision.Reason = library.UnitQueue, refused.Error()
+		decision.Decision, decision.Reason = library.UnitQueue, refused.Reason()
 	case waits(err):
 		// Decided but unplaced: the download is kept and the import retry places it once a root can take it.
 		if identified.WorkID > 0 {

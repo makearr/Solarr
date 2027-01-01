@@ -246,7 +246,7 @@ func TestImporter_ImportBatch_AUnitTheRulesRefuseIsHeldWithTheRule(t *testing.T)
 		t.Fatalf("ImportBatch: %v", err)
 	}
 	got := result.Decisions[0]
-	want := library.UnitDecision{UnitID: 9, Decision: library.UnitQueue, Reason: "music: refused by the import rules: not_an_upgrade", Confidence: got.Confidence,
+	want := library.UnitDecision{UnitID: 9, Decision: library.UnitQueue, Reason: `REFUSED|rules|[{"rule":"not_an_upgrade"}]`, Confidence: got.Confidence,
 		CandidatesJSON: got.CandidatesJSON, WorkID: got.WorkID, EditionID: got.EditionID}
 	if !reflect.DeepEqual(got, want) || result.Placements[0] != nil {
 		t.Errorf("decision %+v, placement %+v; want %+v and nothing placed", got, result.Placements[0], want)
@@ -505,7 +505,7 @@ func TestImporter_ImportBatch_AWorseDownloadIsTurnedAway(t *testing.T) {
 		decision, reason string
 	}{
 		"downloaded": {&acquisitionID, library.UnitSkip, library.UnitReasonWorse},
-		"by hand":    {nil, library.UnitQueue, "music: refused by the import rules: not_an_upgrade, not_an_upgrade"},
+		"by hand":    {nil, library.UnitQueue, `REFUSED|rules|[{"rule":"not_an_upgrade"}]`},
 	} {
 		t.Run(name, func(t *testing.T) {
 			tool, relPaths := singlesTool("/in/Rel", false)

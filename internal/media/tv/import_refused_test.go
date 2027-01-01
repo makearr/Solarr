@@ -71,7 +71,7 @@ func TestImportOfATooShortEpisodeHoldsTheUnitAndNamesNoRemovedSeries(t *testing.
 	}
 	got := result.Decisions[0]
 	if got.Decision != library.UnitQueue || got.WorkID != nil || !result.NamedThenReleased(0) ||
-		got.Reason != "tv: refused by the import rules: length does not fit: file 2 min, expected 45 min" || got.CandidatesJSON == "" {
+		got.Reason != `REFUSED|rules|[{"rule":"sample","got":"2 min","wanted":"45 min"}]` || got.CandidatesJSON == "" {
 		t.Fatalf("decision = %+v, want it held with its reading for the length, naming no series", got)
 	}
 	var works int

@@ -391,7 +391,10 @@ func (a ImportSessions) CommitImportUnit(
 	if err := commitErr; err != nil {
 		var other importjob.OtherTypeReading
 		var taken *mover.DestinationTaken
+		var refused *batch.RejectedError
 		switch {
+		case errors.As(err, &refused):
+			return apiserver.ImportUnitRow{}, fmt.Errorf("%w: %s", apiserver.ErrInvalidChoice, refused.Error())
 		case errors.As(err, &taken):
 			return apiserver.ImportUnitRow{}, apiserver.ImportDestinationTaken{Path: taken.Path}
 		case errors.As(err, &other):
