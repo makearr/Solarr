@@ -277,41 +277,6 @@ func (q *Queries) ExportWorkAliases(ctx context.Context, arg ExportWorkAliasesPa
 	return items, nil
 }
 
-const exportWorkIDs = `-- name: ExportWorkIDs :many
-SELECT work_id, provider, external_id FROM work_external_id
-WHERE work_id IN (SELECT value FROM json_each(?1)) AND provider NOT LIKE 'local:%'
-ORDER BY work_id, provider
-`
-
-type ExportWorkIDsRow struct {
-	WorkID     int64
-	Provider   string
-	ExternalID string
-}
-
-func (q *Queries) ExportWorkIDs(ctx context.Context, workIds any) ([]ExportWorkIDsRow, error) {
-	rows, err := q.db.QueryContext(ctx, exportWorkIDs, workIds)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []ExportWorkIDsRow{}
-	for rows.Next() {
-		var i ExportWorkIDsRow
-		if err := rows.Scan(&i.WorkID, &i.Provider, &i.ExternalID); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const findIdentifiedPeopleByExternalID = `-- name: FindIdentifiedPeopleByExternalID :many
 SELECT x.person_id FROM person_external_id x WHERE x.provider = ? AND x.external_id = ? AND x.provider NOT LIKE 'local:%' LIMIT 2
 `
@@ -362,6 +327,41 @@ func (q *Queries) ListCanonicalTitlesOfType(ctx context.Context, mediaType strin
 			return nil, err
 		}
 		items = append(items, canonical_title)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listExternalIDsOfWorks = `-- name: ListExternalIDsOfWorks :many
+SELECT work_id, provider, external_id FROM work_external_id
+WHERE work_id IN (SELECT value FROM json_each(?1)) AND provider NOT LIKE 'local:%'
+ORDER BY work_id, provider
+`
+
+type ListExternalIDsOfWorksRow struct {
+	WorkID     int64
+	Provider   string
+	ExternalID string
+}
+
+func (q *Queries) ListExternalIDsOfWorks(ctx context.Context, workIds any) ([]ListExternalIDsOfWorksRow, error) {
+	rows, err := q.db.QueryContext(ctx, listExternalIDsOfWorks, workIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListExternalIDsOfWorksRow{}
+	for rows.Next() {
+		var i ListExternalIDsOfWorksRow
+		if err := rows.Scan(&i.WorkID, &i.Provider, &i.ExternalID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err
@@ -449,6 +449,7 @@ SELECT a.entity, a.part_ref, a.alias
 FROM work w
 JOIN list_alias a ON a.media_type = w.media_type AND a.name_key = ?1
 WHERE w.id = ?2 AND a.name_key <> '' AND a.entity IN ('work', 'part')
+  AND NOT (a.provider <> '' AND EXISTS (SELECT 1 FROM work_external_id x WHERE x.work_id = w.id AND x.provider = a.provider AND x.external_id <> a.external_id))
   AND (a.category_id = 0 OR EXISTS (SELECT 1 FROM desired_item d WHERE d.work_id = w.id AND d.category_id = a.category_id))
   AND (a.builtin = 0 OR NOT EXISTS (SELECT 1 FROM list_alias u WHERE u.entity = a.entity AND u.alias_key = a.alias_key AND u.media_type = a.media_type AND u.builtin = 0))
 `
@@ -616,7 +617,7 @@ func (q *Queries) ListListedOrganisationNames(ctx context.Context, arg ListListe
 
 const listListedPersonAliases = `-- name: ListListedPersonAliases :many
 SELECT a.name, a.provider, a.external_id FROM list_alias a
-WHERE a.entity = 'person' AND a.alias_key = ?1
+WHERE a.entity = 'person' AND a.alias_key = ?1 AND a.media_type IN ('music', 'any')
   AND (a.builtin = 0 OR NOT EXISTS (SELECT 1 FROM list_alias u WHERE u.entity = a.entity AND u.alias_key = a.alias_key AND u.media_type = a.media_type AND u.builtin = 0))
 `
 
@@ -626,7 +627,7 @@ type ListListedPersonAliasesRow struct {
 	ExternalID string
 }
 
-// The people a list says go by a name, by their id or by the name the list knows them by.
+// The music people a list says go by a name, by their id or by the name the list knows them by.
 func (q *Queries) ListListedPersonAliases(ctx context.Context, aliasKey string) ([]ListListedPersonAliasesRow, error) {
 	rows, err := q.db.QueryContext(ctx, listListedPersonAliases, aliasKey)
 	if err != nil {
@@ -773,7 +774,7 @@ func (q *Queries) ListTitlesByListedID(ctx context.Context, arg ListTitlesByList
 }
 
 const listTitlesByListedName = `-- name: ListTitlesByListedName :many
-SELECT a.name_key, a.alias FROM list_alias a
+SELECT a.name_key, a.alias, a.provider, a.external_id FROM list_alias a
 WHERE a.media_type = ?1 AND a.entity = 'work' AND a.name_key <> '' AND a.category_id IN (0, ?2)
   AND a.name_key IN (SELECT value FROM json_each(?3))
   AND (a.builtin = 0 OR NOT EXISTS (SELECT 1 FROM list_alias u WHERE u.entity = a.entity AND u.alias_key = a.alias_key AND u.media_type = a.media_type AND u.builtin = 0))
@@ -786,8 +787,10 @@ type ListTitlesByListedNameParams struct {
 }
 
 type ListTitlesByListedNameRow struct {
-	NameKey string
-	Alias   string
+	NameKey    string
+	Alias      string
+	Provider   string
+	ExternalID string
 }
 
 func (q *Queries) ListTitlesByListedName(ctx context.Context, arg ListTitlesByListedNameParams) ([]ListTitlesByListedNameRow, error) {
@@ -799,7 +802,12 @@ func (q *Queries) ListTitlesByListedName(ctx context.Context, arg ListTitlesByLi
 	items := []ListTitlesByListedNameRow{}
 	for rows.Next() {
 		var i ListTitlesByListedNameRow
-		if err := rows.Scan(&i.NameKey, &i.Alias); err != nil {
+		if err := rows.Scan(
+			&i.NameKey,
+			&i.Alias,
+			&i.Provider,
+			&i.ExternalID,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

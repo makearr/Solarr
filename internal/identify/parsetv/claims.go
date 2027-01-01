@@ -69,7 +69,7 @@ var (
 	audioCodecRe        = compile(`\b(?:(?<truehd>TrueHD)|(?<dtshdma>DTS[-_. ]?HD[-_. ]?MA|DTS[-_. ]?MA)|(?<dtsx>DTS[-_. ]?X)|(?<dts>DTS(?:[-_. ]?HD|[-_. ]?ES)?)|(?<eac3>DDP|DD\+|E[-_. ]?AC[-_. ]?3)|(?<ac3>DD|AC[-_. ]?3)|(?<aac>AAC)|(?<flac>FLAC)|(?<opus>OPUS)|(?<mp3>MP3))`, regexp2.IgnoreCase)
 	audioNames          = []string{"truehd", "dtshdma", "dtsx", "dts", "eac3", "ac3", "aac", "flac", "opus", "mp3"}
 	audioChannelRe      = compile(`(?<![\d.])(?<channels>[1-9])[. ]?(?<lfe>[01])(?![\dp])`, 0)
-	serviceRe           = compile(`\b(?<service>AMZN|NF|ATVP|DSNP|HMAX|MAX|HULU|PCOK|PMTP|PMNP|STAN|CRAV|iT|SHO|STZ|ROKU|CC|BBC|iP|ITV|ALL4|MA|VIKI|CR|FUNI|HIDI|TUBI|PLUZ|PLEX|RED|DSCP|APTV|STRP|ATV|NOW|SKST|ALL4|U4|ID|AE|DCU|DSNY|CBS|NBC|ABC|FOX|TVNZ|SBS|9NOW|10P)\b`, 0)
+	serviceRe           = compile(`\b(?<service>AMZN|NF|ATVP|DSNP|HMAX|MAX|HULU|PCOK|PMTP|PMNP|STAN|CRAV|iT|SHO|STZ|ROKU|CC|BBC|iP|ITV|ALL4|MA|VIKI|CR|FUNI|HIDI|TUBI|PLUZ|PLEX|RED|DSCP|APTV|STRP|ATV|NOW|SKST|ALL4|U4|ID|AE|DCU|DSNY|CBS|NBC|ABC|FOX|TVNZ|SBS|9NOW|10P|AJAZ|AMBC|AMC|ANLB|ANPL|AOL|ARD|ATK|AUBC|BKPL|BNGE|CCGC|CHGD|CMAX|CMT|CNBC|CNLP|CRKL|CSPN|CWS|DDY|DHF|DOCC|DPLY|DSKI|EPIX|ESPN|ESQ|FANDOR|FJR|FOXP|FXTL|GLBL|HBO|HGTV|HLMK|IFC|IFX|iQIYI|MBC|MNBC|MTOD|MTV|MUBI|NATG|NFB|NRK|ODK|OPTO|PBS|PBSK|PSN|RKTN|RTE|SESO|SHMI|SNET|SPKE|SVT|SWER|SYFY|TBS|TFOU|TLC|TVING|UKTV|USAN|VLCT|VMEO|VRV|WNET|WWEN|YHOO|ZDF)\b`, 0)
 	multiRe             = compile(`[_. ](?<multi>multi)[_. ]`, regexp2.IgnoreCase)
 )
 

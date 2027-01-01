@@ -4,7 +4,7 @@ import "github.com/makearr/Solarr/internal/media"
 
 // GenreTree is the genres of comics and manga: AniList's genres and the western publishers' categories merged.
 var GenreTree = media.GenreTree{
-	Key: "comics", Label: "Comics", Version: 1,
+	Key: "comics", Label: "Comics", Version: 2,
 	Tags: []media.GenreTreeTag{
 		{Name: "Action", Aliases: []string{"Action & Adventure"}},
 		{Name: "Adventure"},
@@ -14,7 +14,7 @@ var GenreTree = media.GenreTree{
 		{Name: "Horror", Aliases: []string{"Supernatural"}},
 		{Name: "Mystery", Aliases: []string{"Crime", "Detective"}},
 		{Name: "Romance"},
-		{Name: "Science Fiction", Aliases: []string{"Sci-Fi", "Mecha"}},
+		{Name: "Science Fiction", Aliases: []string{"Sci-Fi", "SciFi", "Mecha"}},
 		{Name: "Slice of Life"},
 		{Name: "Sports"},
 		{Name: "Superhero", Aliases: []string{"Super-Hero", "Superheroes"}},

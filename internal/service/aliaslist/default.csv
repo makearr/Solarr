@@ -1,4 +1,100 @@
 type,entity,name,provider,id,part,alias,language,kind,confidence,source,licence
+audiobook,person,Agatha Christie,,,,Mary Westmacott,,pen_name,0.9,https://www.wikidata.org/wiki/Q35064,CC0-1.0
+audiobook,person,Alice Bradley Sheldon,,,,James Tiptree Jr.,,pen_name,0.9,https://www.wikidata.org/wiki/Q234928,CC0-1.0
+audiobook,person,Anne Desclos,,,,Pauline Réage,,pen_name,0.9,https://www.wikidata.org/wiki/Q253288,CC0-1.0
+audiobook,person,Anne Rice,,,,A. N. Roquelaure,,pen_name,0.9,https://www.wikidata.org/wiki/Q184785,CC0-1.0
+audiobook,person,Anne Rice,,,,Anne Rampling,,pen_name,0.9,https://www.wikidata.org/wiki/Q184785,CC0-1.0
+audiobook,person,Brian O'Nolan,,,,Flann O'Brien,,pen_name,0.9,https://www.wikidata.org/wiki/Q469093,CC0-1.0
+audiobook,person,Cecil Day-Lewis,,,,Nicholas Blake,,pen_name,0.9,https://www.wikidata.org/wiki/Q954383,CC0-1.0
+audiobook,person,Cyril M. Kornbluth,,,,Cecil Corwin,,pen_name,0.9,https://www.wikidata.org/wiki/Q376859,CC0-1.0
+audiobook,person,Daniel Handler,,,,Lemony Snicket,,pen_name,0.9,https://www.wikidata.org/wiki/Q1060636,CC0-1.0
+audiobook,person,Dean Koontz,,,,Aaron Wolfe,,pen_name,0.9,https://www.wikidata.org/wiki/Q272076,CC0-1.0
+audiobook,person,Dean Koontz,,,,Brian Coffey,,pen_name,0.9,https://www.wikidata.org/wiki/Q272076,CC0-1.0
+audiobook,person,Dean Koontz,,,,David Axton,,pen_name,0.9,https://www.wikidata.org/wiki/Q272076,CC0-1.0
+audiobook,person,Dean Koontz,,,,Deanne Dwyer,,pen_name,0.9,https://www.wikidata.org/wiki/Q272076,CC0-1.0
+audiobook,person,Dean Koontz,,,,K. R. Dwyer,,pen_name,0.9,https://www.wikidata.org/wiki/Q272076,CC0-1.0
+audiobook,person,Dean Koontz,,,,Leigh Nichols,,pen_name,0.9,https://www.wikidata.org/wiki/Q272076,CC0-1.0
+audiobook,person,Dean Koontz,,,,Richard Paige,,pen_name,0.9,https://www.wikidata.org/wiki/Q272076,CC0-1.0
+audiobook,person,Doris Lessing,,,,Jane Somers,,pen_name,0.9,https://www.wikidata.org/wiki/Q40874,CC0-1.0
+audiobook,person,Gore Vidal,,,,Edgar Box,,pen_name,0.9,https://www.wikidata.org/wiki/Q167821,CC0-1.0
+audiobook,person,Harry Turtledove,,,,H. N. Turteltaub,,pen_name,0.9,https://www.wikidata.org/wiki/Q455780,CC0-1.0
+audiobook,person,Howard Fast,,,,E. V. Cunningham,,pen_name,0.9,https://www.wikidata.org/wiki/Q380202,CC0-1.0
+audiobook,person,Iain Banks,,,,Iain M. Banks,,pen_name,0.9,https://www.wikidata.org/wiki/Q312579,CC0-1.0
+audiobook,person,Ian Rankin,,,,Jack Harvey,,pen_name,0.9,https://www.wikidata.org/wiki/Q318431,CC0-1.0
+audiobook,person,J. K. Rowling,,,,Robert Galbraith,,pen_name,0.9,https://www.wikidata.org/wiki/Q34660,CC0-1.0
+audiobook,person,Jack Higgins,,,,Harry Patterson,,pen_name,0.9,https://www.wikidata.org/wiki/Q433708,CC0-1.0
+audiobook,person,Jack Vance,,,,John van See,,pen_name,0.9,https://www.wikidata.org/wiki/Q312632,CC0-1.0
+audiobook,person,John Banville,,,,Benjamin Black,,pen_name,0.9,https://www.wikidata.org/wiki/Q313077,CC0-1.0
+audiobook,person,John W. Campbell,,,,Don A. Stuart,,pen_name,0.9,https://www.wikidata.org/wiki/Q435056,CC0-1.0
+audiobook,person,Joyce Carol Oates,,,,Rosamond Smith,,pen_name,0.9,https://www.wikidata.org/wiki/Q217557,CC0-1.0
+audiobook,person,Julian Barnes,,,,Dan Kavanagh,,pen_name,0.9,https://www.wikidata.org/wiki/Q295431,CC0-1.0
+audiobook,person,Louis L'Amour,,,,Jim Mayo,,pen_name,0.9,https://www.wikidata.org/wiki/Q379895,CC0-1.0
+audiobook,person,Louis L'Amour,,,,Tex Burns,,pen_name,0.9,https://www.wikidata.org/wiki/Q379895,CC0-1.0
+audiobook,person,Louisa May Alcott,,,,A. M. Barnard,,pen_name,0.9,https://www.wikidata.org/wiki/Q185696,CC0-1.0
+audiobook,person,Mario Puzo,,,,Mario Cleri,,pen_name,0.9,https://www.wikidata.org/wiki/Q182870,CC0-1.0
+audiobook,person,Meg Cabot,,,,Jenny Carroll,,pen_name,0.9,https://www.wikidata.org/wiki/Q231841,CC0-1.0
+audiobook,person,Meg Cabot,,,,Patricia Cabot,,pen_name,0.9,https://www.wikidata.org/wiki/Q231841,CC0-1.0
+audiobook,person,Michael Crichton,,,,Jeffery Hudson,,pen_name,0.9,https://www.wikidata.org/wiki/Q172140,CC0-1.0
+audiobook,person,Michael Crichton,,,,John Lange,,pen_name,0.9,https://www.wikidata.org/wiki/Q172140,CC0-1.0
+audiobook,person,Michael Moorcock,,,,Edward P. Bradbury,,pen_name,0.9,https://www.wikidata.org/wiki/Q316138,CC0-1.0
+audiobook,person,Neal Stephenson,,,,Stephen Bury,,pen_name,0.9,https://www.wikidata.org/wiki/Q312853,CC0-1.0
+audiobook,person,Nora Roberts,,,,J.D. Robb,,pen_name,0.9,https://www.wikidata.org/wiki/Q231356,CC0-1.0
+audiobook,person,Richard Matheson,,,,Logan Swanson,,pen_name,0.9,https://www.wikidata.org/wiki/Q325130,CC0-1.0
+audiobook,person,Robert Lawrence Stine,,,,R. L. Stine,,pen_name,0.9,https://www.wikidata.org/wiki/Q333123,CC0-1.0
+audiobook,person,Robert Ludlum,,,,Jonathan Ryder,,pen_name,0.9,https://www.wikidata.org/wiki/Q224113,CC0-1.0
+audiobook,person,Robin Hobb,,,,Megan Lindholm,,pen_name,0.9,https://www.wikidata.org/wiki/Q234403,CC0-1.0
+audiobook,person,Romain Gary,,,,Émile Ajar,,pen_name,0.9,https://www.wikidata.org/wiki/Q157322,CC0-1.0
+audiobook,person,Ruth Rendell,,,,Barbara Vine,,pen_name,0.9,https://www.wikidata.org/wiki/Q232260,CC0-1.0
+audiobook,person,Stephen King,,,,Richard Bachman,,pen_name,0.9,https://www.wikidata.org/wiki/Q39829,CC0-1.0
+audiobook,person,Sylvia Plath,,,,Victoria Lucas,,pen_name,0.9,https://www.wikidata.org/wiki/Q133054,CC0-1.0
+book,person,Agatha Christie,,,,Mary Westmacott,,pen_name,0.9,https://www.wikidata.org/wiki/Q35064,CC0-1.0
+book,person,Alice Bradley Sheldon,,,,James Tiptree Jr.,,pen_name,0.9,https://www.wikidata.org/wiki/Q234928,CC0-1.0
+book,person,Anne Desclos,,,,Pauline Réage,,pen_name,0.9,https://www.wikidata.org/wiki/Q253288,CC0-1.0
+book,person,Anne Rice,,,,A. N. Roquelaure,,pen_name,0.9,https://www.wikidata.org/wiki/Q184785,CC0-1.0
+book,person,Anne Rice,,,,Anne Rampling,,pen_name,0.9,https://www.wikidata.org/wiki/Q184785,CC0-1.0
+book,person,Brian O'Nolan,,,,Flann O'Brien,,pen_name,0.9,https://www.wikidata.org/wiki/Q469093,CC0-1.0
+book,person,Cecil Day-Lewis,,,,Nicholas Blake,,pen_name,0.9,https://www.wikidata.org/wiki/Q954383,CC0-1.0
+book,person,Cyril M. Kornbluth,,,,Cecil Corwin,,pen_name,0.9,https://www.wikidata.org/wiki/Q376859,CC0-1.0
+book,person,Daniel Handler,,,,Lemony Snicket,,pen_name,0.9,https://www.wikidata.org/wiki/Q1060636,CC0-1.0
+book,person,Dean Koontz,,,,Aaron Wolfe,,pen_name,0.9,https://www.wikidata.org/wiki/Q272076,CC0-1.0
+book,person,Dean Koontz,,,,Brian Coffey,,pen_name,0.9,https://www.wikidata.org/wiki/Q272076,CC0-1.0
+book,person,Dean Koontz,,,,David Axton,,pen_name,0.9,https://www.wikidata.org/wiki/Q272076,CC0-1.0
+book,person,Dean Koontz,,,,Deanne Dwyer,,pen_name,0.9,https://www.wikidata.org/wiki/Q272076,CC0-1.0
+book,person,Dean Koontz,,,,K. R. Dwyer,,pen_name,0.9,https://www.wikidata.org/wiki/Q272076,CC0-1.0
+book,person,Dean Koontz,,,,Leigh Nichols,,pen_name,0.9,https://www.wikidata.org/wiki/Q272076,CC0-1.0
+book,person,Dean Koontz,,,,Richard Paige,,pen_name,0.9,https://www.wikidata.org/wiki/Q272076,CC0-1.0
+book,person,Doris Lessing,,,,Jane Somers,,pen_name,0.9,https://www.wikidata.org/wiki/Q40874,CC0-1.0
+book,person,Gore Vidal,,,,Edgar Box,,pen_name,0.9,https://www.wikidata.org/wiki/Q167821,CC0-1.0
+book,person,Harry Turtledove,,,,H. N. Turteltaub,,pen_name,0.9,https://www.wikidata.org/wiki/Q455780,CC0-1.0
+book,person,Howard Fast,,,,E. V. Cunningham,,pen_name,0.9,https://www.wikidata.org/wiki/Q380202,CC0-1.0
+book,person,Iain Banks,,,,Iain M. Banks,,pen_name,0.9,https://www.wikidata.org/wiki/Q312579,CC0-1.0
+book,person,Ian Rankin,,,,Jack Harvey,,pen_name,0.9,https://www.wikidata.org/wiki/Q318431,CC0-1.0
+book,person,J. K. Rowling,,,,Robert Galbraith,,pen_name,0.9,https://www.wikidata.org/wiki/Q34660,CC0-1.0
+book,person,Jack Higgins,,,,Harry Patterson,,pen_name,0.9,https://www.wikidata.org/wiki/Q433708,CC0-1.0
+book,person,Jack Vance,,,,John van See,,pen_name,0.9,https://www.wikidata.org/wiki/Q312632,CC0-1.0
+book,person,John Banville,,,,Benjamin Black,,pen_name,0.9,https://www.wikidata.org/wiki/Q313077,CC0-1.0
+book,person,John W. Campbell,,,,Don A. Stuart,,pen_name,0.9,https://www.wikidata.org/wiki/Q435056,CC0-1.0
+book,person,Joyce Carol Oates,,,,Rosamond Smith,,pen_name,0.9,https://www.wikidata.org/wiki/Q217557,CC0-1.0
+book,person,Julian Barnes,,,,Dan Kavanagh,,pen_name,0.9,https://www.wikidata.org/wiki/Q295431,CC0-1.0
+book,person,Louis L'Amour,,,,Jim Mayo,,pen_name,0.9,https://www.wikidata.org/wiki/Q379895,CC0-1.0
+book,person,Louis L'Amour,,,,Tex Burns,,pen_name,0.9,https://www.wikidata.org/wiki/Q379895,CC0-1.0
+book,person,Louisa May Alcott,,,,A. M. Barnard,,pen_name,0.9,https://www.wikidata.org/wiki/Q185696,CC0-1.0
+book,person,Mario Puzo,,,,Mario Cleri,,pen_name,0.9,https://www.wikidata.org/wiki/Q182870,CC0-1.0
+book,person,Meg Cabot,,,,Jenny Carroll,,pen_name,0.9,https://www.wikidata.org/wiki/Q231841,CC0-1.0
+book,person,Meg Cabot,,,,Patricia Cabot,,pen_name,0.9,https://www.wikidata.org/wiki/Q231841,CC0-1.0
+book,person,Michael Crichton,,,,Jeffery Hudson,,pen_name,0.9,https://www.wikidata.org/wiki/Q172140,CC0-1.0
+book,person,Michael Crichton,,,,John Lange,,pen_name,0.9,https://www.wikidata.org/wiki/Q172140,CC0-1.0
+book,person,Michael Moorcock,,,,Edward P. Bradbury,,pen_name,0.9,https://www.wikidata.org/wiki/Q316138,CC0-1.0
+book,person,Neal Stephenson,,,,Stephen Bury,,pen_name,0.9,https://www.wikidata.org/wiki/Q312853,CC0-1.0
+book,person,Nora Roberts,,,,J.D. Robb,,pen_name,0.9,https://www.wikidata.org/wiki/Q231356,CC0-1.0
+book,person,Richard Matheson,,,,Logan Swanson,,pen_name,0.9,https://www.wikidata.org/wiki/Q325130,CC0-1.0
+book,person,Robert Lawrence Stine,,,,R. L. Stine,,pen_name,0.9,https://www.wikidata.org/wiki/Q333123,CC0-1.0
+book,person,Robert Ludlum,,,,Jonathan Ryder,,pen_name,0.9,https://www.wikidata.org/wiki/Q224113,CC0-1.0
+book,person,Robin Hobb,,,,Megan Lindholm,,pen_name,0.9,https://www.wikidata.org/wiki/Q234403,CC0-1.0
+book,person,Romain Gary,,,,Émile Ajar,,pen_name,0.9,https://www.wikidata.org/wiki/Q157322,CC0-1.0
+book,person,Ruth Rendell,,,,Barbara Vine,,pen_name,0.9,https://www.wikidata.org/wiki/Q232260,CC0-1.0
+book,person,Stephen King,,,,Richard Bachman,,pen_name,0.9,https://www.wikidata.org/wiki/Q39829,CC0-1.0
+book,person,Sylvia Plath,,,,Victoria Lucas,,pen_name,0.9,https://www.wikidata.org/wiki/Q133054,CC0-1.0
 comic,publisher,Archie Comics,,,,Archie Action,,imprint,,issuarr data/imprints.json b34fcd0,GPL-3.0
 comic,publisher,Archie Comics,,,,Archie Adventure Series,,imprint,,issuarr data/imprints.json b34fcd0,GPL-3.0
 comic,publisher,Archie Comics,,,,Archie Horror,,imprint,,issuarr data/imprints.json b34fcd0,GPL-3.0
@@ -161,7 +257,6 @@ comic,work,Delicious in Dungeon,comicvine,101582,,Dungeon Meshi,,alias,0.9,wikid
 comic,work,Delicious in Dungeon,comicvine,80243,,Dungeon Meshi,,alias,0.9,wikidata:Q20016948,CC0-1.0
 comic,work,Demon Slayer: Kimetsu no Yaiba,comicvine,90821,,Demon Slayer,,alias,0.9,wikidata:Q24862683,CC0-1.0
 comic,work,Demon Slayer: Kimetsu no Yaiba,comicvine,90821,,Kimetsu no Yaiba,,alias,0.9,wikidata:Q24862683,CC0-1.0
-comic,work,Dessert,comicvine,105464,,Dezāto,,alias,0.9,wikidata:Q73121,CC0-1.0
 comic,work,Detective Conan: The Culprit Hanzawa,comicvine,142759,,Detective Conan: Hannin no Hanzawa-san,,alias,0.9,wikidata:Q97220908,CC0-1.0
 comic,work,Detective Conan: The Culprit Hanzawa,comicvine,142759,,Detective Conan: Hanzawa the Criminal,,alias,0.9,wikidata:Q97220908,CC0-1.0
 comic,work,Detective Conan: The Culprit Hanzawa,comicvine,142759,,Hanzawa the Criminal,,alias,0.9,wikidata:Q97220908,CC0-1.0
@@ -179,8 +274,6 @@ comic,work,"Don't Toy With Me, Miss Nagatoro",comicvine,111351,,"Ijiranaide, Nag
 comic,work,"Don't Toy With Me, Miss Nagatoro",comicvine,122895,,"Ijiranaide, Nagatoro-san",,alias,0.9,wikidata:Q55075088,CC0-1.0
 comic,work,"Don't Toy With Me, Miss Nagatoro",comicvine,111351,,"Please don't bully me, Nagatoro",,alias,0.9,wikidata:Q55075088,CC0-1.0
 comic,work,"Don't Toy With Me, Miss Nagatoro",comicvine,122895,,"Please don't bully me, Nagatoro",,alias,0.9,wikidata:Q55075088,CC0-1.0
-comic,work,Donald Duck,comicvine,2090,,Donald Duck and Friends,,alias,0.9,wikidata:Q3036011,CC0-1.0
-comic,work,Donald Duck,comicvine,2090,,Donald Duck Four Color,,alias,0.9,wikidata:Q3036011,CC0-1.0
 comic,work,Downfall,comicvine,125094,,Reiraku,,alias,0.9,wikidata:Q48751004,CC0-1.0
 comic,work,Dr. Ramune: Mysterious Disease Specialist,comicvine,132056,,Kai Byoui Ramune,,alias,0.9,wikidata:Q98928496,CC0-1.0
 comic,work,Dr. Ramune: Mysterious Disease Specialist,comicvine,132056,,Kaibyōi Ramune,,alias,0.9,wikidata:Q98928496,CC0-1.0
@@ -204,18 +297,9 @@ comic,work,Frieren,comicvine,130685,,Soso no Frieren,,alias,0.9,wikidata:Q986426
 comic,work,Frieren,comicvine,140167,,Soso no Frieren,,alias,0.9,wikidata:Q98642652,CC0-1.0
 comic,work,Frieren,comicvine,130685,,Sousou no Frieren,,alias,0.9,wikidata:Q98642652,CC0-1.0
 comic,work,Frieren,comicvine,140167,,Sousou no Frieren,,alias,0.9,wikidata:Q98642652,CC0-1.0
-comic,work,Fruits Basket,comicvine,23253,,Furuba,,alias,0.9,wikidata:Q216204,CC0-1.0
-comic,work,Fruits Basket,comicvine,50833,,Furuba,,alias,0.9,wikidata:Q216204,CC0-1.0
-comic,work,Fruits Basket,comicvine,91726,,Furuba,,alias,0.9,wikidata:Q216204,CC0-1.0
-comic,work,Fullmetal Alchemist,comicvine,110483,,Alchemist of Steel,,alias,0.9,wikidata:Q189562,CC0-1.0
-comic,work,Fullmetal Alchemist,comicvine,20515,,Alchemist of Steel,,alias,0.9,wikidata:Q189562,CC0-1.0
-comic,work,Fullmetal Alchemist,comicvine,50835,,Alchemist of Steel,,alias,0.9,wikidata:Q189562,CC0-1.0
 comic,work,Fullmetal Alchemist,comicvine,110483,,Hagane no Renkinjutsushi,,alias,0.9,wikidata:Q189562,CC0-1.0
 comic,work,Fullmetal Alchemist,comicvine,20515,,Hagane no Renkinjutsushi,,alias,0.9,wikidata:Q189562,CC0-1.0
 comic,work,Fullmetal Alchemist,comicvine,50835,,Hagane no Renkinjutsushi,,alias,0.9,wikidata:Q189562,CC0-1.0
-comic,work,Fullmetal Alchemist,comicvine,110483,,HagaRen,,alias,0.9,wikidata:Q189562,CC0-1.0
-comic,work,Fullmetal Alchemist,comicvine,20515,,HagaRen,,alias,0.9,wikidata:Q189562,CC0-1.0
-comic,work,Fullmetal Alchemist,comicvine,50835,,HagaRen,,alias,0.9,wikidata:Q189562,CC0-1.0
 comic,work,Girls' Last Tour,comicvine,101585,,Shoujo Shuumatsu Ryokou,,alias,0.9,wikidata:Q36489734,CC0-1.0
 comic,work,Girls' Last Tour,comicvine,99595,,Shoujo Shuumatsu Ryokou,,alias,0.9,wikidata:Q36489734,CC0-1.0
 comic,work,Girls' Last Tour,comicvine,101585,,Shōjo Shūmatsu Ryokō,,alias,0.9,wikidata:Q36489734,CC0-1.0
@@ -255,7 +339,6 @@ comic,work,Hakumei and Mikochi,comicvine,81014,,Hakumei to Mikochi,,alias,0.9,wi
 comic,work,Hakumei and Mikochi,comicvine,81014,,Tiny Little Life in the Woods,,alias,0.9,wikidata:Q11326305,CC0-1.0
 comic,work,Handyman Saitou in Another World,comicvine,151527,,"Benriya Saitō-san, Isekai ni Iku",,alias,0.9,wikidata:Q86738564,CC0-1.0
 comic,work,Handyman Saitou in Another World,comicvine,151527,,Handyman Saitō in Another World,,alias,0.9,wikidata:Q86738564,CC0-1.0
-comic,work,Hellblazer,comicvine,4008,,"John Constantine, Hellblazer",,alias,0.9,wikidata:Q1035139,CC0-1.0
 comic,work,Honeko Akabane's Bodyguards,comicvine,162319,,Akabane Honeko no Bodyguard,,alias,0.9,wikidata:Q124421712,CC0-1.0
 comic,work,How Heavy Are the Dumbbells You Lift?,comicvine,97091,,Dumbbell Nan-Kilo Moteru?,,alias,0.9,wikidata:Q28688911,CC0-1.0
 comic,work,Hunter × Hunter,comicvine,30751,,Hunter x Hunter,,alias,0.9,wikidata:Q696071,CC0-1.0
@@ -269,10 +352,6 @@ comic,work,IS,comicvine,34235,,IS = Inter sexual,,alias,0.9,wikidata:Q1188422,CC
 comic,work,JLA/Avengers,comicvine,10941,,Avengers/JLA,,alias,0.9,wikidata:Q2253013,CC0-1.0
 comic,work,JoJo's Bizarre Adventure,comicvine,21526,,JoJo no Kimyō na Bōken,,alias,0.9,wikidata:Q696918,CC0-1.0
 comic,work,JoJo's Bizarre Adventure,comicvine,50131,,JoJo no Kimyō na Bōken,,alias,0.9,wikidata:Q696918,CC0-1.0
-comic,work,JoJo's Bizarre Adventure,comicvine,21526,,The Strange Adventure of Jojo,,alias,0.9,wikidata:Q696918,CC0-1.0
-comic,work,JoJo's Bizarre Adventure,comicvine,50131,,The Strange Adventure of Jojo,,alias,0.9,wikidata:Q696918,CC0-1.0
-comic,work,JoJo's Bizarre Adventure,comicvine,21526,,The Strange Adventures of Jojo,,alias,0.9,wikidata:Q696918,CC0-1.0
-comic,work,JoJo's Bizarre Adventure,comicvine,50131,,The Strange Adventures of Jojo,,alias,0.9,wikidata:Q696918,CC0-1.0
 comic,work,JoJolion,comicvine,60416,,JoJo Part 8,,alias,0.9,wikidata:Q22343522,CC0-1.0
 comic,work,JoJolion,comicvine,60416,,JoJo's Bizarre Adventure Part 8,,alias,0.9,wikidata:Q22343522,CC0-1.0
 comic,work,Kaguya-sama: Love Is War,comicvine,109075,,Kaguya-sama wa Kokurasetai: Tensai-tachi no Renai Zunōsen,,alias,0.9,wikidata:Q24867647,CC0-1.0
@@ -333,10 +412,7 @@ comic,work,Miss Kobayashi's Dragon Maid,comicvine,97604,,Kobayashi-san Chi no Ma
 comic,work,Miss Kobayashi's Dragon Maid,comicvine,97604,,The Maid Dragon of Kobayashi-san,,alias,0.9,wikidata:Q17991408,CC0-1.0
 comic,work,Mission: Yozakura Family,comicvine,124761,,Yozakura-san Chi no Daisaku Sen,,alias,0.9,wikidata:Q85878632,CC0-1.0
 comic,work,Mistress Kanan Is Devilishly Easy,comicvine,145598,,Kanan-sama wa Akumade Choroi,,alias,0.9,wikidata:Q124496871,CC0-1.0
-comic,work,Monster,comicvine,101874,,Monsutā,,alias,0.9,wikidata:Q858384,CC0-1.0
-comic,work,Monster,comicvine,76101,,Monsutā,,alias,0.9,wikidata:Q858384,CC0-1.0
 comic,work,Monster Musume,comicvine,76949,,Daily Life with Monster Girl,,alias,0.9,wikidata:Q15646175,CC0-1.0
-comic,work,Monster Musume,comicvine,76949,,MonMusu,,alias,0.9,wikidata:Q15646175,CC0-1.0
 comic,work,Monster Musume,comicvine,76949,,Monster Musume no Iru Nichijou,,alias,0.9,wikidata:Q15646175,CC0-1.0
 comic,work,Monster Musume,comicvine,76949,,Monster Musume no Iru Nichijō,,alias,0.9,wikidata:Q15646175,CC0-1.0
 comic,work,Monthly Shōnen Magazine,comicvine,92933,,Monthly Shounen Magazine,,alias,0.9,wikidata:Q909935,CC0-1.0
@@ -353,7 +429,6 @@ comic,work,My Dress-Up Darling,comicvine,122899,,Sono Bisque Doll wa Koi wo Suru
 comic,work,My Dress-Up Darling,comicvine,126836,,Sono Bisque Doll wa Koi wo Suru,,alias,0.9,wikidata:Q65235036,CC0-1.0
 comic,work,My Dress-Up Darling,comicvine,122899,,Sono Bisuku Dōru wa Koi o Suru,,alias,0.9,wikidata:Q65235036,CC0-1.0
 comic,work,My Dress-Up Darling,comicvine,126836,,Sono Bisuku Dōru wa Koi o Suru,,alias,0.9,wikidata:Q65235036,CC0-1.0
-comic,work,My Hero Academia,comicvine,79253,,Boku no Hero,,alias,0.9,wikidata:Q18047903,CC0-1.0
 comic,work,My Hero Academia,comicvine,79253,,Boku no Hero Academia,,alias,0.9,wikidata:Q18047903,CC0-1.0
 comic,work,My Hero Academia: Vigilantes,comicvine,100339,,Vigilante: Boku no Hero Academia Illegals,,alias,0.9,wikidata:Q106091435,CC0-1.0
 comic,work,My Love Story with Yamada-kun at Lv999,comicvine,149630,,Loving Yamada at Lv999!,,alias,0.9,wikidata:Q109512122,CC0-1.0
@@ -367,7 +442,6 @@ comic,work,Ninja vs. Gokudo,comicvine,151834,,Ninja to Gokudou,,alias,0.9,wikida
 comic,work,Ninja vs. Gokudo,comicvine,151834,,Ninja to Gokudō,,alias,0.9,wikidata:Q94694423,CC0-1.0
 comic,work,Noragami,comicvine,72533,,Noragami: Stray God,,alias,0.9,wikidata:Q11147846,CC0-1.0
 comic,work,Noragami,comicvine,76751,,Noragami: Stray God,,alias,0.9,wikidata:Q11147846,CC0-1.0
-comic,work,Phantom Blood,comicvine,76787,,Fantomu Buraddo,,alias,0.9,wikidata:Q2608646,CC0-1.0
 comic,work,Phantom Blood,comicvine,76787,,JoJo Part 1,,alias,0.9,wikidata:Q2608646,CC0-1.0
 comic,work,Phantom Blood,comicvine,76787,,JoJo's Bizarre Adventure Part 1,,alias,0.9,wikidata:Q2608646,CC0-1.0
 comic,work,Phantom Blood,comicvine,76787,,JoJo's Bizarre Adventure Part 1: Jonathan Joestar -His Youth-,,alias,0.9,wikidata:Q2608646,CC0-1.0
@@ -375,18 +449,10 @@ comic,work,"Please Put Them On, Takamine-san",comicvine,135326,,"Haite Kudasai, 
 comic,work,Ranma ½,comicvine,101732,,Ranma,,alias,0.9,wikidata:Q272015,CC0-1.0
 comic,work,Ranma ½,comicvine,26409,,Ranma,,alias,0.9,wikidata:Q272015,CC0-1.0
 comic,work,Ranma ½,comicvine,72292,,Ranma,,alias,0.9,wikidata:Q272015,CC0-1.0
-comic,work,Real,comicvine,38833,,Riaru,,alias,0.9,wikidata:Q547895,CC0-1.0
-comic,work,Real,comicvine,88543,,Riaru,,alias,0.9,wikidata:Q547895,CC0-1.0
 comic,work,Real Girl,comicvine,119061,,3D Kanojo,,alias,0.9,wikidata:Q47482536,CC0-1.0
 comic,work,Red Cat Ramen,comicvine,155936,,Ramen Aka Neko,,alias,0.9,wikidata:Q116648645,CC0-1.0
-comic,work,Renai Daikō,comicvine,156238,,Love Agency,,alias,0.9,wikidata:Q118330055,CC0-1.0
-comic,work,Renai Daikō,comicvine,156238,,Love Proxy,,alias,0.9,wikidata:Q118330055,CC0-1.0
 comic,work,Renai Daikō,comicvine,156238,,Ren'ai Daikou,,alias,0.9,wikidata:Q118330055,CC0-1.0
-comic,work,School Rumble,comicvine,121343,,Sukūru Ranburu,,alias,0.9,wikidata:Q482472,CC0-1.0
-comic,work,School Rumble,comicvine,26450,,Sukūru Ranburu,,alias,0.9,wikidata:Q482472,CC0-1.0
-comic,work,School Rumble,comicvine,95852,,Sukūru Ranburu,,alias,0.9,wikidata:Q482472,CC0-1.0
 comic,work,Scum's Wish,comicvine,103483,,Kuzu no Honkai,,alias,0.9,wikidata:Q11298673,CC0-1.0
-comic,work,Secret Wars,comicvine,3352,,Marvel Secret Wars,,alias,0.9,wikidata:Q472166,CC0-1.0
 comic,work,Secret Wars,comicvine,3352,,Marvel Super Heroes Secret Wars,,alias,0.9,wikidata:Q472166,CC0-1.0
 comic,work,Shinobi Undercover,comicvine,161891,,Shinobigoto,,alias,0.9,wikidata:Q130295498,CC0-1.0
 comic,work,Shirahime-Syo: Snow Goddess Tales,comicvine,103006,,Shirahime-Syo,,alias,0.9,wikidata:Q1216069,CC0-1.0
@@ -454,17 +520,11 @@ comic,work,The Seven Deadly Sins,comicvine,72607,,Nanatsu no Taizai,,alias,0.9,w
 comic,work,The Shiunji Family Children,comicvine,154803,,Shiunji-ke no Kodomo-tachi,,alias,0.9,wikidata:Q120336481,CC0-1.0
 comic,work,The Summer You Were There,comicvine,145134,,Kimi to Tsuzuru Utakata,,alias,0.9,wikidata:Q106093831,CC0-1.0
 comic,work,The Summer You Were There,comicvine,148895,,Kimi to Tsuzuru Utakata,,alias,0.9,wikidata:Q106093831,CC0-1.0
-comic,work,The Summer You Were There,comicvine,145134,,KimiTsuzu,,alias,0.9,wikidata:Q106093831,CC0-1.0
-comic,work,The Summer You Were There,comicvine,148895,,KimiTsuzu,,alias,0.9,wikidata:Q106093831,CC0-1.0
 comic,work,The Way of the Househusband,comicvine,113318,,Gokushufudou,,alias,0.9,wikidata:Q82818688,CC0-1.0
 comic,work,The Way of the Househusband,comicvine,121360,,Gokushufudou,,alias,0.9,wikidata:Q82818688,CC0-1.0
 comic,work,The Way of the Househusband,comicvine,113318,,Gokushufudō,,alias,0.9,wikidata:Q82818688,CC0-1.0
 comic,work,The Way of the Househusband,comicvine,121360,,Gokushufudō,,alias,0.9,wikidata:Q82818688,CC0-1.0
 comic,work,The Wicked + The Divine,comicvine,74863,,WicDiv,,alias,0.9,wikidata:Q18393971,CC0-1.0
-comic,work,To Love Ru,comicvine,106271,,Toraburu,,alias,0.9,wikidata:Q538150,CC0-1.0
-comic,work,To Love Ru,comicvine,106715,,Toraburu,,alias,0.9,wikidata:Q538150,CC0-1.0
-comic,work,To Love Ru,comicvine,107605,,Toraburu,,alias,0.9,wikidata:Q538150,CC0-1.0
-comic,work,To Love Ru,comicvine,33753,,Toraburu,,alias,0.9,wikidata:Q538150,CC0-1.0
 comic,work,Today's Menu for the Emiya Family,comicvine,118231,,Emiya-san Chi no Kyou no Gohan,,alias,0.9,wikidata:Q47035210,CC0-1.0
 comic,work,Today's Menu for the Emiya Family,comicvine,159477,,Emiya-san Chi no Kyou no Gohan,,alias,0.9,wikidata:Q47035210,CC0-1.0
 comic,work,Today's Menu for the Emiya Family,comicvine,118231,,Emiya-san Chi no Kyō no Gohan,,alias,0.9,wikidata:Q47035210,CC0-1.0
@@ -477,9 +537,6 @@ comic,work,Tomo-chan Is a Girl!,comicvine,108425,,Tomo-chan wa Onnanoko!,,alias,
 comic,work,Tougen Anki,comicvine,140078,,Tougen Anki: Dark Demon of Paradise,,alias,0.9,wikidata:Q111987662,CC0-1.0
 comic,work,Tougen Anki,comicvine,140078,,Tōgen Anki,,alias,0.9,wikidata:Q111987662,CC0-1.0
 comic,work,Tower of God,comicvine,125457,,Sin-ui Tap,,alias,0.9,wikidata:Q487202,CC0-1.0
-comic,work,Tower of God,comicvine,125457,,Tower of God Manhwa,,alias,0.9,wikidata:Q487202,CC0-1.0
-comic,work,Tower of God,comicvine,125457,,Tower of God Webcomic,,alias,0.9,wikidata:Q487202,CC0-1.0
-comic,work,Tower of God,comicvine,125457,,Tower of God Webtoon,,alias,0.9,wikidata:Q487202,CC0-1.0
 comic,work,TsumaSho,comicvine,119023,,"Tsuma, Shougakusei ni Naru",,alias,0.9,wikidata:Q85879253,CC0-1.0
 comic,work,TsumaSho,comicvine,119023,,"Tsuma, Shōgakusei ni Naru",,alias,0.9,wikidata:Q85879253,CC0-1.0
 comic,work,Umamusume: Cinderella Gray,comicvine,133570,,Cinderella Gray,,alias,0.9,wikidata:Q104336957,CC0-1.0
@@ -487,11 +544,7 @@ comic,work,Umine the Island Inn,comicvine,171522,,Ano Shima no Umine sou,,alias,
 comic,work,Umine the Island Inn,comicvine,171522,,Ano Shima no Umine sō,,alias,0.9,wikidata:Q137860189,CC0-1.0
 comic,work,Uncle From Another World,comicvine,127028,,Isekai Ojisan,,alias,0.9,wikidata:Q65274182,CC0-1.0
 comic,work,Uncle From Another World,comicvine,136761,,Isekai Ojisan,,alias,0.9,wikidata:Q65274182,CC0-1.0
-comic,work,Vinland Saga,comicvine,44141,,Vinrando Saga,,alias,0.9,wikidata:Q930990,CC0-1.0
-comic,work,Vinland Saga,comicvine,69157,,Vinrando Saga,,alias,0.9,wikidata:Q930990,CC0-1.0
 comic,work,Walt Disney's Comics and Stories,comicvine,22697,,WDC&S,,alias,0.9,wikidata:Q2710155,CC0-1.0
-comic,work,Weekly Shōnen Jump,comicvine,43519,,Shonen Jump,,alias,0.9,wikidata:Q220015,CC0-1.0
-comic,work,Weekly Shōnen Jump,comicvine,43519,,Shounen Jump,,alias,0.9,wikidata:Q220015,CC0-1.0
 comic,work,Weekly Shōnen Jump,comicvine,43519,,Weekly Shounen Jump,,alias,0.9,wikidata:Q220015,CC0-1.0
 comic,work,Weekly Shōnen Magazine,comicvine,88991,,Shonen Magazine,,alias,0.9,wikidata:Q508948,CC0-1.0
 comic,work,Weekly Shōnen Magazine,comicvine,88991,,Shounen Magazine,,alias,0.9,wikidata:Q508948,CC0-1.0
@@ -526,3 +579,442 @@ comic,work,Yowayowa Sensei,comicvine,152807,,Yowayowa Teacher,,alias,0.9,wikidat
 comic,work,Zatch Bell!,comicvine,47518,,Golden Gash!,,alias,0.9,wikidata:Q531298,CC0-1.0
 comic,work,Zatch Bell!,comicvine,47518,,Konjiki no Gash!!,,alias,0.9,wikidata:Q531298,CC0-1.0
 comic,work,Zom 100: Bucket List of the Dead,comicvine,142159,,Zon 100: Zonbi ni Naru made ni Shitai 100 no Koto,,alias,0.9,wikidata:Q105562947,CC0-1.0
+movie,work,13 Minutes,tmdb,319337,,Elser,de,,0.9,wikidata:Q18977471,CC0-1.0
+movie,work,29+1,tmdb,455392,,29 Plus 1,,stylised,0.9,wikidata,CC0-1.0
+movie,work,4th Man Out,tmdb,342672,,Fourth Man Out,,stylised,0.9,wikidata,CC0-1.0
+movie,work,8½,tmdb,422,,Eight and a Half,,stylised,0.9,wikidata,CC0-1.0
+movie,work,9½ Weeks,tmdb,10068,,Nine 1/2 Weeks,,stylised,0.9,wikidata,CC0-1.0
+movie,work,Batman vs. Teenage Mutant Ninja Turtles,tmdb,581997,,Batman vs. TMNT,,,0.9,wikidata:Q61851103,CC0-1.0
+movie,work,Bluebeard's 8th Wife,tmdb,535525,,Bluebeard's Eighth Wife,,stylised,0.9,wikidata,CC0-1.0
+movie,work,Expend4bles,tmdb,299054,,The Expendables 4,,stylised,0.9,wikidata,CC0-1.0
+movie,work,Fantastic Four,tmdb,166424,,Fant4stic,,stylised,0.9,wikidata,CC0-1.0
+movie,work,Friday the 13th Part III,tmdb,9728,,Friday the 13th Part 3,,stylised,0.9,wikidata,CC0-1.0
+movie,work,Hot Shots! Part Deux,tmdb,9255,,Hot Shots! 2,,stylised,0.9,wikidata,CC0-1.0
+movie,work,Ice Age,tmdb,425,,Ice Age 1,,,0.9,wikidata:Q305250,CC0-1.0
+movie,work,Jonas Deichmann - Breaking the Limit,tmdb,965664,,Il nostro limite siamo noi,it,,0.9,wikidata:Q111340540,CC0-1.0
+movie,work,Jonas Deichmann - Breaking the Limit,tmdb,965664,,Przekraczanie Granic,pl,,0.9,wikidata:Q111340540,CC0-1.0
+movie,work,Jonas Deichmann - Breaking the Limit,tmdb,965664,,Riba esu tik aš,lt,,0.9,wikidata:Q111340540,CC0-1.0
+movie,work,L!fe Happens,tmdb,91070,,Life Happens,,stylised,0.7,wikidata,CC0-1.0
+movie,work,Layer Cake,tmdb,4836,,L4yer Cak3,,stylised,0.9,wikidata,CC0-1.0
+movie,work,Life Is Beautiful,tmdb,637,,La vita è bella,,,0.9,wikidata:Q19355,CC0-1.0
+movie,work,M3GAN 2.0,tmdb,1071585,,Megan 2.0,,stylised,0.9,wikidata,CC0-1.0
+movie,work,Mamma Mia! Here We Go Again,tmdb,458423,,Mamma Mia 2,,stylised,0.9,wikidata,CC0-1.0
+movie,work,Night of the Living Dead 3D,tmdb,24927,,Night of the Living DE3D,,stylised,0.9,wikidata,CC0-1.0
+movie,work,One Hundred and One Dalmatians,tmdb,12230,,101 Dalmatians,,,0.9,wikidata:Q165512,CC0-1.0
+movie,work,Parasite,tmdb,496243,,Gisaengchung,,,0.9,wikidata:Q61448040,CC0-1.0
+movie,work,Patti Cake$,tmdb,426256,,Patti Cakes,,stylised,0.9,wikidata,CC0-1.0
+movie,work,Rise of the Teenage Mutant Ninja Turtles: The Movie,tmdb,765172,,Rise of the TMNT: The Movie,,,0.9,wikidata:Q111958728,CC0-1.0
+movie,work,Scream 3,tmdb,4234,,Scr3am,,stylised,0.9,wikidata,CC0-1.0
+movie,work,Shazam! Fury of the Gods,tmdb,594767,,Shazam 2,,stylised,0.9,wikidata,CC0-1.0
+movie,work,Shazam! Fury of the Gods,tmdb,594767,,Shazam! 2,,stylised,0.9,wikidata,CC0-1.0
+movie,work,Snow White and the Seven Dwarfs,tmdb,408,,Snow White and the 7 Dwarfs,,,0.9,wikidata:Q134430,CC0-1.0
+movie,work,Snow White and the Seven Dwarfs,tmdb,408,,Snow White and the 7 Dwarves,,,0.9,wikidata:Q134430,CC0-1.0
+movie,work,Snow White and the Seven Dwarfs,tmdb,408,,Snow White and the Seven Dwarves,,,0.9,wikidata:Q134430,CC0-1.0
+movie,work,Spirited Away,tmdb,129,,Sen to Chihiro no Kamikakushi,,,0.9,wikidata:Q155653,CC0-1.0
+movie,work,Star Wars: Episode I – The Phantom Menace,tmdb,1893,,Star Wars Episode I,,,0.9,wikidata:Q165713,CC0-1.0
+movie,work,Star Wars: Episode III – Revenge of the Sith,tmdb,1895,,Star Wars Episode III,,,0.9,wikidata:Q42051,CC0-1.0
+movie,work,Star Wars: Episode III – Revenge of the Sith,tmdb,1895,,Star Wars: Revenge of the Sith,,,0.9,wikidata:Q42051,CC0-1.0
+movie,work,Taken 3,tmdb,260346,,Tak3n,,stylised,0.9,wikidata,CC0-1.0
+movie,work,Teenage Mutant Ninja Turtles Chrome Alone 2: Lost in New Jersey,tmdb,1488195,,TMNT Chrome Alone 2,,,0.9,wikidata:Q134839395,CC0-1.0
+movie,work,Teenage Mutant Ninja Turtles III,tmdb,1499,,TMNT III,,,0.9,wikidata:Q1463466,CC0-1.0
+movie,work,The 10th Victim,tmdb,65632,,The Tenth Victim,,stylised,0.9,wikidata,CC0-1.0
+movie,work,The Adventures of Buckaroo Banzai Across the 8th Dimension,tmdb,11379,,The Adventures of Buckaroo Banzai Across the Eighth Dimension,,stylised,0.9,wikidata,CC0-1.0
+movie,work,"The Good, the Bad and the Ugly",tmdb,429,,"Il buono, il brutto, il cattivo",,,0.9,wikidata:Q41483,CC0-1.0
+movie,work,"The Good, the Bad and the Ugly",tmdb,429,,"The Good, the Ugly, the Bad",,,0.9,wikidata:Q41483,CC0-1.0
+movie,work,The Numbers Station,tmdb,77234,,The Num8ers Station,,stylised,0.9,wikidata,CC0-1.0
+movie,work,Three,tmdb,13569,,Thr3e,,stylised,0.9,wikidata,CC0-1.0
+movie,work,X+Y,tmdb,278236,,X Plus Y,,stylised,0.9,wikidata,CC0-1.0
+music,label,2 Tone Records,musicbrainz,4290c2b1-667b-41ae-b36f-2f2ba43bce0a,,2 Tone,,,0.9,wikidata:Q222885,CC0-1.0
+music,label,2 Tone Records,musicbrainz,4290c2b1-667b-41ae-b36f-2f2ba43bce0a,,Two-Tone Records,,,0.9,wikidata:Q222885,CC0-1.0
+music,label,Alfred Music Publishing,musicbrainz,7660245e-4dfb-4daa-b614-3abe667b4e04,,Alfred Music,,,0.9,wikidata:Q2645693,CC0-1.0
+music,label,Allied Artists Music Group,musicbrainz,f4ea93b4-853d-419b-aac7-e36c5baa11e9,,Allied Artists,,,0.9,wikidata:Q104806762,CC0-1.0
+music,label,Amphetamine Reptile Records,musicbrainz,0e17e742-057c-4ee8-af67-cf9090089877,,Am Rep,,,0.9,wikidata:Q474627,CC0-1.0
+music,label,Amphetamine Reptile Records,musicbrainz,0e17e742-057c-4ee8-af67-cf9090089877,,Amphetamine Reptile,,,0.9,wikidata:Q474627,CC0-1.0
+music,label,Arista Records,musicbrainz,c62e3985-6370-446a-bfb8-f1f6122e9c33,,Arista,,,0.9,wikidata:Q664167,CC0-1.0
+music,label,Atco Records,musicbrainz,a9de694a-2e5b-4a1d-8d7a-a7ca620e3f80,,Atco,,,0.9,wikidata:Q585643,CC0-1.0
+music,label,Avang Music,musicbrainz,64fba67c-949e-4f6c-9d8b-f07ad79a5058,,Avang,,,0.9,wikidata:Q4827652,CC0-1.0
+music,label,Bad Boy Records,musicbrainz,29d43312-a8ed-4d7b-9f4e-f5650318aebb,,Bad Boy,,,0.9,wikidata:Q798658,CC0-1.0
+music,label,Bad Boy Records,musicbrainz,29d43312-a8ed-4d7b-9f4e-f5650318aebb,,Bad Boy Entertainment,,,0.9,wikidata:Q798658,CC0-1.0
+music,label,Bearsville Records,musicbrainz,2696ec2d-fc69-4dea-9360-be805ffec9e3,,Bearsville,,,0.9,wikidata:Q4876789,CC0-1.0
+music,label,Berliner's Gramophone,musicbrainz,7386efaa-641b-43f0-b410-b17675ae1139,,Berliner Gramophone,,,0.9,wikidata:Q2642176,CC0-1.0
+music,label,Big Hit Music,musicbrainz,94e12049-4223-49a5-9861-a8a3510fdcd1,,Big Hit Entertainment,,,0.9,wikidata:Q106296918,CC0-1.0
+music,label,Brushfire Records,musicbrainz,685223f9-4de8-4b0d-8d77-5b29774bbf05,,Brushfire,,,0.9,wikidata:Q2608177,CC0-1.0
+music,label,Brushfire Records,musicbrainz,685223f9-4de8-4b0d-8d77-5b29774bbf05,,The Moonshine Conspiracy Records,,,0.9,wikidata:Q2608177,CC0-1.0
+music,label,Cactus Jack Records,musicbrainz,b1b2fd82-c041-4515-95c9-546a35a95338,,Cactus Jack,,,0.9,wikidata:Q56160091,CC0-1.0
+music,label,Capitol Christian Music Group,musicbrainz,0e1c139e-b622-45cb-bf24-7598ba6e6c11,,Capitol CMG,,,0.9,wikidata:Q4382045,CC0-1.0
+music,label,Cash Money Records,musicbrainz,cb5bbd34-2903-472c-94e9-16af03881423,,Ca$h Money Records,,,0.9,wikidata:Q1047366,CC0-1.0
+music,label,Cash Money Records,musicbrainz,cb5bbd34-2903-472c-94e9-16af03881423,,Cash Money,,,0.9,wikidata:Q1047366,CC0-1.0
+music,label,Coup Sur Coup Records,musicbrainz,ae046bc4-d6e6-4724-95e8-06b5f4022df2,,Coup Sur Coup,,,0.9,wikidata:Q60614474,CC0-1.0
+music,label,CTI Records,musicbrainz,22c2dace-f7a2-4a1e-8e75-fd60c70f1808,,Creed Taylor Incorporated,,,0.9,wikidata:Q507942,CC0-1.0
+music,label,Curb Records,musicbrainz,1811d7d5-e3fa-41be-b457-666bd939f2a7,,Asylum-Curb,,,0.9,wikidata:Q3699593,CC0-1.0
+music,label,Curb Records,musicbrainz,1811d7d5-e3fa-41be-b457-666bd939f2a7,,MCG Curb,,,0.9,wikidata:Q3699593,CC0-1.0
+music,label,DCD2 Records,musicbrainz,ce7454dc-557e-48d9-94c5-58c32dde2d93,,DCD2,ru,,0.9,wikidata:Q2291171,CC0-1.0
+music,label,DCD2 Records,musicbrainz,ce7454dc-557e-48d9-94c5-58c32dde2d93,,Decaydance Records,,,0.9,wikidata:Q2291171,CC0-1.0
+music,label,Def Jam Recordings,musicbrainz,a92d1684-4edb-48aa-b913-30e9da213004,,Def Jam,,,0.9,wikidata:Q654283,CC0-1.0
+music,label,Def Jam Recordings,musicbrainz,a92d1684-4edb-48aa-b913-30e9da213004,,Def Jam Records,,,0.9,wikidata:Q654283,CC0-1.0
+music,label,Deltone Records,musicbrainz,d7d5d106-67c8-4c0d-80cc-c0cd1df01e19,,Del-Tone,,,0.9,wikidata:Q110560343,CC0-1.0
+music,label,Depressive Illusions Records,musicbrainz,ce4c6532-a7a4-47e7-83c1-169e68e461df,,Depressive Illusions,,,0.9,wikidata:Q102348207,CC0-1.0
+music,label,Deutsche Grammophon,musicbrainz,5a584032-dcef-41bb-9f8b-19540116fb1c,,Deutsche Grammophon Gesellschaft,,,0.9,wikidata:Q168407,CC0-1.0
+music,label,DFA Records,musicbrainz,32d02635-98fc-4405-94e1-e5b06f9d2025,,Death From Above Records,,,0.9,wikidata:Q1153070,CC0-1.0
+music,label,Disney Music Group,musicbrainz,ed2b5d86-8b2e-4ea5-bac1-69424f9cfef4,,Buena Vista Music Group,,,0.9,wikidata:Q2104471,CC0-1.0
+music,label,Dornwald Records,musicbrainz,5fede75a-d268-4097-99a7-c3fecc58be20,,Dornwald,,,0.9,wikidata:Q61986250,CC0-1.0
+music,label,Dreamville Records,musicbrainz,1aed8c3b-8e1e-46f8-b558-06357ff5f298,,Dreamville,,,0.9,wikidata:Q18352611,CC0-1.0
+music,label,ECM Records,musicbrainz,1edf842b-d727-4d27-8db6-f31882443f89,,Editions of Contemporary Music,,,0.9,wikidata:Q311439,CC0-1.0
+music,label,Ensoul Records,musicbrainz,100cfe3f-a115-4ffc-b551-5b1ace15d502,,Ensoul,,,0.9,wikidata:Q125952628,CC0-1.0
+music,label,Extasy Records,musicbrainz,7c284371-51f2-4fa9-8bde-b4503c61a12d,,Extasy JAPAN,,,0.9,wikidata:Q2217675,CC0-1.0
+music,label,Extasy Records,musicbrainz,7c284371-51f2-4fa9-8bde-b4503c61a12d,,Extasy Records International,,,0.9,wikidata:Q2217675,CC0-1.0
+music,label,Fontana Records,musicbrainz,c69058f5-0089-464b-b574-dd44b0f7f610,,Fontana,,,0.9,wikidata:Q729590,CC0-1.0
+music,label,G-Unit Records,musicbrainz,68555739-688a-4f33-977c-bda19621f1e9,,G Unit,,,0.9,wikidata:Q919701,CC0-1.0
+music,label,Grand Hustle Records,musicbrainz,ab143610-f40a-4c4e-9d8c-4cf956af7a81,,Grand Hustle,,,0.9,wikidata:Q1153338,CC0-1.0
+music,label,Hammerheart Records,musicbrainz,14ceec96-d4f4-4ded-bb5b-c0b657d5ab5f,,Karmageddon Media,,,0.9,wikidata:Q1474604,CC0-1.0
+music,label,Hansa Records,musicbrainz,3cfa65af-d11c-4337-843c-0b6d4ca385d3,,Hansa,,,0.9,wikidata:Q180277,CC0-1.0
+music,label,Heavenly Recordings,musicbrainz,696ee2f4-c486-4e7a-80f4-cfd85193677a,,Heavenly Records,,,0.9,wikidata:Q375229,CC0-1.0
+music,label,Illionaire Records,musicbrainz,91fcadfd-e36b-4854-96a5-2b607210974c,,1LLIONAIRE RECORDS,,,0.9,wikidata:Q17990757,CC0-1.0
+music,label,Interscope Records,musicbrainz,2182a316-c4bd-4605-936a-5e2fac52bdd2,,Interscope,,,0.9,wikidata:Q231694,CC0-1.0
+music,label,Jayface Music (label),musicbrainz,33d382bc-064b-49e1-a062-d7605a73fa72,,Jayface Music,,,0.9,wikidata:Q134542241,CC0-1.0
+music,label,Kabad Music Group,musicbrainz,6653848e-12ee-4ca5-aba3-31845e5d1d09,,Kabad,,,0.9,wikidata:Q67688963,CC0-1.0
+music,label,Kapp Records,musicbrainz,a181d9a4-7b62-4b40-9bad-5cb6d2e6ec91,,Kapp,,,0.9,wikidata:Q1728690,CC0-1.0
+music,label,Kioon Music,musicbrainz,c0f5f4f6-24e9-4b73-9152-319d53d7c21b,,Ki/oon,,,0.9,wikidata:Q1072828,CC0-1.0
+music,label,Kioon Music,musicbrainz,c0f5f4f6-24e9-4b73-9152-319d53d7c21b,,Ki/oon Records,,,0.9,wikidata:Q1072828,CC0-1.0
+music,label,Kranky Records,musicbrainz,4536e738-6350-4cae-af70-79d56d106c45,,Kranky,,,0.9,wikidata:Q1144907,CC0-1.0
+music,label,KT Genie Music,musicbrainz,8acbde19-6a15-4ebd-867f-dc023ccfb9fe,,GENIE MUSIC,,,0.9,wikidata:Q20943680,CC0-1.0
+music,label,LaFace Records,musicbrainz,4fe1da66-ecf9-469a-828c-ef6301d1bd5c,,La Face,,,0.9,wikidata:Q1338446,CC0-1.0
+music,label,Latin Sumo Records,musicbrainz,f67b655b-511a-464f-969c-c357f56c0f76,,Latin Sumo,es,,0.9,wikidata:Q67683341,CC0-1.0
+music,label,Lima Records,musicbrainz,a93dcd4c-3d42-40cf-b7bc-f536a7eac6d7,,لیما,fa,,0.9,wikidata:Q104876386,CC0-1.0
+music,label,Machine Shop Recordings,musicbrainz,e5600a80-fd70-4fb6-8212-1a403bcb59da,,Machine Shop Records,,,0.9,wikidata:Q1025919,CC0-1.0
+music,label,Maybach Music Group,musicbrainz,8f464c0c-25f1-4bfa-b774-fd8f142d1066,,Maybach Music,,,0.9,wikidata:Q605512,CC0-1.0
+music,label,Milestone,musicbrainz,d633e4af-9c3d-4cd6-996c-ba4f96706f5a,,Milestone Records,,,0.9,wikidata:Q3048437,CC0-1.0
+music,label,MIXGY Music Group,musicbrainz,0c666ebb-b076-4cd3-aad7-43d304aa6276,,MIXGY,,,0.9,wikidata:Q91329069,CC0-1.0
+music,label,Mom + Pop Music,musicbrainz,e30c6170-fcd5-4c30-9b89-bd1bdcbcaa5f,,Mom + Pop,,,0.9,wikidata:Q6897006,CC0-1.0
+music,label,Música Global Discogràfica,musicbrainz,18201bd8-3405-4eb7-a50b-35a1c1b0a818,,Música Global,ca,,0.9,wikidata:Q6036403,CC0-1.0
+music,label,Naïve Records,musicbrainz,3c6b98c7-407e-498e-ab8c-adf891ab0d38,,Disques Naïve,,,0.9,wikidata:Q2337027,CC0-1.0
+music,label,NGrace Records,musicbrainz,ab7e0d86-43b2-48ba-bcfc-9ead269cd16c,,NGrace,,,0.9,wikidata:Q67698518,CC0-1.0
+music,label,No Limit Records,musicbrainz,977bebc6-0299-414a-a1e7-294771483efe,,No Limit,,,0.9,wikidata:Q1815770,CC0-1.0
+music,label,OKeh Records,musicbrainz,968ea5bb-1662-4bcd-beea-9a97ba8b30ca,,Okeh,,,0.9,wikidata:Q1757254,CC0-1.0
+music,label,One Day Savior Recordings,musicbrainz,7919f208-c93f-4d38-966e-dc092f084af3,,One Day Savior,,,0.9,wikidata:Q7092566,CC0-1.0
+music,label,OVO Sound,musicbrainz,9ad5995c-ffad-4f45-b7fe-b5656da71d28,,October's Very Own,,,0.9,wikidata:Q16070339,CC0-1.0
+music,label,Parlophone,musicbrainz,df7d1c7f-ef95-425f-8eef-445b3d7bcbd9,,Parlophone Records,,,0.9,wikidata:Q208909,CC0-1.0
+music,label,Parlophone,musicbrainz,df7d1c7f-ef95-425f-8eef-445b3d7bcbd9,,Parlophone UK,,,0.9,wikidata:Q208909,CC0-1.0
+music,label,Phonogram International B.V.,musicbrainz,bf5e9d7b-2f56-4c09-9298-cd7dbb12edad,,Phonogram,,,0.9,wikidata:Q58825265,CC0-1.0
+music,label,PIAS Recordings,musicbrainz,05dac601-c683-4c02-afc4-4a03cd01c25f,,PIAS,,,0.9,wikidata:Q130497261,CC0-1.0
+music,label,Pulse-8 Records,musicbrainz,a0d0c9d4-3282-4559-8559-204f53d8c14d,,Pulse 8,,,0.9,wikidata:Q107484311,CC0-1.0
+music,label,Qwest Records,musicbrainz,279669fd-fcd3-4d68-afa2-786b96e55de4,,Qwest,,,0.9,wikidata:Q3414893,CC0-1.0
+music,label,RCA Records,musicbrainz,ea212af6-825a-40ce-8ae5-1da631ea1b56,,RCA Records Label,,,0.9,wikidata:Q202585,CC0-1.0
+music,label,Real World Records,musicbrainz,0aeffa22-7050-41df-8f7d-a912a770b882,,Real World,,,0.9,wikidata:Q325866,CC0-1.0
+music,label,Regain Records,musicbrainz,cbeb2234-704a-4860-8de2-ad0ceefe558c,,Wrong Again Records,,,0.9,wikidata:Q1536095,CC0-1.0
+music,label,Republic Records,musicbrainz,e0ecd909-0477-485f-80dc-3c27ea4837ca,,Universal Republic Records,,,0.9,wikidata:Q4413456,CC0-1.0
+music,label,Revealed Recordings,musicbrainz,980455db-ffe3-4e65-b66f-4439c70bc098,,Revealed Music,,,0.9,wikidata:Q11173360,CC0-1.0
+music,label,Revealed Recordings,musicbrainz,980455db-ffe3-4e65-b66f-4439c70bc098,,Revealed Recs,,,0.9,wikidata:Q11173360,CC0-1.0
+music,label,Roc-A-Fella Records,musicbrainz,4cccc72a-0bd0-433a-905e-dad87871397d,,Roc-A-Fella,,,0.9,wikidata:Q1153032,CC0-1.0
+music,label,Rotana Music Group,musicbrainz,6358c15f-a968-44b6-9d30-b0d285ebf686,,Rotana Records,,,0.9,wikidata:Q17069901,CC0-1.0
+music,label,Scumgang Records,musicbrainz,9d3ec61f-5b4c-4ac7-881f-f16b06350a9e,,Scumgang,,,0.9,wikidata:Q59210322,CC0-1.0
+music,label,Shanachie Records,musicbrainz,0d4fa1f8-757b-400b-86ef-4b6ad316f4d2,,Shanachie,,,0.9,wikidata:Q1503081,CC0-1.0
+music,label,Somewherecold Records,musicbrainz,fc633200-72f3-447d-80e0-139609013a37,,Somewherecold,,,0.9,wikidata:Q92438037,CC0-1.0
+music,label,Sony Music,musicbrainz,9e6b4d7f-4958-4db7-8504-d89e315836af,,Sony Music Entertainment,,,0.9,wikidata:Q56760250,CC0-1.0
+music,label,Spinnin' Records,musicbrainz,9fb16a60-7c0b-4e15-bd3a-d2a3fb851a12,,Spinnin' Records BV,,,0.9,wikidata:Q2310883,CC0-1.0
+music,label,Spinnin' Records,musicbrainz,9fb16a60-7c0b-4e15-bd3a-d2a3fb851a12,,Spinnin' Recs,,,0.9,wikidata:Q2310883,CC0-1.0
+music,label,Stax Records,musicbrainz,3d60c9cf-c020-49e8-a803-2189c146b880,,Stax,,,0.9,wikidata:Q1546001,CC0-1.0
+music,label,Stones Throw Records,musicbrainz,f1b83107-23e5-41a3-ab1b-2a36965cf77b,,Stones Throw,,,0.9,wikidata:Q917511,CC0-1.0
+music,label,Syco Music,musicbrainz,b1c1deb8-1951-413d-9d4c-bc527968a722,,Syco,,,0.9,wikidata:Q7659636,CC0-1.0
+music,label,Tooth & Nail Records,musicbrainz,7bed0e70-98c2-445e-a065-51280cbebd75,,Tooth & Nail,,,0.9,wikidata:Q2297042,CC0-1.0
+music,label,Touch and Go Records,musicbrainz,9a2cad26-48de-4e7c-97a5-354f52c6e027,,Touch and Go,,,0.9,wikidata:Q1853623,CC0-1.0
+music,label,Track Record,musicbrainz,09edd90d-2d30-4dcb-b03e-71af9c8f1fe6,,Track Records,,,0.9,wikidata:Q2142601,CC0-1.0
+music,label,Trisol Music Group,musicbrainz,ff0ebcde-80e8-4653-bb04-79a577a0b4ff,,Trisol,,,0.9,wikidata:Q553557,CC0-1.0
+music,label,TVT Records,musicbrainz,c9117237-b78b-4e47-b452-c9d94fb34916,,Tee-Vee Toons,,,0.9,wikidata:Q2283665,CC0-1.0
+music,label,Unity Worldwide Records,musicbrainz,17d90cf1-b0a7-4ffe-ab20-4846c9222e0b,,Unity Worldwide,,,0.9,wikidata:Q115104719,CC0-1.0
+music,label,Universal Music Group,musicbrainz,19d052fa-570a-4b17-9a3d-8f2f029b7b57,,Universal Music,,,0.9,wikidata:Q38903,CC0-1.0
+music,label,Universal Music Group Nashville,musicbrainz,59d2c3dc-2e98-420f-b533-d4dc7e120481,,UMG Nashville,,,0.9,wikidata:Q4043197,CC0-1.0
+music,label,Universal Music TV,musicbrainz,1b498e6d-1c44-4b11-a479-4131f759fea7,,UMTV,,,0.9,wikidata:Q7894022,CC0-1.0
+music,label,Vee-Jay Records,musicbrainz,b66836a9-4b29-4f25-951e-56e005ff227f,,Vee-Jay,,,0.9,wikidata:Q679007,CC0-1.0
+music,label,Virgin EMI Records,musicbrainz,512e8486-bfbe-4779-b029-c364209cbb9c,,EMI Virgin Records,,,0.9,wikidata:Q13218788,CC0-1.0
+music,label,Virgin EMI Records,musicbrainz,512e8486-bfbe-4779-b029-c364209cbb9c,,Virgin EMI,,,0.9,wikidata:Q13218788,CC0-1.0
+music,label,Vocalion Records,musicbrainz,0b7d31cb-b99a-4a79-b730-0d9155988006,,Aeolian-Vocalion,,,0.9,wikidata:Q1122815,CC0-1.0
+music,label,Windham Hill Records,musicbrainz,042fb5d3-57e3-4d60-bd1e-645f78d24e1f,,Windham Hill,,,0.9,wikidata:Q933025,CC0-1.0
+music,label,Xploded Music,musicbrainz,e4c91181-ff7d-4a81-b819-cc2a7f1397b0,,AATW,,,0.9,wikidata:Q2743409,CC0-1.0
+music,label,ZTT Records,musicbrainz,ed845c80-883e-4569-9d11-2f40117ab840,,Zang Tuum Tumb,,,0.9,wikidata:Q136485,CC0-1.0
+music,label,ZYX Music,musicbrainz,6844efda-a451-431e-8cc1-48ab111b4711,,ZYX Records,,,0.9,wikidata:Q136549,CC0-1.0
+music,person,"""Weird Al"" Yankovic",musicbrainz,7746d775-9550-4360-b8d5-c37bd448ce01,,"""Weird Al""",,,0.9,wikidata:Q8349,CC0-1.0
+music,person,30 Seconds to Mars,musicbrainz,d8354b38-e942-4c89-ba93-29323432abc3,,Thirty Seconds to Mars,,,0.9,wikidata:Q40585,CC0-1.0
+music,person,5 Seconds of Summer,musicbrainz,830e5c4e-6b7d-431d-86ab-00c751281dc5,,Five Seconds of Summer,,,0.9,wikidata:Q4641147,CC0-1.0
+music,person,AC/DC,musicbrainz,66c662b6-6e2f-4930-8610-912e24c63ed1,,ACϟDC,,,0.9,wikidata:Q27593,CC0-1.0
+music,person,Alanis Morissette,musicbrainz,4bdcee62-4902-4773-8cd1-e252e2e31225,,Аланис Мориссетт,ru,,0.9,wikidata:Q130742,CC0-1.0
+music,person,Anal Cunt,musicbrainz,8cde362e-2c23-41d3-834f-5015aa3b334f,,AxCx,,,0.9,wikidata:Q484595,CC0-1.0
+music,person,Anastasia Zadorozhnaya,musicbrainz,06aeacdc-799e-491e-98e2-7a4131914382,,Настя Задорожная,ru,,0.9,wikidata:Q487157,CC0-1.0
+music,person,Andrey Makarevich,musicbrainz,2619c907-4ae9-4c98-b464-31d7cb71f54f,,Андрей Макаревич,ru,,0.9,wikidata:Q2227698,CC0-1.0
+music,person,Arctic Monkeys,musicbrainz,ada7a83c-e3e1-40f1-93f9-3e73dbc9298a,,The Death Ramps,,,0.9,wikidata:Q170599,CC0-1.0
+music,person,Billy Gibbons,musicbrainz,f2c2f494-c2c3-42f9-85a8-576da85f9b90,,Billy F. Gibbons,,,0.9,wikidata:Q369898,CC0-1.0
+music,person,Blackpink,musicbrainz,48646387-1664-4c9a-9139-9bfd091b823c,,BLΛƆKPIИK,,,0.9,wikidata:Q25056945,CC0-1.0
+music,person,Boris Tchaikovsky,musicbrainz,a5b38b12-80e3-4204-9557-c7309c024147,,Борис Чайковский,ru,,0.9,wikidata:Q893609,CC0-1.0
+music,person,Bring Me the Horizon,musicbrainz,074e3847-f67f-49f9-81f1-8c8cea147e8e,,BMTH,,,0.9,wikidata:Q494784,CC0-1.0
+music,person,Bullet for My Valentine,musicbrainz,d530dbf9-69b1-404f-98f2-0431104f5a1e,,BFMV,,,0.9,wikidata:Q485385,CC0-1.0
+music,person,Chage and Aska,musicbrainz,02a58b34-8b88-438d-9e90-01c84adc6957,,C&A,,,0.9,wikidata:Q1058820,CC0-1.0
+music,person,China Anne McClain,musicbrainz,3d97031d-65c9-4363-8cce-9c262989f2ae,,China McClain,en-us,,0.9,wikidata:Q230943,CC0-1.0
+music,person,Coldplay,musicbrainz,cc197bad-dc9c-440d-a5b5-d52ba2e14234,,Los Unidades,,,0.9,wikidata:Q45188,CC0-1.0
+music,person,"Crosby, Stills, Nash & Young",musicbrainz,46a782ea-4308-476b-abd1-a91b197f3037,,CSN&Y,,,0.9,wikidata:Q10461933,CC0-1.0
+music,person,Death Cab for Cutie,musicbrainz,0039c7ae-e1a7-4a7d-9b49-0cbc716821a6,,DCFC,,,0.9,wikidata:Q16414,CC0-1.0
+music,person,Dimitri Vegas & Like Mike,musicbrainz,c5931849-7c9d-465e-b717-29e2af974c6b,,DVLM,,,0.9,wikidata:Q5807252,CC0-1.0
+music,person,Elio e le Storie Tese,musicbrainz,09091934-c67a-43f3-9ca6-eeda1450f545,,EelST,it,,0.9,wikidata:Q988867,CC0-1.0
+music,person,Estonian National Symphony Orchestra,musicbrainz,14648195-8584-4254-818c-b8c77e70e8aa,,ERSO,et,,0.9,wikidata:Q1295657,CC0-1.0
+music,person,European Union Youth Orchestra,musicbrainz,406b530d-5501-4463-b678-57e30e7bda80,,EUYO,,,0.9,wikidata:Q1358624,CC0-1.0
+music,person,Fleetwood Mac,musicbrainz,bd13909f-1c29-4c27-a874-d4aaf27c5b1a,,Peter Green's Fleetwood Mac,,,0.9,wikidata:Q106648,CC0-1.0
+music,person,Florence + the Machine,musicbrainz,5fee3020-513b-48c2-b1f7-4681b01db0c6,,FATM,,,0.9,wikidata:Q217360,CC0-1.0
+music,person,Florence + the Machine,musicbrainz,5fee3020-513b-48c2-b1f7-4681b01db0c6,,Florence And The Machine,,,0.9,wikidata:Q217360,CC0-1.0
+music,person,George R. R. Martin,musicbrainz,b71fd9a0-6432-494c-9f01-14a716bdca2e,,George R. Martin,,,0.9,wikidata:Q181677,CC0-1.0
+music,person,Girls' Generation,musicbrainz,b7442f18-d9be-4185-8b51-482510046156,,SNSD,,,0.9,wikidata:Q20153,CC0-1.0
+music,person,Girls' Generation,musicbrainz,b7442f18-d9be-4185-8b51-482510046156,,So Nyeo Shi Dae,,,0.9,wikidata:Q20153,CC0-1.0
+music,person,HIM,musicbrainz,4cc51547-88ae-49a2-bf7e-0ef65ee7a94c,,His Infernal Majesty,,,0.9,wikidata:Q23479,CC0-1.0
+music,person,Jimi Blue Ochsenknecht,musicbrainz,a74c5d9f-7dd8-4648-9644-c1856993899a,,Jimi Blue,de,,0.9,wikidata:Q62361,CC0-1.0
+music,person,John Lennon,musicbrainz,4d5447d7-c61c-4120-ba1b-d7f471d385b9,,Джон Леннон,ru,,0.9,wikidata:Q1203,CC0-1.0
+music,person,Kenichi Enomoto,musicbrainz,75d11ae7-0b06-4952-a7cf-fa64b17d35ac,,エノケン,ja,,0.9,wikidata:Q1109203,CC0-1.0
+music,person,Kiss,musicbrainz,e1f1e33e-2e4c-4d43-b91b-7064068d3283,,KIϟϟ,,,0.9,wikidata:Q124179,CC0-1.0
+music,person,Korn,musicbrainz,ac865b2e-bba8-4f5a-8756-dd40d5e39f46,,KoЯn,,,0.9,wikidata:Q80304,CC0-1.0
+music,person,Lemmy,musicbrainz,e3ea6186-7523-48de-8437-bac91bc47829,,Lemmy Kilmister,,,0.9,wikidata:Q309926,CC0-1.0
+music,person,Long John Baldry,musicbrainz,e43ab2d7-beac-453b-aa02-83756951d71c,,John Baldry,,,0.9,wikidata:Q712880,CC0-1.0
+music,person,Lyudmila Gurchenko,musicbrainz,3729211b-ed61-429c-9017-c785aa4e1154,,Людмила Гурченко,ru,,0.9,wikidata:Q68537,CC0-1.0
+music,person,Marilyn Manson,musicbrainz,5dfdca28-9ddc-4853-933c-8bc97d87beec,,Marilyn Manson and the Spooky Kids,,,0.9,wikidata:Q485893,CC0-1.0
+music,person,Maroon 5,musicbrainz,0ab49580-c84f-44d4-875f-d83760ea2cfe,,Maroon Five,,,0.9,wikidata:Q182223,CC0-1.0
+music,person,Miley,musicbrainz,7e9bd05a-117f-4cce-87bc-e011527a8b18,,Miley Cyrus,,,0.9,wikidata:Q4235,CC0-1.0
+music,person,Mystery Science Theater 3000,musicbrainz,75366099-1067-43f4-85de-febfd64f3936,,MST3K,,,0.9,wikidata:Q1894972,CC0-1.0
+music,person,New Kids on the Block,musicbrainz,090dafe5-818c-4bba-9ebf-7e3a651a5c43,,NKOTB,,,0.9,wikidata:Q212464,CC0-1.0
+music,person,Norwegian Radio Orchestra,musicbrainz,cb82063e-4060-4a0c-8368-b96ab0a45b50,,KORK,no,,0.9,wikidata:Q2986124,CC0-1.0
+music,person,Panic! at the Disco,musicbrainz,b9472588-93f3-4922-a1a2-74082cdf9ce8,,P!ATD,,,0.9,wikidata:Q277551,CC0-1.0
+music,person,Paul McCartney,musicbrainz,ba550d0e-adac-4864-b88b-407cab5e76af,,Пол Маккартни,ru,,0.9,wikidata:Q2599,CC0-1.0
+music,person,Pop Will Eat Itself,musicbrainz,e74d6546-7d69-43aa-9580-51a80cd9ae54,,PWEI,,,0.9,wikidata:Q1378050,CC0-1.0
+music,person,R.E.M.,musicbrainz,ea4dfa26-f633-4da6-a52a-f49ea4897b58,,Bingo Hand Job,,,0.9,wikidata:Q134969,CC0-1.0
+music,person,Rage Against the Machine,musicbrainz,3798b104-01cb-484c-a3b0-56adc6399b80,,R.A.T.M.,,,0.9,wikidata:Q72092,CC0-1.0
+music,person,Red Hot Chili Peppers,musicbrainz,8bfac288-ccc5-448d-9573-c33ea2aa5c30,,Chili Peppers,,,0.9,wikidata:Q10708,CC0-1.0
+music,person,Red Hot Chili Peppers,musicbrainz,8bfac288-ccc5-448d-9573-c33ea2aa5c30,,RHCP,,,0.9,wikidata:Q10708,CC0-1.0
+music,person,Ringo Starr,musicbrainz,300c4c73-33ac-4255-9d57-4e32627f5e13,,Ринго Старр,ru,,0.9,wikidata:Q2632,CC0-1.0
+music,person,Robert Trujillo,musicbrainz,777038ba-d2b5-41ab-a6c5-57a7e97abdf1,,Rob Trujillo,,,0.9,wikidata:Q213229,CC0-1.0
+music,person,Ronnie Wood,musicbrainz,92ed8183-8f22-42b2-af4e-d44137610fa0,,Ron Wood,,,0.9,wikidata:Q211094,CC0-1.0
+music,person,System of a Down,musicbrainz,cc0b7089-c08d-4c10-b6b0-873582c17fd6,,SOAD,,,0.9,wikidata:Q45165,CC0-1.0
+music,person,The Jackson 5,musicbrainz,e5257dc5-1edd-4fca-b7e6-1158e00522c8,,Jackson Five,,,0.9,wikidata:Q43267,CC0-1.0
+music,person,The Jackson 5,musicbrainz,e5257dc5-1edd-4fca-b7e6-1158e00522c8,,The Jackson 5ive,,,0.9,wikidata:Q43267,CC0-1.0
+music,person,The Jackson 5,musicbrainz,e5257dc5-1edd-4fca-b7e6-1158e00522c8,,The Jackson Five,,,0.9,wikidata:Q43267,CC0-1.0
+music,person,The Metropolitan Opera,musicbrainz,50a2fa75-e647-42cf-b97a-211acbaf8c25,,Met Opera,,,0.9,wikidata:Q10583424,CC0-1.0
+music,person,The Metropolitan Opera,musicbrainz,50a2fa75-e647-42cf-b97a-211acbaf8c25,,Metropolitan Opera (New York),,,0.9,wikidata:Q10583424,CC0-1.0
+music,person,The Presidents of the United States of America,musicbrainz,7509421d-1074-442f-be8f-b526167afcb3,,PUSA,,,0.9,wikidata:Q176430,CC0-1.0
+music,person,They Might Be Giants,musicbrainz,183d6ef6-e161-47ff-9085-063c8b897e97,,TMBG,,,0.9,wikidata:Q420880,CC0-1.0
+music,person,Three Days Grace,musicbrainz,fabb37f8-eb2a-4cc1-a72a-b56935bbb72d,,3 Days Grace,,,0.9,wikidata:Q486825,CC0-1.0
+music,person,Wu-Tang Clan,musicbrainz,0febdcf7-4e1f-4661-9493-b40427de2c13,,Wu Tang,,,0.9,wikidata:Q52463,CC0-1.0
+tv,work,,tmdb,72350,,DuckTales (2017),,,0.9,wikidata:Q28739895,CC0-1.0
+tv,work,,tmdb,160,,Teenage Mutant Hero Turtles,,,0.9,wikidata:Q249056,CC0-1.0
+tv,work,,tmdb,160,,TMNT 1987,,,0.9,wikidata:Q249056,CC0-1.0
+tv,work,,tmdb,2284,,TMNT 2003,,,0.9,wikidata:Q158869,CC0-1.0
+tv,work,,tmdb,51817,,TMNT 2012,,,0.9,wikidata:Q501338,CC0-1.0
+tv,work,13 Reasons Why,tmdb,66788,,Th1rteen R3asons Why,,stylised,0.9,wikidata,CC0-1.0
+tv,work,13 Reasons Why,tmdb,66788,,Thirteen Reasons Why,,,0.9,wikidata:Q18464203,CC0-1.0
+tv,work,2 Broke Girls,tmdb,39340,,2 Broke Girl$,,,0.9,wikidata:Q32488,CC0-1.0
+tv,work,2 Broke Girls,tmdb,39340,,Two Broke Girls,,,0.9,wikidata:Q32488,CC0-1.0
+tv,work,30 Rock,tmdb,4608,,Thirty Rock,,,0.9,wikidata:Q189350,CC0-1.0
+tv,work,3rd Rock from the Sun,tmdb,155,,3rd Rock,,,0.9,wikidata:Q870490,CC0-1.0
+tv,work,Academy Awards,tmdb,27023,,The Oscars,,,0.9,wikidata:Q19020,CC0-1.0
+tv,work,Adventure Time,tmdb,15260,,Adventure Time with Finn & Jake,,,0.9,wikidata:Q53093,CC0-1.0
+tv,work,Agent Carter,tmdb,61550,,Marvel's Agent Carter,,,0.9,wikidata:Q16860023,CC0-1.0
+tv,work,Agents of S.H.I.E.L.D.,tmdb,1403,,Marvel's Agents of S.H.I.E.L.D.,,,0.9,wikidata:Q537911,CC0-1.0
+tv,work,America's Next Top Model,tmdb,331,,ANTM,,,0.9,wikidata:Q31426,CC0-1.0
+tv,work,Andor,tmdb,83867,,Andor: A Star Wars Story,,,0.9,wikidata:Q60462338,CC0-1.0
+tv,work,Andor,tmdb,83867,,Star Wars: Andor,,,0.9,wikidata:Q60462338,CC0-1.0
+tv,work,Angel,tmdb,2426,,Angel the Series,,,0.9,wikidata:Q212156,CC0-1.0
+tv,work,Animaniacs,tmdb,82,,Steven Spielberg Presents Animaniacs,,,0.9,wikidata:Q547744,CC0-1.0
+tv,work,Arcane,tmdb,94605,,Arcane: League of Legends,,,0.9,wikidata:Q85518571,CC0-1.0
+tv,work,Avatar: The Last Airbender,tmdb,246,,ATLA,,,0.9,wikidata:Q11572,CC0-1.0
+tv,work,Avatar: The Last Airbender,tmdb,246,,Avatar: The Legend of Aang,,,0.9,wikidata:Q11572,CC0-1.0
+tv,work,AVN Award,tmdb,71932,,AVN Awards,,,0.9,wikidata:Q824540,CC0-1.0
+tv,work,Babylon 5,tmdb,3137,,Babylon Five,,,0.9,wikidata:Q210146,CC0-1.0
+tv,work,Batman: The Animated Series,tmdb,2098,,Batman TAS,,,0.9,wikidata:Q673517,CC0-1.0
+tv,work,Batman: The Animated Series,tmdb,2098,,BTAS,,,0.9,wikidata:Q673517,CC0-1.0
+tv,work,Battle for Dream Island,tmdb,337042,,BFDI,,,0.9,wikidata:Q66121500,CC0-1.0
+tv,work,Baywatch,tmdb,4386,,Baywatch Hawaii,,,0.9,wikidata:Q223320,CC0-1.0
+tv,work,Ben 10,tmdb,4686,,Classic Ben 10,,,0.9,wikidata:Q207746,CC0-1.0
+tv,work,Breaking Bad,tmdb,1396,,BrBa,,,0.9,wikidata:Q1079,CC0-1.0
+tv,work,British Academy Film Awards,tmdb,26183,,BAFTA Awards,,,0.9,wikidata:Q732997,CC0-1.0
+tv,work,British Academy Film Awards,tmdb,26183,,BAFTAs,,,0.9,wikidata:Q732997,CC0-1.0
+tv,work,Brooklyn Nine-Nine,tmdb,48891,,Brooklyn 9-9,,,0.9,wikidata:Q13417244,CC0-1.0
+tv,work,Buffy the Vampire Slayer,tmdb,95,,Btvs,,,0.9,wikidata:Q183513,CC0-1.0
+tv,work,Charlie Brooker's Screenwipe,tmdb,717,,Screenwipe,,,0.9,wikidata:Q5084590,CC0-1.0
+tv,work,Chip 'n Dale Rescue Rangers,tmdb,1615,,Chip and Dale Rescue Rangers,,,0.9,wikidata:Q543203,CC0-1.0
+tv,work,Columbo,tmdb,873,,Lieutenant Columbo,,,0.9,wikidata:Q371207,CC0-1.0
+tv,work,Crash Landing on You,tmdb,94796,,Crash Landing of Love,,,0.9,wikidata:Q65258113,CC0-1.0
+tv,work,Crash Landing on You,tmdb,94796,,Love's Crash Landing,,,0.9,wikidata:Q65258113,CC0-1.0
+tv,work,Crash Landing on You,tmdb,94796,,Sa-rang-eui bul-shi-chak,,,0.9,wikidata:Q65258113,CC0-1.0
+tv,work,Criminal Minds,tmdb,4057,,Criminal Minds: Evolution,,,0.9,wikidata:Q202141,CC0-1.0
+tv,work,CSI: Crime Scene Investigation,tmdb,1431,,CSI: Las Vegas,,,0.9,wikidata:Q117396,CC0-1.0
+tv,work,CSI: Miami,tmdb,1620,,Crime Scene Investigation: Miami,,,0.9,wikidata:Q189411,CC0-1.0
+tv,work,CSI: NY,tmdb,2458,,Crime Scene Investigation: New York,,,0.9,wikidata:Q192259,CC0-1.0
+tv,work,CSI: NY,tmdb,2458,,CSI:New York,,,0.9,wikidata:Q192259,CC0-1.0
+tv,work,Daredevil,tmdb,61889,,Marvel's Daredevil,,,0.9,wikidata:Q16977365,CC0-1.0
+tv,work,Descendants of the Sun,tmdb,65143,,Tae-yang-eui hoo-ye,,,0.9,wikidata:Q18652415,CC0-1.0
+tv,work,Dexter's Laboratory,tmdb,4229,,Dexter's Lab,,,0.9,wikidata:Q904733,CC0-1.0
+tv,work,Digimon,tmdb,31654,,Digimon: Digital Monsters,,,0.9,wikidata:Q193884,CC0-1.0
+tv,work,Diriliş: Ertuğrul,tmdb,66017,,Resurrection: Ertuğrul,,,0.9,wikidata:Q18338011,CC0-1.0
+tv,work,Diriliş: Ertuğrul,tmdb,66017,,The Revival: Ertugrul,,,0.9,wikidata:Q18338011,CC0-1.0
+tv,work,Disney's Adventures of the Gummi Bears,tmdb,1931,,Adventures of the Gummi Bears,,,0.9,wikidata:Q734576,CC0-1.0
+tv,work,Doctor Who,tmdb,121,,Dr Who,,,0.9,wikidata:Q34316,CC0-1.0
+tv,work,Dr. Romantic,tmdb,68398,,Nangman doctor Kim Sa-bu,,,0.9,wikidata:Q27067918,CC0-1.0
+tv,work,Dr. Romantic,tmdb,68398,,Nangmandakteo Kimsaboo,,,0.9,wikidata:Q27067918,CC0-1.0
+tv,work,Dr. Romantic,tmdb,68398,,Romantic Doctor Kim,,,0.9,wikidata:Q27067918,CC0-1.0
+tv,work,Dr. Romantic,tmdb,68398,,"Romantic Doctor, Teacher Kim",,,0.9,wikidata:Q27067918,CC0-1.0
+tv,work,Dragon Ball GT,tmdb,12697,,DBGT,,,0.9,wikidata:Q735669,CC0-1.0
+tv,work,Elite,tmdb,76669,,ELITƎ,,,0.9,wikidata:Q53000974,CC0-1.0
+tv,work,Emmy Award,tmdb,28464,,Emmy Awards,,,0.9,wikidata:Q123737,CC0-1.0
+tv,work,Emmy Award,tmdb,28464,,Emmys,,,0.9,wikidata:Q123737,CC0-1.0
+tv,work,Eurovision Song Contest,tmdb,28032,,Eurovision,,,0.9,wikidata:Q276,CC0-1.0
+tv,work,Eurovision Song Contest 1998,tmdb,5355,,Eurovision 1998,,,0.9,wikidata:Q202110,CC0-1.0
+tv,work,Eurovision Song Contest Asia,tmdb,317945,,Eurovision Asia,,,0.9,wikidata:Q37276325,CC0-1.0
+tv,work,Firefly,tmdb,1437,,Firefly: The Series,,,0.9,wikidata:Q11622,CC0-1.0
+tv,work,Firefly,tmdb,1437,,Joss Whedon's Firefly,,,0.9,wikidata:Q11622,CC0-1.0
+tv,work,Full Dive: This Ultimate Next-Gen Full Dive RPG Is Even Shittier than Real Life!,tmdb,114198,,Full Dive,,,0.9,wikidata:Q105163482,CC0-1.0
+tv,work,Ghost in the Shell: Stand Alone Complex,tmdb,1095,,攻殻S.A.C.,ja,,0.9,wikidata:Q1776982,CC0-1.0
+tv,work,Ghost in the Shell: Stand Alone Complex,tmdb,1095,,攻殻機動隊 S.A.C.,ja,,0.9,wikidata:Q1776982,CC0-1.0
+tv,work,Golden Globes,tmdb,71494,,Golden Globe Awards,,,0.9,wikidata:Q1011547,CC0-1.0
+tv,work,Grammy Awards,tmdb,25298,,Grammy Award,,,0.9,wikidata:Q41254,CC0-1.0
+tv,work,Grammy Awards,tmdb,25298,,Grammys,,,0.9,wikidata:Q41254,CC0-1.0
+tv,work,Guardian: The Lonely and Great God,tmdb,67915,,Goblin: The Lonely and Shining God,,,0.9,wikidata:Q24859151,CC0-1.0
+tv,work,Guardian: The Lonely and Great God,tmdb,67915,,Sseul-sseul-ha-go cha-ran-ha-sin-do-ggae-bi,,,0.9,wikidata:Q24859151,CC0-1.0
+tv,work,Hannah Montana,tmdb,4610,,Hannah Montana Forever,,,0.9,wikidata:Q126631,CC0-1.0
+tv,work,Have I Got News for You,tmdb,797,,HIGNFY,,,0.9,wikidata:Q1768525,CC0-1.0
+tv,work,Hawaii Five-0,tmdb,32798,,Hawaii 5-0,,,0.9,wikidata:Q728443,CC0-1.0
+tv,work,Hawaii Five-0,tmdb,32798,,Hawaii Five-O,,,0.9,wikidata:Q728443,CC0-1.0
+tv,work,Hetalia: Axis Powers,tmdb,35138,,Hetalia,,,0.9,wikidata:Q518169,CC0-1.0
+tv,work,House M.D.,tmdb,1408,,Dr. House,,,0.9,wikidata:Q23558,CC0-1.0
+tv,work,How I Met Your Mother,tmdb,1100,,HIMYM,,,0.9,wikidata:Q147235,CC0-1.0
+tv,work,How to Get Away with Murder,tmdb,61056,,HTGAWM,,,0.9,wikidata:Q16862534,CC0-1.0
+tv,work,Inspector Rex,tmdb,994,,Il commissario Rex,,,0.9,wikidata:Q500032,CC0-1.0
+tv,work,Inspector Rex,tmdb,994,,Kommissar Rex,,,0.9,wikidata:Q500032,CC0-1.0
+tv,work,Iron Fist,tmdb,62127,,Marvel's Iron Fist,,,0.9,wikidata:Q21148896,CC0-1.0
+tv,work,It,tmdb,19614,,Stephen King's It,,,0.9,wikidata:Q1131225,CC0-1.0
+tv,work,It's Always Sunny in Philadelphia,tmdb,2710,,Always Sunny in Philadelphia,,,0.9,wikidata:Q23670,CC0-1.0
+tv,work,It's Always Sunny in Philadelphia,tmdb,2710,,IASIP,,,0.9,wikidata:Q23670,CC0-1.0
+tv,work,It's Okay to Not Be Okay,tmdb,96462,,Psycho But It's Okay,,,0.9,wikidata:Q79997183,CC0-1.0
+tv,work,Jessica Jones,tmdb,38472,,A.K.A. Jessica Jones,,,0.9,wikidata:Q18605540,CC0-1.0
+tv,work,Jessica Jones,tmdb,38472,,Marvel's Jessica Jones,,,0.9,wikidata:Q18605540,CC0-1.0
+tv,work,Junior Eurovision Song Contest,tmdb,52832,,Junior Eurovision,,,0.9,wikidata:Q103665,CC0-1.0
+tv,work,"Kapuso Mo, Jessica Soho",tmdb,2124,,KMJS,,,0.9,wikidata:Q12965797,CC0-1.0
+tv,work,Keeping Up with the Kardashians,tmdb,14814,,KUWTK,,,0.9,wikidata:Q152108,CC0-1.0
+tv,work,KikoRiki,tmdb,6589,,GoGoRiki,,,0.9,wikidata:Q20189,CC0-1.0
+tv,work,KikoRiki,tmdb,6589,,Smeshariki,,,0.9,wikidata:Q20189,CC0-1.0
+tv,work,Kim Possible,tmdb,2345,,Disney's Kim Possible,,,0.9,wikidata:Q203707,CC0-1.0
+tv,work,Law & Order: Special Victims Unit,tmdb,2734,,Law & Order: SVU,,,0.9,wikidata:Q218567,CC0-1.0
+tv,work,LazyTown,tmdb,1894,,Latibær,,,0.9,wikidata:Q640403,CC0-1.0
+tv,work,Legends of Tomorrow,tmdb,62643,,DC's Legends of Tomorrow,,,0.9,wikidata:Q19863968,CC0-1.0
+tv,work,Liv and Maddie,tmdb,59375,,Liv & Maddie: Cali Style,,,0.9,wikidata:Q8172269,CC0-1.0
+tv,work,Luke Cage,tmdb,62126,,Marvel's Luke Cage,,,0.9,wikidata:Q20646602,CC0-1.0
+tv,work,Man vs. Wild,tmdb,4709,,Born Survivor: Bear Grylls,,,0.9,wikidata:Q216867,CC0-1.0
+tv,work,Masha and the Bear,tmdb,46080,,Masha i Medved,,,0.9,wikidata:Q2667119,CC0-1.0
+tv,work,Masha and the Bear,tmdb,46080,,Маша и Медведь,,,0.9,wikidata:Q2667119,CC0-1.0
+tv,work,Melodifestivalen,tmdb,12642,,Svenska Melodifestivalen,,,0.9,wikidata:Q58884,CC0-1.0
+tv,work,Merlin,tmdb,7225,,The Adventures of Merlin,,,0.9,wikidata:Q1176076,CC0-1.0
+tv,work,Mickey Mouse Clubhouse,tmdb,3934,,Disney Mickey Mouse Clubhouse,,,0.9,wikidata:Q494748,CC0-1.0
+tv,work,Miraculous: Tales of Ladybug & Cat Noir,tmdb,65334,,Miraculous Ladybug,,,0.9,wikidata:Q6470744,CC0-1.0
+tv,work,Miraculous: Tales of Ladybug & Cat Noir,tmdb,65334,,"Miraculous, les aventures de Ladybug et Chat Noir",,,0.9,wikidata:Q6470744,CC0-1.0
+tv,work,Money Heist,tmdb,71446,,La casa de papel,,,0.9,wikidata:Q29647346,CC0-1.0
+tv,work,Moon Lovers: Scarlet Heart Ryeo,tmdb,66433,,Dalui Yeonin - Bobogyungsim Ryeo,,,0.9,wikidata:Q21980662,CC0-1.0
+tv,work,Moon Lovers: Scarlet Heart Ryeo,tmdb,66433,,Moon Lovers – Scarlet Heart Goryeo,,,0.9,wikidata:Q21980662,CC0-1.0
+tv,work,Moon Lovers: Scarlet Heart Ryeo,tmdb,66433,,Scarlet Heart: Ryeo,,,0.9,wikidata:Q21980662,CC0-1.0
+tv,work,Mr. Bean,tmdb,4327,,Mister Bean,,,0.9,wikidata:Q484020,CC0-1.0
+tv,work,Mr. Queen,tmdb,108261,,Cheolinwanghoo,,,0.9,wikidata:Q100605045,CC0-1.0
+tv,work,Mr. Queen,tmdb,108261,,Queen Cheorin,,,0.9,wikidata:Q100605045,CC0-1.0
+tv,work,MTV Video Music Awards,tmdb,46732,,MTV Video Music Award,,,0.9,wikidata:Q223703,CC0-1.0
+tv,work,MTV Video Music Awards,tmdb,46732,,MTV VMAs,,,0.9,wikidata:Q223703,CC0-1.0
+tv,work,My Little Pony: Friendship Is Magic,tmdb,33765,,MLP FiM,,,0.9,wikidata:Q5415,CC0-1.0
+tv,work,My Love from the Star,tmdb,60957,,Byeol-e-seo on geu-dae,,,0.9,wikidata:Q14655473,CC0-1.0
+tv,work,My Love from the Star,tmdb,60957,,Byeoreseo on Geudae,,,0.9,wikidata:Q14655473,CC0-1.0
+tv,work,My Love from the Star,tmdb,60957,,Man from the Stars,,,0.9,wikidata:Q14655473,CC0-1.0
+tv,work,My Love from the Star,tmdb,60957,,My Love from Another Star,,,0.9,wikidata:Q14655473,CC0-1.0
+tv,work,My Love from the Star,tmdb,60957,,You Who Came From the Stars,,,0.9,wikidata:Q14655473,CC0-1.0
+tv,work,My Love from the Star,tmdb,60957,,별에서 온 그대,,,0.9,wikidata:Q14655473,CC0-1.0
+tv,work,Mystery Science Theater 3000,tmdb,1952,,MST3K,,stylised,0.9,wikidata,CC0-1.0
+tv,work,NCIS,tmdb,4614,,Navy NCIS,,,0.9,wikidata:Q4525,CC0-1.0
+tv,work,NCIS,tmdb,4614,,NCIS: Naval Criminal Investigative Service,,,0.9,wikidata:Q4525,CC0-1.0
+tv,work,Neon Genesis Evangelion,tmdb,890,,Shin Seiki Evangelion,,,0.9,wikidata:Q662,CC0-1.0
+tv,work,Ninjago,tmdb,38693,,Ninjago: Masters of Spinjitzu,,,0.9,wikidata:Q851818,CC0-1.0
+tv,work,Numbers,tmdb,578,,NUMB3RS,,stylised,0.9,wikidata,CC0-1.0
+tv,work,Oggy and the Cockroaches,tmdb,2777,,Oggy et les Cafards,,,0.9,wikidata:Q216843,CC0-1.0
+tv,work,Once Upon a Time,tmdb,39272,,OUAT,,,0.9,wikidata:Q23673,CC0-1.0
+tv,work,Only Murders in the Building,tmdb,107113,,OMITB,,,0.9,wikidata:Q104007235,CC0-1.0
+tv,work,Orange Is the New Black,tmdb,1424,,OITNB,,,0.9,wikidata:Q7099650,CC0-1.0
+tv,work,Parks and Recreation,tmdb,8592,,Parks and Rec,,,0.9,wikidata:Q218035,CC0-1.0
+tv,work,Pluribus,tmdb,225171,,PLUR1BUS,,stylised,0.9,wikidata,CC0-1.0
+tv,work,Pokémon,tmdb,60572,,Pocket Monsters,,,0.9,wikidata:Q239937,CC0-1.0
+tv,work,Police Academy,tmdb,5645,,Police Academy: The Animated Series,,,0.9,wikidata:Q152278,CC0-1.0
+tv,work,Puella Magi Madoka Magica,tmdb,39218,,Madoka Magica,,,0.9,wikidata:Q53353,CC0-1.0
+tv,work,Puella Magi Madoka Magica,tmdb,39218,,Mahou Shoujo Madoka Magica,,,0.9,wikidata:Q53353,CC0-1.0
+tv,work,Puella Magi Madoka Magica,tmdb,39218,,Mahō Shōjo Madoka☆Magica,,,0.9,wikidata:Q53353,CC0-1.0
+tv,work,Queer as Folk,tmdb,2902,,Queer as Folk (US),,,0.9,wikidata:Q23619,CC0-1.0
+tv,work,Revenge,tmdb,39358,,reven8e,,stylised,0.9,wikidata,CC0-1.0
+tv,work,Rise of the Teenage Mutant Ninja Turtles,tmdb,81026,,Rise of the TMNT,,,0.9,wikidata:Q28938169,CC0-1.0
+tv,work,RuPaul's Drag Race,tmdb,8514,,RPDR,,,0.9,wikidata:Q169844,CC0-1.0
+tv,work,Sanremo Music Festival,tmdb,66550,,Festival della canzone italiana,,,0.9,wikidata:Q206959,CC0-1.0
+tv,work,Sanremo Music Festival,tmdb,66550,,Festival di Sanremo,,,0.9,wikidata:Q206959,CC0-1.0
+tv,work,Saturday Night Live,tmdb,1667,,NBC's Saturday Night,,,0.9,wikidata:Q13979,CC0-1.0
+tv,work,Saturday Night's Main Event,tmdb,477,,SNME,en-us,,0.9,wikidata:Q1783207,CC0-1.0
+tv,work,Sense8,tmdb,61664,,Sense Eight,,,0.9,wikidata:Q17080059,CC0-1.0
+tv,work,Servant of the People,tmdb,64480,,Sluga naroda,,,0.9,wikidata:Q21546165,CC0-1.0
+tv,work,Servant of the People,tmdb,64480,,Sluga narodu,,,0.9,wikidata:Q21546165,CC0-1.0
+tv,work,Servant of the People,tmdb,64480,,Sluha Narodu,,,0.9,wikidata:Q21546165,CC0-1.0
+tv,work,Sex and the City,tmdb,105,,SATC,,,0.9,wikidata:Q35791,CC0-1.0
+tv,work,She-Hulk: Attorney at Law,tmdb,92783,,She-Hulk,,,0.9,wikidata:Q84712806,CC0-1.0
+tv,work,Sofia the First,tmdb,46928,,Princesa Sofía,,,0.9,wikidata:Q7553692,CC0-1.0
+tv,work,Sofia the First,tmdb,46928,,Princesita Sofía,,,0.9,wikidata:Q7553692,CC0-1.0
+tv,work,Spider-Man,tmdb,888,,Spider-Man: The Animated Series,,,0.9,wikidata:Q569934,CC0-1.0
+tv,work,Squid Game,tmdb,93405,,Ojing-eo geim,,,0.9,wikidata:Q106582931,CC0-1.0
+tv,work,Squid Game,tmdb,93405,,Round Six,,,0.9,wikidata:Q106582931,CC0-1.0
+tv,work,Star Trek: Deep Space Nine,tmdb,580,,Deep Space 9,,,0.9,wikidata:Q108774,CC0-1.0
+tv,work,Star Trek: Deep Space Nine,tmdb,580,,Deep Space Nine,,,0.9,wikidata:Q108774,CC0-1.0
+tv,work,Star Trek: Deep Space Nine,tmdb,580,,ST: DS9,,,0.9,wikidata:Q108774,CC0-1.0
+tv,work,Star Trek: Deep Space Nine,tmdb,580,,Star Trek: Deep Space 9,,,0.9,wikidata:Q108774,CC0-1.0
+tv,work,Star Trek: Deep Space Nine,tmdb,580,,スタートレック：ディープ・スペース・ナイン,,,0.9,wikidata:Q108774,CC0-1.0
+tv,work,Star Trek: Discovery,tmdb,67198,,ST: DSC,,,0.9,wikidata:Q21296543,CC0-1.0
+tv,work,Star Trek: The Animated Series,tmdb,1992,,Star Trek: TAS,,,0.9,wikidata:Q20922,CC0-1.0
+tv,work,Star Trek: The Next Generation,tmdb,655,,Star Trek: Next Generation,,,0.9,wikidata:Q16290,CC0-1.0
+tv,work,Star Trek: The Next Generation,tmdb,655,,Star Trek: TNG,,,0.9,wikidata:Q16290,CC0-1.0
+tv,work,Star Trek: The Next Generation,tmdb,655,,STTNG,,,0.9,wikidata:Q16290,CC0-1.0
+tv,work,Star Trek: The Original Series,tmdb,253,,ST: TOS,,,0.9,wikidata:Q1077,CC0-1.0
+tv,work,Star Trek: The Original Series,tmdb,253,,Star Trek TOS,,,0.9,wikidata:Q1077,CC0-1.0
+tv,work,Start-Up,tmdb,99048,,Seutateueob,,,0.9,wikidata:Q79997521,CC0-1.0
+tv,work,Tales of the Teenage Mutant Ninja Turtles,tmdb,231394,,Tales of the TMNT,,,0.9,wikidata:Q121287737,CC0-1.0
+tv,work,That '70s Show,tmdb,52,,That Seventies Show,,,0.9,wikidata:Q208072,CC0-1.0
+tv,work,"The Adventures of Jimmy Neutron, Boy Genius",tmdb,2129,,Jimmy Neutron,,,0.9,wikidata:Q838588,CC0-1.0
+tv,work,"The Adventures of Jimmy Neutron, Boy Genius",tmdb,2129,,"Jimmy Neutron, Boy Genius",,,0.9,wikidata:Q838588,CC0-1.0
+tv,work,The Amazing World of Gumball,tmdb,37606,,TAWOG,,,0.9,wikidata:Q906186,CC0-1.0
+tv,work,The Ellen DeGeneres Show,tmdb,562,,The Ellen Show,,,0.9,wikidata:Q839150,CC0-1.0
+tv,work,The Falcon and the Winter Soldier,tmdb,88396,,Falcon & Winter Soldier,,,0.9,wikidata:Q65979734,CC0-1.0
+tv,work,The Falcon and the Winter Soldier,tmdb,88396,,TFatWS,,,0.9,wikidata:Q65979734,CC0-1.0
+tv,work,The Heirs,tmdb,48462,,Sangsogjadeul,,,0.9,wikidata:Q13409848,CC0-1.0
+tv,work,The King: Eternal Monarch,tmdb,93846,,The King: Monarch of Eternity,,,0.9,wikidata:Q65050906,CC0-1.0
+tv,work,The King: Eternal Monarch,tmdb,93846,,The King: Youngwonui Gunjoo,,,0.9,wikidata:Q65050906,CC0-1.0
+tv,work,The Last of Us,tmdb,100088,,TLoU,,,0.9,wikidata:Q87131973,CC0-1.0
+tv,work,The Legend of Korra,tmdb,33880,,Korra,,,0.9,wikidata:Q18790,CC0-1.0
+tv,work,The Legend of Korra,tmdb,33880,,TLOK,,,0.9,wikidata:Q18790,CC0-1.0
+tv,work,The Legend of the Blue Sea,tmdb,67018,,Pooreun Badaui Junsul,,,0.9,wikidata:Q24698311,CC0-1.0
+tv,work,The Legend of the Blue Sea,tmdb,67018,,푸른 바다의 전설,,,0.9,wikidata:Q24698311,CC0-1.0
+tv,work,The Lion Guard,tmdb,64752,,Disney The Lion Guard,,,0.9,wikidata:Q19363670,CC0-1.0
+tv,work,The Lord of the Rings: The Rings of Power,tmdb,84773,,Lord of the Rings: Rings of Power,,,0.9,wikidata:Q59149852,CC0-1.0
+tv,work,The Lord of the Rings: The Rings of Power,tmdb,84773,,LOTR: TROP,,,0.9,wikidata:Q59149852,CC0-1.0
+tv,work,The O.C.,tmdb,2673,,OC California,,,0.9,wikidata:Q194427,CC0-1.0
+tv,work,The Orville,tmdb,71738,,The Orville: New Horizons,,,0.9,wikidata:Q28429653,CC0-1.0
+tv,work,The Real Housewives of Amsterdam,tmdb,214463,,RHOAMS,nl,,0.9,wikidata:Q116285507,CC0-1.0
+tv,work,The Real Housewives of New Jersey,tmdb,18204,,RHONJ,,,0.9,wikidata:Q7759594,CC0-1.0
+tv,work,The Ren & Stimpy Show,tmdb,504,,Ren & Stimpy,,,0.9,wikidata:Q1361124,CC0-1.0
+tv,work,Thomas & Friends,tmdb,2304,,Thomas the Tank Engine & Friends,,,0.9,wikidata:Q501663,CC0-1.0
+tv,work,Time of the Gypsies,tmdb,102692,,Il tempo dei gitani,,,0.9,wikidata:Q615979,CC0-1.0
+tv,work,Top of the Pops,tmdb,1636,,TOTP,en-gb,,0.9,wikidata:Q930414,CC0-1.0
+tv,work,True Beauty,tmdb,112888,,Yeosin gangnim,,,0.9,wikidata:Q65272745,CC0-1.0
+tv,work,True Beauty,tmdb,112888,,Yeosin gangrim,,,0.9,wikidata:Q65272745,CC0-1.0
+tv,work,Vincenzo,tmdb,117376,,Binsenjo,,,0.9,wikidata:Q101252455,CC0-1.0
+tv,work,"Well, Just You Wait!",tmdb,6138,,"Nu, Pogodi!",,,0.9,wikidata:Q333637,CC0-1.0
+tv,work,What If...?,tmdb,91363,,Marvel's What If...?,,,0.9,wikidata:Q65980671,CC0-1.0
+tv,work,What's Wrong with Secretary Kim,tmdb,79434,,Why Secretary Kim,,,0.9,wikidata:Q51661554,CC0-1.0
+tv,work,Wizards of Waverly Place,tmdb,3498,,WOWP,,,0.9,wikidata:Q184342,CC0-1.0
+tv,work,WWE Raw,tmdb,4656,,Monday Night Raw,,,0.9,wikidata:Q18754,CC0-1.0
+tv,work,WWE Raw,tmdb,4656,,RAW SuperShow,,,0.9,wikidata:Q18754,CC0-1.0
+tv,work,WWE Raw,tmdb,4656,,WWE Monday Night Raw,,,0.9,wikidata:Q18754,CC0-1.0
+tv,work,WWE Raw,tmdb,4656,,WWE Monday Night RAW Is WAR,,,0.9,wikidata:Q18754,CC0-1.0
+tv,work,WWE Raw,tmdb,4656,,WWE Raw is War,,,0.9,wikidata:Q18754,CC0-1.0
+tv,work,WWE SmackDown,tmdb,1549,,SmackDown!,,,0.9,wikidata:Q35622,CC0-1.0
+tv,work,WWE SmackDown,tmdb,1549,,WWE Friday Night SmackDown,,,0.9,wikidata:Q35622,CC0-1.0
+tv,work,WWE SmackDown,tmdb,1549,,WWE Friday Night SmackDown Live,,,0.9,wikidata:Q35622,CC0-1.0
+tv,work,WWE SmackDown,tmdb,1549,,WWE SmackDown Live,,,0.9,wikidata:Q35622,CC0-1.0
+tv,work,"Yo soy Betty, la fea",tmdb,16286,,"Betty, la Fea",,,0.9,wikidata:Q773202,CC0-1.0
+tv,work,Zoboomafoo,tmdb,4217,,Zoboomafoo with the Kratt Brothers,,,0.9,wikidata:Q3109770,CC0-1.0

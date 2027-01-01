@@ -158,9 +158,13 @@ func listedTitles(ctx context.Context, queries *librarydb.Queries, mediaType str
 		add(row.WorkID, row.Alias)
 		years[row.WorkID] = row.Year.Int64
 	}
+	conflicts, err := providerConflicts(ctx, queries, byName, owners)
+	if err != nil {
+		return nil, err
+	}
 	for _, row := range byName {
 		// A name two works share files its aliases under neither.
-		if works := owners[row.NameKey]; len(works) == 1 {
+		if works := owners[row.NameKey]; len(works) == 1 && !conflicts(works[0], row.Provider, row.ExternalID) {
 			add(works[0], row.Alias)
 		}
 	}
@@ -176,6 +180,30 @@ func listedTitles(ctx context.Context, queries *librarydb.Queries, mediaType str
 		}
 	}
 	return titles, nil
+}
+
+// providerConflicts says whether a work holds another id of the provider a row names: a namesake, not the row's work.
+func providerConflicts(ctx context.Context, queries *librarydb.Queries, rows []librarydb.ListTitlesByListedNameRow,
+	owners map[string][]int64) (func(workID int64, provider, externalID string) bool, error) {
+	var asked []int64
+	for _, row := range rows {
+		if works := owners[row.NameKey]; row.Provider != "" && len(works) == 1 {
+			asked = append(asked, works[0])
+		}
+	}
+	data, err := json.Marshal(asked)
+	if err != nil {
+		return nil, fmt.Errorf("library: listed titles: %w", err)
+	}
+	ids, err := queries.ListExternalIDsOfWorks(ctx, string(data))
+	if err != nil {
+		return nil, fmt.Errorf("library: ids of listed works: %w", err)
+	}
+	return func(workID int64, provider, externalID string) bool {
+		return slices.ContainsFunc(ids, func(id librarydb.ListExternalIDsOfWorksRow) bool {
+			return id.WorkID == workID && id.Provider == provider && id.ExternalID != externalID
+		})
+	}, nil
 }
 
 // listedAliases are what the lists call one work ("") and its parts, by part reference.
@@ -217,13 +245,13 @@ const exportPage = 500
 // Own hands every alias the library stored itself to take, a page at a time, in the shape a list gives them.
 func (l ListAliases) Own(ctx context.Context, take func(ListAlias) error) error {
 	queries := librarydb.New(l.store.Read())
-	ids := map[int64][]librarydb.ExportWorkIDsRow{}
+	ids := map[int64][]librarydb.ListExternalIDsOfWorksRow{}
 	identify := func(workIDs []int64) error {
 		data, err := json.Marshal(workIDs)
 		if err != nil {
 			return err
 		}
-		rows, err := queries.ExportWorkIDs(ctx, string(data))
+		rows, err := queries.ListExternalIDsOfWorks(ctx, string(data))
 		if err != nil {
 			return err
 		}

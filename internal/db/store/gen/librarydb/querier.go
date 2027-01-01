@@ -594,7 +594,6 @@ type Querier interface {
 	ExportPersonAliases(ctx context.Context, arg ExportPersonAliasesParams) ([]ExportPersonAliasesRow, error)
 	// The library's own aliases, a page at a time, for the export.
 	ExportWorkAliases(ctx context.Context, arg ExportWorkAliasesParams) ([]ExportWorkAliasesRow, error)
-	ExportWorkIDs(ctx context.Context, workIds any) ([]ExportWorkIDsRow, error)
 	FailPeerFetch(ctx context.Context, arg FailPeerFetchParams) error
 	FillCategoryTagCounts(ctx context.Context) error
 	FillOrganisationDetails(ctx context.Context, arg FillOrganisationDetailsParams) error
@@ -1066,6 +1065,7 @@ type Querier interface {
 	ListEnabledSubscriptionsOldestRead(ctx context.Context) ([]Subscription, error)
 	ListExpiredRecycleBin(ctx context.Context, arg ListExpiredRecycleBinParams) ([]RecycleBin, error)
 	ListExternalIDsOfCollection(ctx context.Context, collectionID int64) ([]ListExternalIDsOfCollectionRow, error)
+	ListExternalIDsOfWorks(ctx context.Context, workIds any) ([]ListExternalIDsOfWorksRow, error)
 	// Every failed fetch, or the one named, for a person who asks for another try.
 	ListFailedPeerFetches(ctx context.Context, arg ListFailedPeerFetchesParams) ([]ListFailedPeerFetchesRow, error)
 	ListFavoriteIDs(ctx context.Context, arg ListFavoriteIDsParams) ([]int64, error)
@@ -1218,7 +1218,7 @@ type Querier interface {
 	ListListedNamePage(ctx context.Context, arg ListListedNamePageParams) ([]ListListedNamePageRow, error)
 	// The other names organisations of a kind go by in the lists, either way round.
 	ListListedOrganisationNames(ctx context.Context, arg ListListedOrganisationNamesParams) ([]ListListedOrganisationNamesRow, error)
-	// The people a list says go by a name, by their id or by the name the list knows them by.
+	// The music people a list says go by a name, by their id or by the name the list knows them by.
 	ListListedPersonAliases(ctx context.Context, aliasKey string) ([]ListListedPersonAliasesRow, error)
 	// Every live path of a work's files, with how each was placed.
 	ListLivePathsForWork(ctx context.Context, workID int64) ([]ListLivePathsForWorkRow, error)

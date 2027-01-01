@@ -20,7 +20,7 @@ WHERE a.provider <> '' AND a.entity = 'work' AND a.media_type = sqlc.arg(media_t
   AND (a.builtin = 0 OR NOT EXISTS (SELECT 1 FROM list_alias u WHERE u.entity = a.entity AND u.alias_key = a.alias_key AND u.media_type = a.media_type AND u.builtin = 0));
 
 -- name: ListTitlesByListedName :many
-SELECT a.name_key, a.alias FROM list_alias a
+SELECT a.name_key, a.alias, a.provider, a.external_id FROM list_alias a
 WHERE a.media_type = sqlc.arg(media_type) AND a.entity = 'work' AND a.name_key <> '' AND a.category_id IN (0, sqlc.arg(category_id))
   AND a.name_key IN (SELECT value FROM json_each(sqlc.arg(name_keys)))
   AND (a.builtin = 0 OR NOT EXISTS (SELECT 1 FROM list_alias u WHERE u.entity = a.entity AND u.alias_key = a.alias_key AND u.media_type = a.media_type AND u.builtin = 0));
@@ -39,13 +39,14 @@ SELECT a.entity, a.part_ref, a.alias
 FROM work w
 JOIN list_alias a ON a.media_type = w.media_type AND a.name_key = sqlc.arg(name_key)
 WHERE w.id = sqlc.arg(work_id) AND a.name_key <> '' AND a.entity IN ('work', 'part')
+  AND NOT (a.provider <> '' AND EXISTS (SELECT 1 FROM work_external_id x WHERE x.work_id = w.id AND x.provider = a.provider AND x.external_id <> a.external_id))
   AND (a.category_id = 0 OR EXISTS (SELECT 1 FROM desired_item d WHERE d.work_id = w.id AND d.category_id = a.category_id))
   AND (a.builtin = 0 OR NOT EXISTS (SELECT 1 FROM list_alias u WHERE u.entity = a.entity AND u.alias_key = a.alias_key AND u.media_type = a.media_type AND u.builtin = 0));
 
--- The people a list says go by a name, by their id or by the name the list knows them by.
+-- The music people a list says go by a name, by their id or by the name the list knows them by.
 -- name: ListListedPersonAliases :many
 SELECT a.name, a.provider, a.external_id FROM list_alias a
-WHERE a.entity = 'person' AND a.alias_key = sqlc.arg(alias_key)
+WHERE a.entity = 'person' AND a.alias_key = sqlc.arg(alias_key) AND a.media_type IN ('music', 'any')
   AND (a.builtin = 0 OR NOT EXISTS (SELECT 1 FROM list_alias u WHERE u.entity = a.entity AND u.alias_key = a.alias_key AND u.media_type = a.media_type AND u.builtin = 0));
 
 -- name: FindIdentifiedPeopleByExternalID :many
@@ -70,7 +71,7 @@ FROM person_alias a JOIN person p ON p.id = a.person_id
 WHERE (a.person_id > sqlc.arg(after_person)) OR (a.person_id = sqlc.arg(after_person) AND a.alias > sqlc.arg(after_alias))
 ORDER BY a.person_id, a.alias LIMIT sqlc.arg(page);
 
--- name: ExportWorkIDs :many
+-- name: ListExternalIDsOfWorks :many
 SELECT work_id, provider, external_id FROM work_external_id
 WHERE work_id IN (SELECT value FROM json_each(sqlc.arg(work_ids))) AND provider NOT LIKE 'local:%'
 ORDER BY work_id, provider;

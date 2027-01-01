@@ -22,6 +22,11 @@ Ported are patterns, word lists and test shapes; the program around them is Sola
 - **Release date layouts**: Whisparr `Parser/Parser.cs` and its `ParserTests` at `61176a2` (GPL-3.0), date patterns and studio placements, as shapes for `internal/identify/parseadult/date.go`.
 - **Series title patterns**: Sonarr `Parser/Parser.cs` `ReportTitleRegex` at `47a6448` (GPL-3.0), regenerated into `internal/identify/parsetv/patterns.go`; two guards kept so a release year is no episode number.
 - **Language words and codes**: Radarr (`7060903`) and Sonarr (`47a6448`) `Parser/LanguageParser.cs` (GPL-3.0) into `internal/identify/parsetv/languages.go`; the codes count only behind the year or resolution.
+- **Streaming service tags**: Bazarr `libs/guessit/config/options.json` (guessit, LGPL-3.0), the codes that are no
+  ordinary word, added to the service pattern in `internal/identify/parsetv/claims.go`.
+- **Genre spellings**: beets `beetsplug/lastgenre/aliases.yaml` at `675c129` (MIT) into
+  `internal/media/music/genretree.go`; LazyLibrarian `example.genres.json` at `e606d90` (GPL-3.0) into the book and
+  comic trees. Changed: only spellings of genres the trees already hold.
 - **Quality spellings**: Radarr `Parser/QualityParser.cs` at `7060903` (GPL-3.0), web and Blu-ray alternatives, into `internal/identify/parsetv/claims.go`.
 - **Release groups**: Radarr `Parser/ReleaseGroupParser.cs` at `7060903` (GPL-3.0), the exact and bracketed exception lists, their order and the false endings, into `internal/identify/parsetv/parse.go`; test expectations follow Sonarr's current `ReleaseGroupParserFixture`.
 
@@ -236,7 +241,8 @@ When code is incorporated, record it as:
 - Changed: written as rows of Solarr's alias list format; an imprint given to two publishers is left out.
 - Files: `internal/service/aliaslist/default.csv`.
 
-The other titles in that file are from Wikidata (CC0-1.0).
+Everything else in that file (other titles of films, series and comics, artist and label names, pen names) is from
+Wikidata (CC0-1.0).
 
 ### Volume and chapter words — from Kapowarr and Kavita (GPL-3.0)
 

@@ -10,11 +10,11 @@ import (
 // GenreTree is the genres of books and audiobooks alike, Open Library's subjects, Google's categories and Audible's
 // genres merged; both types share its tags.
 var GenreTree = media.GenreTree{
-	Key: "books", Label: "Books", Version: 1,
+	Key: "books", Label: "Books", Version: 2,
 	Tags: []media.GenreTreeTag{
 		{Name: "Fiction", Children: []media.GenreTreeTag{
 			{Name: "Fantasy", Aliases: []string{"Science Fiction & Fantasy", "Fantasy fiction", "Epic Fantasy", "Urban Fantasy"}},
-			{Name: "Science Fiction", Aliases: []string{"Science Fiction & Fantasy", "Science fiction", "Sci-Fi", "SF"}},
+			{Name: "Science Fiction", Aliases: []string{"Science Fiction & Fantasy", "Science fiction", "Sci-Fi", "SciFi", "SF"}},
 			{Name: "Mystery", Aliases: []string{"Mystery, Thriller & Suspense", "Detective and mystery stories", "Crime fiction", "Crime"}},
 			{Name: "Thriller", Aliases: []string{"Mystery, Thriller & Suspense", "Suspense", "Thrillers"}},
 			{Name: "Horror", Aliases: []string{"Horror fiction", "Horror tales"}},
@@ -26,8 +26,8 @@ var GenreTree = media.GenreTree{
 			{Name: "Short Stories", Aliases: []string{"Short stories"}},
 		}},
 		{Name: "Young Adult", Aliases: []string{"Teen & Young Adult", "Young adult fiction", "Juvenile fiction"}},
-		{Name: "Children's", Aliases: []string{"Children's Audiobooks", "Juvenile literature", "Children's fiction", "Kids"}},
-		{Name: "Comics", Aliases: []string{"Comics & Graphic Novels", "Graphic novels", "Comic books, strips, etc"}},
+		{Name: "Children's", Aliases: []string{"Children's Audiobooks", "Juvenile literature", "Children's fiction", "Kids", "Children", "Children's Books"}},
+		{Name: "Comics", Aliases: []string{"Comics & Graphic Novels", "Graphic novels", "Graphic Novel", "Comic books, strips, etc"}},
 		{Name: "Poetry"},
 		{Name: "Drama", Aliases: []string{"Plays", "Drama & Poetry"}},
 		{Name: "Non-fiction", Aliases: []string{"Nonfiction"}, Children: []media.GenreTreeTag{

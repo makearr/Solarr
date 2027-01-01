@@ -126,3 +126,15 @@ func TestSourceWithoutLinesImpliesStandardDefinition(t *testing.T) {
 		}
 	}
 }
+
+func TestAStreamingServiceTagIsReadInCapitalsOnly(t *testing.T) {
+	for name, want := range map[string]string{
+		"Harbour.Lights.S01E02.1080p.HGTV.WEB-DL.H.264-GRP":  "HGTV",
+		"Harbour.Lights.S01E02.1080p.iQIYI.WEB-DL.H.264-GRP": "iQIYI",
+		"Harbour.Lights.S01E02.The.Syfy.Club.1080p.WEB-DL":   "",
+	} {
+		if got := ParseClaims(name).Service; got != want {
+			t.Errorf("%s: service %q, want %q", name, got, want)
+		}
+	}
+}

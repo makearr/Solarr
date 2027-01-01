@@ -14,8 +14,11 @@ a changed copy. It can be turned off, which removes its names at once; it cannot
 your own (an address, a file or a dump) gives the same alias for the same media type and entity, yours wins and the
 shipped row is ignored.
 
-It holds other titles of comic series (Wikidata, CC0) and comic publisher names and imprints (from Issuarr and Comicarr,
-GPL-3.0; see `ATTRIBUTION.md`). Each row of `internal/service/aliaslist/default.csv` names its source and licence.
+It holds other titles of films, series and comics, other names of music artists and labels and authors' pen names
+(Wikidata, CC0), and comic publisher names and imprints (from Issuarr and Comicarr, GPL-3.0; see `ATTRIBUTION.md`).
+An artist's other name finds the artist of a folder; only `music` and `any` entries of the entity `person` do that.
+A row that names a work by id and by name is not applied to a work of that name that holds another id of the same
+source, and a name two different things share is left out of the row, which then applies by id only. Each row of `internal/service/aliaslist/default.csv` names its source and licence.
 
 ## Labels, studios, publishers and networks
 
