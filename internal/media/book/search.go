@@ -65,6 +65,8 @@ type wanted struct {
 	// position is the book's place in its series, empty when it has none; others are its author's and series' other titles.
 	position string
 	others   []string
+	// series and subtitle may stand in a release name beside the title.
+	series, subtitle string
 	// runtimeMs is an audiobook's length, zero when unknown.
 	runtimeMs int64
 	// preferred are the narrators wanted; rereading is a search for one of them in place of the held reading.
@@ -92,7 +94,7 @@ func (b bookSpec) Wanted(ctx context.Context, item librarydb.DesiredItem, _ int,
 	if err != nil {
 		return wanted{}, false, err
 	}
-	w := wanted{title: basics.Title, aliases: basics.Aliases, position: facts.SeriesPosition}
+	w := wanted{title: basics.Title, aliases: basics.Aliases, position: facts.SeriesPosition, series: facts.Series, subtitle: facts.Subtitle}
 	if s.Format.IsAudio() {
 		w.runtimeMs = basics.RuntimeMs
 	}
@@ -275,7 +277,8 @@ func (w wanted) othersRefused(release works.Release, name string) works.Release 
 	if kind == "" && parsebook.OtherAuthor(name, w.title, w.authorNames()) {
 		kind = "author"
 	}
-	if kind == "" && (parsebook.OtherVolume(name, titles, w.position) || parsebook.NamesSibling(name, titles, w.others, w.authorNames())) {
+	if kind == "" && (parsebook.OtherVolume(name, titles, w.position) || parsebook.NamesSibling(name, titles, w.others, w.authorNames()) ||
+		parsebook.NamesOtherTitle(name, append(titles, w.series, w.subtitle), w.others, w.authorNames())) {
 		kind = "sibling"
 	}
 	if kind != "" {

@@ -105,6 +105,10 @@ the book when it names one of its titles and one of its authors as whole words (
 search-criteria match), and is a file of the format it claims: an M4B release is no ebook. What the name claims (its
 format as the file's extension, an audiobook's bitrate) stands in for the file until it arrives (ADR-39).
 
+A release with a part that is exactly another title of the author ("Author - Other Title - Title") is refused. What may
+stand beside the book is not counted: its series, its subtitle, its alternative titles and parts of them, a year, the
+author's name, and a part followed by a series position ("Series - 02 - Title").
+
 ## Narrators
 
 An audiobook's page has **Narrators**: the recordings Audible lists under its title with who reads each, and a field for

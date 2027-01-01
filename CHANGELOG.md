@@ -4,6 +4,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- A book or audiobook release that names another of the author's titles in a part of its own ("Author - Other Title - Title") is refused; a series, subtitle or series position beside the title is not mistaken for one.
 - The Deutsche Nationalbibliothek is a new source for German-language books and audiobooks, with ISBNs, publishers, translators and narrators. It needs no key; tick it under Settings → Metadata.
 - Audiobooks can have preferred narrators: the book's page lists the recordings and their readers, a release by a chosen one ranks first, and a book you have with another reader is replaced when yours turns up (the old files go to the recycle bin; reverting that import brings them back).
 - A book takes the earliest year of first publication and the fullest description any of its sources has, not the first source's.

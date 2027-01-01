@@ -109,3 +109,56 @@ func siblingWords(name string, titles []string) string {
 	}
 	return " " + titlekey.Fold(spaced, titlekey.Words) + " "
 }
+
+var (
+	// spacedFieldRe splits a name written with spaced dashes, leaving a hyphenated word whole.
+	spacedFieldRe   = regexp.MustCompile(`\s+[-\x{2013}\x{2014}]\s+|\s*[\[\](){};/|"\x{2013}\x{2014}]\s*|(?i:\sby\s)`)
+	positionFieldRe = regexp.MustCompile(`(?i)^\s*(?:(?:book|bk|vol(?:ume)?|band|part|no)\.?\s*|#)?\d{1,3}(?:\.\d)?\s*$`)
+)
+
+// NamesOtherTitle says a field of the name is exactly another title of the author ("Author - Other - Title"). own is what
+// may stand beside the book without being another one: its titles, subtitle and series.
+func NamesOtherTitle(name string, own, others, authors []string) bool {
+	spaced := dotsToSpaces(releasename.Plain(name))
+	split := spacedFieldRe
+	if !strings.Contains(spaced, " - ") {
+		split = fieldRe
+		// A scene name ends in its group, which may read like a title.
+		if found := groupPattern.FindStringIndex(name); found != nil && !strings.Contains(name, " ") {
+			spaced = dotsToSpaces(releasename.Plain(name[:found[0]]))
+		}
+	}
+	another := map[string]bool{}
+	for _, title := range others {
+		another[CleanTitle(bracketPattern.ReplaceAllString(title, " "))] = true
+	}
+	delete(another, "")
+	var mine []string
+	for _, title := range own {
+		if clean := CleanTitle(title); clean != "" {
+			mine = append(mine, " "+clean+" ")
+		}
+		for _, noun := range []string{"series", "saga", "cycle", "chronicles", "trilogy"} {
+			mine = append(mine, " "+CleanTitle(title+" "+noun)+" ")
+		}
+	}
+	fields := split.Split(spaced, -1)
+	for index, field := range fields {
+		clean := CleanTitle(noiseWords.ReplaceAllString(field, " "))
+		if !another[clean] || slices.ContainsFunc(mine, func(title string) bool { return strings.Contains(title, " "+clean+" ") }) {
+			continue
+		}
+		if year, err := strconv.Atoi(clean); err == nil && year >= 1500 && year <= 2100 {
+			continue
+		}
+		// A number after it says it is a series: "Series - 02 - Title".
+		if index+1 < len(fields) && positionFieldRe.MatchString(fields[index+1]) {
+			continue
+		}
+		if slices.ContainsFunc(authors, func(author string) bool { return NamesAuthor(" "+clean+" ", author) }) {
+			continue
+		}
+		return true
+	}
+	return false
+}
