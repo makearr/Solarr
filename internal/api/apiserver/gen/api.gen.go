@@ -7777,10 +7777,16 @@ type ArrImportPreview struct {
 	NamingChanges *[]ArrSettingChange `json:"naming_changes,omitempty"`
 
 	// PartKind What an item brings with it ("albums"); empty for none.
-	PartKind string               `json:"part_kind"`
-	Profiles []ArrPreviewProfile  `json:"profiles"`
-	Roots    []ArrPreviewRoot     `json:"roots"`
-	Settings []ArrPreviewSettings `json:"settings"`
+	PartKind string `json:"part_kind"`
+
+	// PartsExpected How many parts the app says it lists
+	PartsExpected int64 `json:"parts_expected"`
+
+	// PartsPending The parts are not counted yet; ask again without albums_later.
+	PartsPending bool                 `json:"parts_pending"`
+	Profiles     []ArrPreviewProfile  `json:"profiles"`
+	Roots        []ArrPreviewRoot     `json:"roots"`
+	Settings     []ArrPreviewSettings `json:"settings"`
 
 	// Setup What the *Arr's indexers, download clients and import lists would add here; absent when the options ask for none.
 	Setup *ArrPreviewSetup `json:"setup,omitempty"`
@@ -7899,6 +7905,12 @@ type ArrPreviewProfile struct {
 
 	// ProposedProfileId The Solarr profile of the same name; null is the library's.
 	ProposedProfileId *int64 `json:"proposed_profile_id"`
+}
+
+// ArrPreviewProgress defines model for ArrPreviewProgress.
+type ArrPreviewProgress struct {
+	// Listed Entries read of the long list
+	Listed int64 `json:"listed"`
 }
 
 // ArrPreviewRoot defines model for ArrPreviewRoot.
@@ -8062,6 +8074,9 @@ type ArrSettingChange struct {
 type ArrSyncOptions struct {
 	// Albums Which albums, by what the *Arr holds of them.
 	Albums *ArrSyncOptionsAlbums `json:"albums,omitempty"`
+
+	// AlbumsLater For a preview - answer the artists without counting their albums, and say so.
+	AlbumsLater *bool `json:"albums_later,omitempty"`
 
 	// DownloadClients Also add the *Arr's download clients Solarr can use.
 	DownloadClients *bool `json:"download_clients,omitempty"`
@@ -20902,6 +20917,9 @@ type ServerInterface interface {
 	// PreviewArrImport What an import with these options would do, read only (ADR-52's preview). Administrator only.
 	// (POST /arr/instances/{id}/preview)
 	PreviewArrImport(w http.ResponseWriter, r *http.Request, id int64)
+	// GetArrPreviewProgress How far the connection's running preview has read the app's long list. Administrator only.
+	// (GET /arr/instances/{id}/preview/progress)
+	GetArrPreviewProgress(w http.ResponseWriter, r *http.Request, id int64)
 	// GetArrInstanceSyncOptions What a Prowlarr connection keeps in step with Solarr. Administrator only.
 	// (GET /arr/instances/{id}/prowlarr-sync)
 	GetArrInstanceSyncOptions(w http.ResponseWriter, r *http.Request, id int64)
@@ -22974,6 +22992,12 @@ func (_ Unimplemented) UseArrInstanceIndexers(w http.ResponseWriter, r *http.Req
 // PreviewArrImport What an import with these options would do, read only (ADR-52's preview). Administrator only.
 // (POST /arr/instances/{id}/preview)
 func (_ Unimplemented) PreviewArrImport(w http.ResponseWriter, r *http.Request, id int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetArrPreviewProgress How far the connection's running preview has read the app's long list. Administrator only.
+// (GET /arr/instances/{id}/preview/progress)
+func (_ Unimplemented) GetArrPreviewProgress(w http.ResponseWriter, r *http.Request, id int64) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -27372,6 +27396,32 @@ func (siw *ServerInterfaceWrapper) PreviewArrImport(w http.ResponseWriter, r *ht
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.PreviewArrImport(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetArrPreviewProgress operation middleware
+func (siw *ServerInterfaceWrapper) GetArrPreviewProgress(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetArrPreviewProgress(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -46885,6 +46935,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/arr/instances/{id}/preview", wrapper.PreviewArrImport)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/arr/instances/{id}/preview/progress", wrapper.GetArrPreviewProgress)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/arr/instances/{id}/push", wrapper.PushArrMonitoring)

@@ -105,15 +105,23 @@ type PreviewFollow struct {
 	ExcludedSecondaryTypes []string
 }
 
+// ItemsPreviewer is an Importer whose parts take far longer to list than its items, so it can answer the items first.
+type ItemsPreviewer interface {
+	PreviewItems(ctx context.Context, client arrimport.LidarrClient) (PreviewSource, error)
+}
+
 // PreviewSource is what one app gives a preview.
 type PreviewSource struct {
 	ItemKind string
 	// PartKind is what the items' parts are called ("albums"), "" where they have none.
-	PartKind  string
-	MediaType string
-	Items     []PreviewItem
-	Roots     []string
-	Profiles  map[int64]string
+	PartKind string
+	// PartsPending says the parts are not read yet, and PartsExpected how many the app says it will list.
+	PartsPending  bool
+	PartsExpected int64
+	MediaType     string
+	Items         []PreviewItem
+	Roots         []string
+	Profiles      map[int64]string
 	// Follows says, per *Arr follow profile, which release types its items are followed for.
 	Follows  map[int64]PreviewFollow
 	Settings arrimport.MediaManagement

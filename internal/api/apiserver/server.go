@@ -1174,6 +1174,7 @@ func New(config Config) (*Server, error) {
 			secured.Post("/arr/instances/{id}/apikey", wrapped.SetArrInstanceKey)
 			secured.Post("/arr/instances/{id}/sync", wrapped.SyncArrInstance)
 			secured.Post("/arr/instances/{id}/preview", wrapped.PreviewArrImport)
+			secured.Get("/arr/instances/{id}/preview/progress", wrapped.GetArrPreviewProgress)
 			secured.Post("/arr/instances/{id}/push", wrapped.PushArrMonitoring)
 			secured.Get("/arr/instances/{id}/rootfolders", wrapped.ListArrInstanceRootFolders)
 			secured.Get("/arr/instances/{id}/indexers", wrapped.ListArrInstanceIndexers)

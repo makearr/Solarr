@@ -65,12 +65,14 @@ type ArrProgress struct {
 	// reading is how far a run has read a list it takes piece by piece, before the walk begins.
 	reading map[int64][2]int64
 	pushing map[int64]bool
+	// previews is how many entries each connection's preview has read.
+	previews map[int64]int64
 }
 
 // NewArrProgress builds an empty board.
 func NewArrProgress() *ArrProgress {
 	return &ArrProgress{runs: map[int64][2]int64{}, counts: map[int64]library.ArrImportCounts{},
-		reading: map[int64][2]int64{}, pushing: map[int64]bool{}}
+		reading: map[int64][2]int64{}, pushing: map[int64]bool{}, previews: map[int64]int64{}}
 }
 
 func (p *ArrProgress) set(importID, done, total int64) {
@@ -90,6 +92,33 @@ func (p *ArrProgress) read(importID, done, total int64) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.reading[importID] = [2]int64{max(done, p.reading[importID][0]), total}
+}
+
+func (p *ArrProgress) listed(instanceID int64) {
+	if p == nil {
+		return
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.previews[instanceID]++
+}
+
+func (p *ArrProgress) listedOf(instanceID int64) int64 {
+	if p == nil {
+		return 0
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.previews[instanceID]
+}
+
+func (p *ArrProgress) clearListed(instanceID int64) {
+	if p == nil {
+		return
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	delete(p.previews, instanceID)
 }
 
 // startPush claims a connection for one send at a time.

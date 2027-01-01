@@ -33,6 +33,8 @@ type fakeArrSync struct {
 	lastRootFoldersInstanceID int64
 }
 
+func (f *fakeArrSync) PreviewListed(int64) int64 { return 7 }
+
 func (f *fakeArrSync) Preview(_ context.Context, instanceID int64, options apiserver.ArrSyncOptions) (apiserver.ArrImportPreview, error) {
 	f.lastSyncInstanceID = instanceID
 	f.lastSyncOptions = options
@@ -190,6 +192,7 @@ func TestPreviewArrImport_ReadsTheMappingAndRendersThePreview(t *testing.T) {
 	}
 	wantBody := map[string]any{
 		"item_kind": "series", "part_kind": "",
+		"parts_pending": false, "parts_expected": float64(0),
 		"roots": []any{map[string]any{"path": "/tv", "local_path": "/mnt/tv", "root_folder_id": nil, "library_id": float64(4), "chosen": float64(3),
 			"new": float64(1), "in_library": float64(1), "without_id": float64(1),
 			"parts": float64(0), "parts_new": float64(0), "parts_in_library": float64(0)}},

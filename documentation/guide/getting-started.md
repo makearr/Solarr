@@ -92,7 +92,8 @@ library; Chaptarr, Narratarr and Tdarr have no Solarr connection: point a librar
 
 1. Enter its address and API key.
 2. Press **Preview**. This reads the *Arr and changes nothing. It shows what is new, what is already here, and
-   which Solarr quality profile each of the *Arr's profiles would become.
+   which Solarr quality profile each of the *Arr's profiles would become. Lidarr's artists show within seconds; its
+   albums are counted behind them (minutes on a large collection), and you can import without waiting.
 3. Press **Import**.
 
 Details and options: [arr-import.md](../reference/arr-import.md).

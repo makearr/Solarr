@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -298,7 +299,7 @@ type lidarrWithAlbums struct{}
 
 func (lidarrWithAlbums) RoundTrip(request *http.Request) (*http.Response, error) {
 	body := map[string]string{
-		"/api/v1/artist": `[{"id":5,"artistName":"Orla Fenwick","foreignArtistId":"a","monitored":true,"statistics":{"trackFileCount":1}}]`,
+		"/api/v1/artist": `[{"id":5,"artistName":"Orla Fenwick","foreignArtistId":"a","monitored":true,"statistics":{"trackFileCount":1,"albumCount":2}}]`,
 		"/api/v1/album": `[{"id":8,"artistId":5,"title":"Velvet Quarry","foreignAlbumId":"half","monitored":true,"statistics":{"trackFileCount":1,"totalTrackCount":9}},
 			{"id":9,"artistId":5,"title":"Told Aloud","foreignAlbumId":"spoken","monitored":true,"secondaryTypes":["Audiobook"]}]`,
 	}[request.URL.Path]
@@ -309,6 +310,38 @@ func (lidarrWithAlbums) RoundTrip(request *http.Request) (*http.Response, error)
 		}
 	}
 	return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(body)), Header: http.Header{}}, nil
+}
+
+// The artists are answered without asking for the albums, and a full preview says each album as it is read.
+func TestLidarrImport_PreviewItemsLeavesTheAlbumsForLater(t *testing.T) {
+	wall := clock.NewFakeAtEpoch()
+	var asked []string
+	client := httpx.NewClient(wall, httpx.NewGuard(nil, nil, nil),
+		httpx.NewLimiter(wall, httpx.Config{Defaults: httpx.Limits{}}, httpx.NoJitter),
+		httpx.NewBreaker(wall, httpx.BreakerConfig{FailureThreshold: 100, Cooldown: time.Minute}),
+		httpx.ClientConfig{Provider: "lidarr-test", UserAgent: "test", Transport: noted{lidarrWithAlbums{}, &asked}})
+	read := 0
+	lidarr := arrimport.NewLidarrClient(client, "http://lidarr.local", "key").Counting(func() { read++ })
+	source, err := music.LidarrImport{}.PreviewItems(t.Context(), lidarr)
+	if err != nil {
+		t.Fatalf("PreviewItems: %v", err)
+	}
+	if !source.PartsPending || source.PartsExpected != 2 || len(source.Items) != 1 || source.Items[0].Parts != nil || slices.Contains(asked, "/api/v1/album") || read != 0 {
+		t.Errorf("source = %+v, asked %q, read %d", source, asked, read)
+	}
+	if full, err := (music.LidarrImport{}).Preview(t.Context(), lidarr); err != nil || full.PartsPending || read != 2 {
+		t.Errorf("pending %t, read %d, %v; want both albums counted", full.PartsPending, read, err)
+	}
+}
+
+type noted struct {
+	next  http.RoundTripper
+	asked *[]string
+}
+
+func (n noted) RoundTrip(request *http.Request) (*http.Response, error) {
+	*n.asked = append(*n.asked, request.URL.Path)
+	return n.next.RoundTrip(request)
 }
 
 // lidarrWithRules is lidarrAnswers with a release profile, a scored custom format and a tag on the artist.

@@ -4672,6 +4672,7 @@ const catalogue = {
   "arrSyncOptions.alsoBringInWhatTheArr": "Also bring in what the *Arr does not monitor. These stay unmonitored here.",
   "arrSyncOptions.all2": "All",
   "arrSyncOptions.reading": "Reading {name}…",
+  "arrSyncOptions.countingParts": "Counting {part_kind}: {read} of {total} read. This takes minutes on a large collection; you can import without waiting.",
   "arrSyncOptions.couldNotBeRead": "{name} could not be read.",
   "downloadFolders.unreachable": "unreachable",
   "downloadFolders.stopWatching": "Stop watching {path}",

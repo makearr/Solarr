@@ -1,7 +1,7 @@
 import { addArrFolders } from "@/lib/arrFolders";
 import { t, type MessageKey } from "@/lib/i18n";
 import { useWhenChanged } from "@/lib/useWhenChanged";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Plus, X } from "lucide-react";
 
@@ -73,6 +73,9 @@ export function ArrSyncOptions({
   const [filtersInto, setFiltersInto] = useState<number[]>([]);
   // A preview answers the options it was asked with; any change asks again.
   useWhenChanged([monitored, unmonitored, albums, rewrites, importFolders, libraryId, monitoringOnly], () => setPreview(null));
+  // The running album count, stopped when its options change or the form closes.
+  const counted = useRef<AbortController>(null);
+  useEffect(() => () => counted.current?.abort(), [monitored, unmonitored, albums, rewrites, importFolders, libraryId, monitoringOnly]);
 
   const libraries = useLibraries();
   const folders = useQuery({
@@ -102,19 +105,41 @@ export function ArrSyncOptions({
   // A preview counts the items an add would bring; with none to add there is nothing to count.
   const addsItems = !monitoringOnly && (monitored || unmonitored);
   const nothingChosen = !monitoringOnly && !monitored && !unmonitored && !indexers && !downloadClients && !importLists;
+  const ask = (albumsLater: boolean, signal?: AbortSignal) =>
+    ok(api.POST("/arr/instances/{id}/preview", {
+      params: { path: { id: instance.id } },
+      body: { ...options(), new_folders_library_id: importFolders ? libraryId : undefined, albums_later: albumsLater },
+      signal,
+    }));
+  const counting = useMutation({
+    meta: { handlesErrors: true },
+    mutationFn: (signal: AbortSignal) => ask(false, signal),
+    // The choices made meanwhile stay; only the numbers change.
+    onSuccess: (data, signal) => {
+      if (!signal.aborted) setPreview(data);
+    },
+  });
+  const progress = useQuery({
+    queryKey: ["arr-preview-progress", instance.id],
+    queryFn: () => ok(api.GET("/arr/instances/{id}/preview/progress", { params: { path: { id: instance.id } } })),
+    enabled: counting.isPending && preview?.parts_pending === true,
+    refetchInterval: 2000,
+    gcTime: 0,
+  });
   const previewing = useMutation({
     meta: { handlesErrors: true },
-    mutationFn: () =>
-      ok(api.POST("/arr/instances/{id}/preview", {
-        params: { path: { id: instance.id } },
-        body: { ...options(), new_folders_library_id: importFolders ? libraryId : undefined },
-      })),
+    mutationFn: () => ask(true),
     onSuccess: (data) => {
       setProfiles(Object.fromEntries(data.profiles.map((profile) => [profile.arr_profile_id, profile.proposed_profile_id ?? null])));
       setSettingsInto(data.settings.filter((library) => library.changes.length > 0).map((library) => library.library_id));
       setPreview(data);
       setNamingInto(data.settings.filter((library) => (library.naming_changes ?? []).length > 0).map((library) => library.library_id));
       setFiltersInto(data.settings.filter((library) => (library.filters ?? []).some((filter) => filter.missing.length === 0)).map((library) => library.library_id));
+      if (data.parts_pending) {
+        counted.current?.abort();
+        counted.current = new AbortController();
+        counting.mutate(counted.current.signal);
+      }
     },
   });
 
@@ -264,6 +289,13 @@ export function ArrSyncOptions({
           filtersInto={filtersInto}
           onFiltersInto={setFiltersInto}
         />
+      )}
+      {preview?.parts_pending && (
+        <p role="status" className={counting.isError ? "text-danger" : "text-ink-muted"}>
+          {counting.isError
+            ? ((counting.error as { detail?: string }).detail ?? t("arrSyncOptions.couldNotBeRead", { name: instance.name }))
+            : t("arrSyncOptions.countingParts", { part_kind: preview.part_kind, read: progress.data?.listed ?? 0, total: preview.parts_expected })}
+        </p>
       )}
       <div className="flex items-center gap-2">
         {preview || !addsItems ? (

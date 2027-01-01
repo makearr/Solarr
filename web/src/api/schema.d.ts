@@ -4228,9 +4228,28 @@ export interface paths {
         put?: never;
         /**
          * What an import with these options would do, read only (ADR-52's preview). Administrator only.
-         * @description Reads the instance live and changes nothing. Per root folder of the *Arr: where it is here, the library it belongs to, and how many of the items the options choose are new, already in Solarr (by their MusicBrainz, TheTVDB or TMDB id) or have no id. Per quality profile in use: how many items, and the Solarr profile proposed for it (the one of the same name, else the library's). Per library the import fills: the Media Management settings of the *Arr that differ from the library's File Management. Lidarr is previewed by artist; their albums are read during the import itself.
+         * @description Reads the instance live and changes nothing. Per root folder of the *Arr: where it is here, the library it belongs to, and how many of the items the options choose are new, already in Solarr (by their MusicBrainz, TheTVDB or TMDB id) or have no id. Per quality profile in use: how many items, and the Solarr profile proposed for it (the one of the same name, else the library's). Per library the import fills: the Media Management settings of the *Arr that differ from the library's File Management. Lidarr is previewed by artist with their albums, which take minutes to list on a large instance: with albums_later the artists are answered first.
          */
         post: operations["previewArrImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/arr/instances/{id}/preview/progress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        /** How far the connection's running preview has read the app's long list. Administrator only. */
+        get: operations["getArrPreviewProgress"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -14370,6 +14389,8 @@ export interface components {
              * @default false
              */
             import_lists: boolean;
+            /** @description For a preview - answer the artists without counting their albums, and say so. */
+            albums_later?: boolean;
             /**
              * @description Monitored artists and albums.
              * @default true
@@ -14410,7 +14431,21 @@ export interface components {
              */
             new_folders_library_id?: number;
         };
+        ArrPreviewProgress: {
+            /**
+             * Format: int64
+             * @description Entries read of the long list
+             */
+            listed: number;
+        };
         ArrImportPreview: {
+            /** @description The parts are not counted yet; ask again without albums_later. */
+            parts_pending: boolean;
+            /**
+             * Format: int64
+             * @description How many parts the app says it lists
+             */
+            parts_expected: number;
             /** @description What an item brings with it ("albums"); empty for none. */
             part_kind: string;
             /**
@@ -27081,6 +27116,30 @@ export interface operations {
             409: components["responses"]["Problem"];
             /** @description The instance could not be read. */
             502: components["responses"]["Problem"];
+        };
+    };
+    getArrPreviewProgress: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The count. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArrPreviewProgress"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
         };
     };
     pushArrMonitoring: {

@@ -5835,8 +5835,8 @@ paths:
         belongs to, and how many of the items the options choose are new, already in Solarr (by their MusicBrainz,
         TheTVDB or TMDB id) or have no id. Per quality profile in use: how many items, and the Solarr profile proposed
         for it (the one of the same name, else the library's). Per library the import fills: the Media Management
-        settings of the *Arr that differ from the library's File Management. Lidarr is previewed by artist; their
-        albums are read during the import itself.
+        settings of the *Arr that differ from the library's File Management. Lidarr is previewed by artist with their
+        albums, which take minutes to list on a large instance: with albums_later the artists are answered first.
       requestBody:
         required: false
         content:
@@ -5856,6 +5856,25 @@ paths:
         "502":
           $ref: "#/components/responses/Problem"
           description: The instance could not be read.
+
+  /arr/instances/{id}/preview/progress:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: integer, format: int64 }
+    get:
+      operationId: getArrPreviewProgress
+      tags: [settings]
+      summary: How far the connection's running preview has read the app's long list. Administrator only.
+      responses:
+        "200":
+          description: The count.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ArrPreviewProgress" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
 
   /arr/instances/{id}/push:
     parameters:
@@ -19264,6 +19283,9 @@ components:
           type: boolean
           default: false
           description: Also add the *Arr's TMDb and MDBList import lists, switched off, to new_folders_library_id (else the connection's library).
+        albums_later:
+          type: boolean
+          description: For a preview - answer the artists without counting their albums, and say so.
         monitored: { type: boolean, default: true, description: Monitored artists and albums. }
         unmonitored:
           type: boolean
@@ -19315,10 +19337,18 @@ components:
             The library the *Arr's root folders unknown here will be added to; the preview counts them for it and
             proposes its settings. The import itself places by the folders as they are by then.
 
+    ArrPreviewProgress:
+      type: object
+      required: [listed]
+      properties:
+        listed: { type: integer, format: int64, description: Entries read of the long list, Lidarr's albums. }
+
     ArrImportPreview:
       type: object
-      required: [item_kind, roots, profiles, settings, part_kind]
+      required: [item_kind, roots, profiles, settings, part_kind, parts_pending, parts_expected]
       properties:
+        parts_pending: { type: boolean, description: The parts are not counted yet; ask again without albums_later. }
+        parts_expected: { type: integer, format: int64, description: How many parts the app says it lists, while they are pending. }
         part_kind: { type: string, description: 'What an item brings with it ("albums"); empty for none.' }
         item_kind: { type: string, enum: [artists, series, movies, scenes], description: What the counts count. }
         roots:

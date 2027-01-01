@@ -4,6 +4,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- The Lidarr import preview shows the artists at once and counts the albums behind them, with the number read so far; the import can be started without waiting.
 - An upgrade is searched once the item's own oldest file is old enough; a new episode or track elsewhere in the same work no longer puts it off.
 - **Automatic searching pauses while every download client is full** (its "Downloads at once"), and says so; RSS and manual searches go on.
 - An adult file named "Series - Title" is recognised when the words before the dash are another name the sources give the studio.

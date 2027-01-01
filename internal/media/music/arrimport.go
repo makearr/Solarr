@@ -350,17 +350,34 @@ func (l LidarrImport) monitorArtist(ctx context.Context, run arrmap.Run, categor
 
 // Preview reads Lidarr's artists, each with the albums the import would add with it.
 func (l LidarrImport) Preview(ctx context.Context, client arrimport.LidarrClient) (arrmap.PreviewSource, error) {
+	return l.preview(ctx, client, true)
+}
+
+// PreviewItems implements arrmap.ItemsPreviewer: Lidarr lists the artists in seconds and every album in minutes.
+func (l LidarrImport) PreviewItems(ctx context.Context, client arrimport.LidarrClient) (arrmap.PreviewSource, error) {
+	return l.preview(ctx, client, false)
+}
+
+func (l LidarrImport) preview(ctx context.Context, client arrimport.LidarrClient, withAlbums bool) (arrmap.PreviewSource, error) {
 	source := arrmap.PreviewSource{ItemKind: "artists", PartKind: "albums", MediaType: string(MediaType)}
 	source.Unconverted = arrmap.ReadReleaseRules(ctx, client, l.Logger).Unconverted()
 	artists, err := client.Artists(ctx)
 	if err != nil {
 		return arrmap.PreviewSource{}, err
 	}
-	albums, err := client.AllAlbums(ctx)
-	if err != nil {
-		return arrmap.PreviewSource{}, fmt.Errorf("list albums: %w", err)
+	var parts map[int64][]arrmap.PreviewPart
+	if withAlbums {
+		albums, err := client.AllAlbums(ctx)
+		if err != nil {
+			return arrmap.PreviewSource{}, fmt.Errorf("list albums: %w", err)
+		}
+		parts = previewAlbums(albums)
+	} else {
+		source.PartsPending = true
+		for _, artist := range artists {
+			source.PartsExpected += artist.Statistics.AlbumCount
+		}
 	}
-	parts := previewAlbums(albums)
 	for _, artist := range artists {
 		source.Items = append(source.Items, arrmap.PreviewItem{RootFolder: artist.RootFolderPath, Monitored: artist.Monitored, HasFiles: artist.HasFiles(),
 			ProfileID: artist.QualityProfileID, FollowProfileID: artist.MetadataProfileID, Provider: ProviderArtist, ExternalID: artist.ForeignArtistID, Person: true,

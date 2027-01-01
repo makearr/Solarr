@@ -29,14 +29,21 @@ func (a ArrSync) Preview(ctx context.Context, instanceID int64, options apiserve
 		return apiserver.ArrImportPreview{}, err
 	}
 	client := a.Lidarr(instance.BaseURL, apiKey.Reveal())
-	source, err := a.Importers[instance.App].Preview(ctx, client)
+	a.Progress.clearListed(instanceID)
+	client = client.Counting(func() { a.Progress.listed(instanceID) })
+	importer := a.Importers[instance.App]
+	read := importer.Preview
+	if items, ok := importer.(arrmap.ItemsPreviewer); ok && options.AlbumsLater {
+		read = items.PreviewItems
+	}
+	source, err := read(ctx, client)
 	if err != nil {
 		return apiserver.ArrImportPreview{}, err
 	}
 
 	snapshot := a.Cache.Snapshot()
 	roots := snapshot.RootFolders()
-	preview := apiserver.ArrImportPreview{ItemKind: source.ItemKind, PartKind: source.PartKind, Setup: a.previewSetup(ctx, instance, client, options)}
+	preview := apiserver.ArrImportPreview{ItemKind: source.ItemKind, PartKind: source.PartKind, PartsPending: source.PartsPending, PartsExpected: source.PartsExpected, Setup: a.previewSetup(ctx, instance, client, options)}
 	byPath := map[string]int{}
 	rootFor := func(path string) *apiserver.ArrPreviewRoot {
 		if index, seen := byPath[path]; seen {
@@ -154,6 +161,9 @@ func (a ArrSync) Preview(ctx context.Context, instanceID int64, options apiserve
 	}
 	return preview, nil
 }
+
+// PreviewListed is how many entries the running preview of the connection has read of the app's long list.
+func (a ArrSync) PreviewListed(instanceID int64) int64 { return a.Progress.listedOf(instanceID) }
 
 // choiceOf is the walk's own options, so a preview counts what a run would take.
 func choiceOf(options apiserver.ArrSyncOptions) arrmap.Options {

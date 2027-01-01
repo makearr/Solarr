@@ -53,6 +53,8 @@ type LidarrArtist struct {
 	Tags            []int64 `json:"tags"`
 	Statistics      struct {
 		TrackFileCount int64 `json:"trackFileCount"`
+		// AlbumCount is every album Lidarr lists for the artist.
+		AlbumCount int64 `json:"albumCount"`
 	} `json:"statistics"`
 }
 
@@ -119,6 +121,14 @@ type LidarrClient struct {
 	client  *httpx.Client
 	baseURL string
 	apiKey  string
+	// listed is called for each entry of a long list as it arrives.
+	listed func()
+}
+
+// Counting is the client calling listed for each entry a long list answers, to show how far it is read.
+func (c LidarrClient) Counting(listed func()) LidarrClient {
+	c.listed = listed
+	return c
 }
 
 // NewLidarrClient builds one over an already-configured httpx.Client (its
@@ -333,7 +343,7 @@ func streamList[T any](ctx context.Context, c LidarrClient, path string) ([]T, e
 	}
 	defer func() { _ = response.Body.Close() }()
 	limited := &io.LimitedReader{R: response.Body, N: maxStreamedResponseBytes + 1}
-	list, err := decodeList[T](limited)
+	list, err := decodeList[T](limited, c.listed)
 	if err != nil && limited.N <= 0 {
 		return nil, fmt.Errorf("arrimport: %s: %w (over %d bytes)", path, ErrResponseTooLarge, maxStreamedResponseBytes)
 	}
@@ -343,7 +353,7 @@ func streamList[T any](ctx context.Context, c LidarrClient, path string) ([]T, e
 	return list, nil
 }
 
-func decodeList[T any](body io.Reader) ([]T, error) {
+func decodeList[T any](body io.Reader, listed func()) ([]T, error) {
 	decoder := json.NewDecoder(body)
 	switch start, err := decoder.Token(); {
 	case err != nil:
@@ -360,6 +370,9 @@ func decodeList[T any](body io.Reader) ([]T, error) {
 			return nil, err
 		}
 		list = append(list, entry)
+		if listed != nil {
+			listed()
+		}
 	}
 	// The closing bracket tells a whole list from one the connection cut short.
 	_, err := decoder.Token()

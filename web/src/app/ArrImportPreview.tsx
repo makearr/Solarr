@@ -80,8 +80,8 @@ export function ArrImportPreviewPanel({
           { key: "noid", header: t("arrImportPreview.noId"), align: "right", sortValue: (root) => root.without_id, render: (root) => root.without_id },
           ...(preview.part_kind
             ? [
-                { key: "partsNew", header: t("arrImportPreview.partsNew", { part_kind: preview.part_kind }), align: "right" as const, sortValue: (root: (typeof preview.roots)[number]) => root.parts_new, render: (root: (typeof preview.roots)[number]) => root.parts_new },
-                { key: "partsIn", header: t("arrImportPreview.partsInSolarr", { part_kind: preview.part_kind }), align: "right" as const, sortValue: (root: (typeof preview.roots)[number]) => root.parts_in_library, render: (root: (typeof preview.roots)[number]) => root.parts_in_library },
+                { key: "partsNew", header: t("arrImportPreview.partsNew", { part_kind: preview.part_kind }), align: "right" as const, sortValue: (root: (typeof preview.roots)[number]) => root.parts_new, render: (root: (typeof preview.roots)[number]) => (preview.parts_pending ? "…" : root.parts_new) },
+                { key: "partsIn", header: t("arrImportPreview.partsInSolarr", { part_kind: preview.part_kind }), align: "right" as const, sortValue: (root: (typeof preview.roots)[number]) => root.parts_in_library, render: (root: (typeof preview.roots)[number]) => (preview.parts_pending ? "…" : root.parts_in_library) },
               ]
             : []),
         ]}

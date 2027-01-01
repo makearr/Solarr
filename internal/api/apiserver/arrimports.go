@@ -23,7 +23,9 @@ type ArrSyncOptions struct {
 	// RootFolders and ImportLists also bring the *Arr's own, into NewFoldersLibrary.
 	RootFolders, ImportLists bool
 	// Albums is "all", "missing" (the *Arr lacks a track) or "complete".
-	Albums       string
+	Albums string
+	// AlbumsLater has a preview answer the items without their parts, where listing those takes much longer.
+	AlbumsLater  bool
 	PathRewrites []PathRewrite
 	// ProfileMap gives each *Arr quality profile's items a Solarr profile, nil for the library's; one not listed
 	// takes the Solarr profile of the same name, else the library's.
@@ -51,8 +53,11 @@ type ArrImportPreview struct {
 	ItemKind string
 	// PartKind is what an item brings with it ("albums"), "" for none.
 	PartKind string
-	Roots    []ArrPreviewRoot
-	Profiles []ArrPreviewProfile
+	// PartsPending says the parts are not counted yet, and PartsExpected how many the app says there are.
+	PartsPending  bool
+	PartsExpected int64
+	Roots         []ArrPreviewRoot
+	Profiles      []ArrPreviewProfile
 	// Follows says which release types the followed items take, one entry per *Arr follow profile in use.
 	Follows  []ArrPreviewFollow
 	Settings []ArrPreviewSettings
@@ -188,6 +193,8 @@ type ArrSync interface {
 	Sync(ctx context.Context, instanceID int64, options ArrSyncOptions) (ArrImportRun, error)
 	// Preview reads what Sync would do with options and changes nothing.
 	Preview(ctx context.Context, instanceID int64, options ArrSyncOptions) (ArrImportPreview, error)
+	// PreviewListed is how far the connection's running preview has read the app's long list.
+	PreviewListed(instanceID int64) int64
 	ListImports(ctx context.Context, instanceID int64) ([]ArrImportRun, error)
 	GetImport(ctx context.Context, id, afterItemID int64, limit int) (ArrImportDetail, error)
 	Revert(ctx context.Context, id int64) (ArrImportRevertResult, error)
@@ -301,7 +308,7 @@ func (s *Server) readArrSyncOptions(w http.ResponseWriter, r *http.Request) (Arr
 		s.writeBadEnum(w, "mode", string(gen.ArrSyncOptionsModeAdd), string(gen.ArrSyncOptionsModeMonitoring))
 		return ArrSyncOptions{}, false
 	}
-	options = ArrSyncOptions{Monitored: derefOr(body.Monitored, true), Unmonitored: derefOr(body.Unmonitored, false), Albums: "all"}
+	options = ArrSyncOptions{Monitored: derefOr(body.Monitored, true), Unmonitored: derefOr(body.Unmonitored, false), Albums: "all", AlbumsLater: derefOr(body.AlbumsLater, false)}
 	if body.Albums != nil {
 		if !oneOf(*body.Albums, gen.ArrSyncOptionsAlbumsAll, gen.ArrSyncOptionsAlbumsMissing, gen.ArrSyncOptionsAlbumsComplete) {
 			s.writeBadEnum(w, "albums", "all", "missing", "complete")
@@ -364,9 +371,22 @@ func (s *Server) PreviewArrImport(w http.ResponseWriter, r *http.Request, id int
 	}
 }
 
+// GetArrPreviewProgress answers how far the connection's running preview has read. Administrator only.
+func (s *Server) GetArrPreviewProgress(w http.ResponseWriter, r *http.Request, id int64) {
+	if !s.requireAdministrator(w, r) {
+		return
+	}
+	if s.arrSync == nil {
+		s.unavailable(w, "*Arr import is not available")
+		return
+	}
+	writeJSON(w, s.logger, http.StatusOK, gen.ArrPreviewProgress{Listed: s.arrSync.PreviewListed(id)})
+}
+
 func arrImportPreviewView(preview ArrImportPreview) gen.ArrImportPreview {
 	view := gen.ArrImportPreview{
 		ItemKind: gen.ArrImportPreviewItemKind(preview.ItemKind), PartKind: preview.PartKind,
+		PartsPending: preview.PartsPending, PartsExpected: preview.PartsExpected,
 		Roots: make([]gen.ArrPreviewRoot, len(preview.Roots)), Profiles: make([]gen.ArrPreviewProfile, len(preview.Profiles)),
 		Settings: make([]gen.ArrPreviewSettings, len(preview.Settings)),
 	}
