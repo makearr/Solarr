@@ -281,7 +281,14 @@ func (a ImportSessions) CommitHeldImportUnits(
 	case session.State == library.ImportReverted:
 		return apiserver.ImportPlacementJob{}, apiserver.ErrImportSessionReverted
 	case session.CategoryID == nil && choice.CategoryID == 0:
-		return apiserver.ImportPlacementJob{}, apiserver.ErrImportSessionHasNoCategory
+		units, err := a.Sessions.ListUnits(ctx, sessionID)
+		if err != nil {
+			return apiserver.ImportPlacementJob{}, err
+		}
+		// A Best match import gives each unit its library and the session none.
+		if !slices.ContainsFunc(units, func(unit library.Unit) bool { return unit.CategoryID != nil }) {
+			return apiserver.ImportPlacementJob{}, apiserver.ErrImportSessionHasNoCategory
+		}
 	}
 	return a.enqueuePlacement(ctx, importjob.CommitPayload{SessionID: sessionID, UnitIDs: unitIDs, Choice: choiceOf(choice)})
 }

@@ -5,6 +5,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 ## Unreleased
 
 - **A season is no longer held up by a scene or film of the same name**: when the files are named as episodes, a work of another media type that only shares the title is listed as a weaker suggestion, and neither blocks the import nor takes the season into its own library with Best match.
+- **Units of a Best match import can be imported together** from Review: selecting several no longer answers that the import has no library, each goes to the library it was matched for.
 - Importing by hand onto a file that is already there says so, with its path, instead of "internal error"; a unit that brought nothing is refused in its own media type's words.
 - A download folder holding one video brings its subtitles and extras with it.
 - A unit matched by an earlier correction shows the title it goes to.
