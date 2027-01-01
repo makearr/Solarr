@@ -70,3 +70,5 @@
 {"f": "MultiEpisodeParserFixture", "a": ["Example Show - S01E15-E30 - First Words - Second Words - Third Words HDTV-720p", "Example Show", 1, [15, 16, 17]]}
 {"f": "MultiEpisodeParserFixture", "a": ["Example Show - S01E15-E18 - One Title For The Whole Block HDTV-720p", "Example Show", 1, [15, 16, 17, 18]]}
 {"f": "MultiEpisodeParserFixture", "a": ["Example Show - S01E01-E02 - First Words - Second Words WEBDL-1080p", "Example Show", 1, [1, 2]]}
+{"f": "MultiEpisodeParserFixture", "a": ["Night Shift (S05E06-08 of 24) Copper Lantern", "Night Shift", 5, [6, 7, 8]]}
+{"f": "MultiEpisodeParserFixture", "a": ["Night.Shift.S101E01-E02.Copper.Lantern.1080p.WEB-DL.H.264-Release", "Night Shift", 101, [1, 2]]}

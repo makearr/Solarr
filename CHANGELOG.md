@@ -4,6 +4,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- Series releases numbered as current Sonarr reads them are recognised: three-digit seasons (S101E01-E02, S093E081), "(S05E06-08 of 24)", "S01-S04" and Temporada packs, four-digit anime batches, "31st Jan 2025" dailies and "EP171".
 - More audio languages are read from release names (FRA, GER-DE, JPN, KOR, a trailing VFF, Tamil, Telugu, Persian and others), and a list of subtitle languages no longer counts as audio.
 - More quality spellings are read: MBluRay, UHDBD, UHD2BD, UHDBDRip, "[Bluray1080p]", "Hybrid.WEB.DV", "WEB-DL 4k".
 - Many more release groups are read as Sonarr and Radarr read them (QxR, TAoE, YTS, YIFY, groups with accented names), and words such as "bit" or "Rip" are no longer taken for one.
