@@ -3723,6 +3723,7 @@ const catalogue = {
   "blocklist.blockedByAPerson": "Blocked by a person",
   "blocklist.noLongerAtTheIndexer": "No longer at the indexer",
   "candidateList.bookPack": "Several books in one release, not this book alone",
+  "candidateList.bookSibling": "Another book of the series or author",
   "candidateList.bookSummary": "A summary, study guide or sample, not the book",
   "candidateList.bookAuthor": "By another writer of the same surname",
   "candidateList.bookFragment": "One disc, part or file, not the whole book",

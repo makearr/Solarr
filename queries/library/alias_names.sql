@@ -67,3 +67,12 @@ SELECT DISTINCT alias FROM list_alias
 WHERE media_type = sqlc.arg(media_type) AND entity = 'person' AND name_key = sqlc.arg(name_key) AND name_key <> ''
   AND category_id IN (0, sqlc.arg(category_id))
 ORDER BY alias;
+
+-- The other works of the people credited on a work in a role: a release naming a longer one of them is not this one.
+-- name: ListOtherTitlesOfWorkCredits :many
+SELECT DISTINCT w.canonical_title FROM credit c
+JOIN credit o ON o.person_id = c.person_id AND o.role = c.role
+JOIN work w ON w.id = o.work_id
+WHERE c.work_id = sqlc.arg(work_id) AND c.role = sqlc.arg(role) AND o.work_id <> c.work_id AND w.media_type = sqlc.arg(media_type)
+ORDER BY w.canonical_title
+LIMIT 500;

@@ -60,6 +60,9 @@ type wanted struct {
 	authors []string
 	// pennames are the authors' other names: a release may be filed under one.
 	pennames []string
+	// position is the book's place in its series, empty when it has none; others are its author's other titles.
+	position string
+	others   []string
 	// owned is, for an upgrade, the facts of the file the book has now: a release must strictly beat it.
 	owned *score.Facts
 }
@@ -82,10 +85,13 @@ func (b bookSpec) Wanted(ctx context.Context, item librarydb.DesiredItem, _ int,
 	if err != nil {
 		return wanted{}, false, err
 	}
-	w := wanted{title: basics.Title, aliases: basics.Aliases}
+	w := wanted{title: basics.Title, aliases: basics.Aliases, position: facts.SeriesPosition}
 	if facts.Author != "" && facts.Author != unknownAuthor {
 		w.authors = []string{facts.Author}
 		if w.pennames, err = s.Reader.AuthorAliases(ctx, item.WorkID, item.CategoryID, s.Format.MediaType, RoleAuthor, w.authors); err != nil {
+			return wanted{}, false, err
+		}
+		if w.others, err = s.Reader.OtherTitles(ctx, item.WorkID, s.Format.MediaType, RoleAuthor); err != nil {
 			return wanted{}, false, err
 		}
 	}
@@ -147,8 +153,23 @@ func (b bookSpec) Read(w wanted, raw indexer.RawItem, conn judge.Conn, _ time.Ti
 	if !w.isTheBook(raw.Title) || !b.search.Format.Claims(info) {
 		return works.Release{}, false
 	}
-	return w.othersRefused(works.Release{Facts: ReleaseFacts(b.search.Format, info, raw, conn.Impl), ReleaseGroup: info.ReleaseGroup, Revision: info.Version}, raw.Title), true
+	return w.othersRefused(w.release(b.search.Format, info, raw, conn), raw.Title), true
 }
+
+// release is what a release of the book claims to be; one whose title reads as more than the book's ranks behind.
+func (w wanted) release(format Format, info parsebook.Info, raw indexer.RawItem, conn judge.Conn) works.Release {
+	release := works.Release{Facts: ReleaseFacts(format, info, raw, conn.Impl), ReleaseGroup: info.ReleaseGroup, Revision: info.Version}
+	read := func(title string) bool {
+		return slices.ContainsFunc(info.Titles, func(found string) bool { return parsebook.CleanTitle(found) == parsebook.CleanTitle(title) })
+	}
+	if !slices.ContainsFunc(w.spellings(), read) {
+		release.Share = unexplainedShare
+	}
+	return release
+}
+
+// unexplainedShare ranks a release whose title says more than the book's behind one that says just that.
+const unexplainedShare = 0.9
 
 // othersRefused lists a release that is not the book alone as refused, so that a person can see why and still send it.
 func (w wanted) othersRefused(release works.Release, name string) works.Release {
@@ -159,6 +180,9 @@ func (w wanted) othersRefused(release works.Release, name string) works.Release 
 	}
 	if kind == "" && parsebook.OtherAuthor(name, w.title, w.authorNames()) {
 		kind = "author"
+	}
+	if kind == "" && (parsebook.OtherVolume(name, titles, w.position) || parsebook.NamesSibling(name, titles, w.others)) {
+		kind = "sibling"
 	}
 	if kind != "" {
 		release.Plausible = func(decision *model.Decision) {
@@ -176,7 +200,7 @@ func (b bookSpec) ReadFuzzy(w wanted, raw indexer.RawItem, conn judge.Conn, _ ti
 	if !ok || !b.search.Format.Claims(info) || !w.byItsAuthor(raw.Title) {
 		return works.Release{}, "", false
 	}
-	release := works.Release{Facts: ReleaseFacts(b.search.Format, info, raw, conn.Impl), ReleaseGroup: info.ReleaseGroup, Revision: info.Version}
+	release := w.release(b.search.Format, info, raw, conn)
 	return w.othersRefused(release, raw.Title), "same words written differently: " + name, true
 }
 

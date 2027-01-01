@@ -1278,6 +1278,8 @@ type Querier interface {
 	// Organisations of the kinds with no logo, never asked for one by name, and not those a provider id asks for instead.
 	ListOrganisationsLogoUnaskedByName(ctx context.Context, arg ListOrganisationsLogoUnaskedByNameParams) ([]ListOrganisationsLogoUnaskedByNameRow, error)
 	ListOrganisationsOfWork(ctx context.Context, workID int64) ([]int64, error)
+	// The other works of the people credited on a work in a role: a release naming a longer one of them is not this one.
+	ListOtherTitlesOfWorkCredits(ctx context.Context, arg ListOtherTitlesOfWorkCreditsParams) ([]string, error)
 	ListPackItems(ctx context.Context, packID int64) ([]PackItem, error)
 	// Cursor-paginated by id ascending, the same plain cursor /blocked and
 	// import_unit's own page already use -- pack counts stay small today (one

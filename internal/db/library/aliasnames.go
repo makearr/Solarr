@@ -169,3 +169,12 @@ func (r SeriesReader) AuthorAliases(ctx context.Context, workID, categoryID int6
 	slices.Sort(found)
 	return slices.Compact(found), nil
 }
+
+// OtherTitles are the titles of the other works of a work's credited people in one role.
+func (r SeriesReader) OtherTitles(ctx context.Context, workID int64, mediaType, role string) ([]string, error) {
+	titles, err := librarydb.New(r.store.Read()).ListOtherTitlesOfWorkCredits(ctx, librarydb.ListOtherTitlesOfWorkCreditsParams{WorkID: workID, Role: role, MediaType: mediaType})
+	if err != nil {
+		return nil, fmt.Errorf("library: other titles of the people of work %d: %w", workID, err)
+	}
+	return titles, nil
+}

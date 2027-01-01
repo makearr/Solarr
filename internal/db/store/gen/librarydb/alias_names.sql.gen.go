@@ -382,6 +382,45 @@ func (q *Queries) ListListedAliasesOfWorkCredits(ctx context.Context, arg ListLi
 	return items, nil
 }
 
+const listOtherTitlesOfWorkCredits = `-- name: ListOtherTitlesOfWorkCredits :many
+SELECT DISTINCT w.canonical_title FROM credit c
+JOIN credit o ON o.person_id = c.person_id AND o.role = c.role
+JOIN work w ON w.id = o.work_id
+WHERE c.work_id = ?1 AND c.role = ?2 AND o.work_id <> c.work_id AND w.media_type = ?3
+ORDER BY w.canonical_title
+LIMIT 500
+`
+
+type ListOtherTitlesOfWorkCreditsParams struct {
+	WorkID    int64
+	Role      string
+	MediaType string
+}
+
+// The other works of the people credited on a work in a role: a release naming a longer one of them is not this one.
+func (q *Queries) ListOtherTitlesOfWorkCredits(ctx context.Context, arg ListOtherTitlesOfWorkCreditsParams) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, listOtherTitlesOfWorkCredits, arg.WorkID, arg.Role, arg.MediaType)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var canonical_title string
+		if err := rows.Scan(&canonical_title); err != nil {
+			return nil, err
+		}
+		items = append(items, canonical_title)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const putOffAliasBacklog = `-- name: PutOffAliasBacklog :exec
 UPDATE alias_backlog SET not_before = ? WHERE entity = ? AND entity_id = ?
 `
