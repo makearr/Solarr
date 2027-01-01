@@ -25,6 +25,7 @@ import (
 	"github.com/makearr/Solarr/internal/media/works"
 	"github.com/makearr/Solarr/internal/metadata/skyhook"
 	"github.com/makearr/Solarr/internal/platform/clock"
+	"github.com/makearr/Solarr/internal/platform/filekind"
 	"github.com/makearr/Solarr/internal/platform/httpx"
 	"github.com/makearr/Solarr/internal/platform/keyedlock"
 )
@@ -123,18 +124,19 @@ const ExcludedSeries int64 = -1
 
 // ResolveFolder is the series a folder is: the one held, or the id of the one ENSURE adds; neither lists the candidates.
 // The files' episode numbers settle a title listed twice; named holds the ids of the folder's tvshow.nfo, which an id in its name outranks.
-func (c Resolver) ResolveFolder(ctx context.Context, categoryID int64, folder string, relPaths []string, named FolderGuess) (int64, *model.ExternalID, []model.Identification) {
+// judged are all the videos the answer is for, where relPaths, which the lookup reads, are only some of them.
+func (c Resolver) ResolveFolder(ctx context.Context, categoryID int64, folder string, relPaths []string, named FolderGuess, judged ...string) (int64, *model.ExternalID, []model.Identification) {
 	key := strconv.FormatInt(categoryID, 10) + "|" + strings.ToLower(cmp.Or(named.Path, folder))
 	if c.Locks != nil {
 		defer c.Locks.Lock(key)()
 	}
 	if folder == "" {
-		return c.resolveFolder(ctx, categoryID, folder, relPaths, named)
+		return c.resolveFolder(ctx, categoryID, folder, relPaths, named, judged...)
 	}
 	if id, external, known := c.recall(ctx, key); known {
 		return id, external, nil
 	}
-	id, external, candidates := c.resolveFolder(ctx, categoryID, folder, relPaths, named)
+	id, external, candidates := c.resolveFolder(ctx, categoryID, folder, relPaths, named, judged...)
 	// An excluded series is no place to put files, and removing the exclusion must take effect at once.
 	if id > 0 || external != nil {
 		c.Resolved.remember(key, id, external, c.now())
@@ -220,7 +222,7 @@ func (m *FolderMemory) forget(key string) {
 	delete(m.series, key)
 }
 
-func (c Resolver) resolveFolder(ctx context.Context, categoryID int64, folder string, relPaths []string, named FolderGuess) (int64, *model.ExternalID, []model.Identification) {
+func (c Resolver) resolveFolder(ctx context.Context, categoryID int64, folder string, relPaths []string, named FolderGuess, judged ...string) (int64, *model.ExternalID, []model.Identification) {
 	relPath := ""
 	if len(relPaths) > 0 {
 		relPath = relPaths[0]
@@ -281,7 +283,7 @@ func (c Resolver) resolveFolder(ctx context.Context, categoryID int64, folder st
 	offered := fitted(candidates, guess, silent)
 	// A name in another language places when it is one series' alone, every source answered and the episode is in it.
 	if sole, ok := c.refit(ctx, candidates, guess, offered); ok && len(titleMatches(candidates, guess)) == 0 && model.AcceptsFolderMatch(model.FolderLooseMatch, c.Threshold) {
-		if _, unheard := httpx.Unanswered(ctx); !unheard && c.holdsParts(ctx, sole, relPaths) {
+		if _, unheard := httpx.Unanswered(ctx); !unheard && c.holdsParts(ctx, sole, relPaths, judged) {
 			if id, external := c.seriesByIDs(ctx, IDs{TVDB: sole.TVDBID, TMDB: sole.TMDBID}, model.FolderLooseMatch, sole.Title, sole.Year); id != 0 || external != nil {
 				return id, external, nil
 			}
@@ -290,10 +292,20 @@ func (c Resolver) resolveFolder(ctx context.Context, categoryID int64, folder st
 	return 0, nil, offered
 }
 
-// holdsParts says the series lists every episode the files are numbered as, and at least one is.
-func (c Resolver) holdsParts(ctx context.Context, candidate Candidate, relPaths []string) bool {
+// holdsParts says the series lists every episode the files are numbered as, and at least one is. Samples, extras and
+// files named as another show than the first do not count.
+func (c Resolver) holdsParts(ctx context.Context, candidate Candidate, relPaths, files []string) bool {
 	if candidate.TVDBID == 0 || c.Service.Skyhook == nil {
 		return false
+	}
+	if len(files) == 0 {
+		files = relPaths
+	}
+	own := ""
+	if len(relPaths) > 0 {
+		if info, ok := parsetv.ParsePath(relPaths[0], c.Clock.Now()); ok {
+			own = parsetv.CleanTitle(info.SeriesTitle)
+		}
 	}
 	show, err := c.Service.Skyhook.Series(ctx, candidate.TVDBID)
 	if err != nil {
@@ -309,9 +321,12 @@ func (c Resolver) holdsParts(ctx context.Context, candidate Candidate, relPaths 
 		}
 	}
 	numbered := 0
-	for _, relPath := range relPaths {
+	for _, relPath := range files {
 		info, ok := parsetv.ParsePath(relPath, c.Clock.Now())
-		if !ok || info.Special {
+		if !ok || info.Special || !filekind.IsFeature(relPath) {
+			continue
+		}
+		if title := parsetv.CleanTitle(info.SeriesTitle); title != "" && own != "" && title != own {
 			continue
 		}
 		for _, number := range info.EpisodeNumbers {

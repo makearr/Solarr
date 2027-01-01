@@ -84,6 +84,14 @@ func (m Matcher) unitsOfOneShow(request batch.MatchRequest) map[int]*sharedShow 
 	return shows
 }
 
+func relPathsOf(media []inspect.File) []string {
+	out := make([]string, len(media))
+	for i, file := range media {
+		out[i] = file.RelPath
+	}
+	return out
+}
+
 func compareBase(a, b string) int {
 	return slices.Compare([]string{path.Base(a), a}, []string{path.Base(b), b})
 }

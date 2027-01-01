@@ -90,7 +90,7 @@ func (m Matcher) MatchUnits(ctx context.Context, request batch.MatchRequest) []b
 		relPaths, media := []string{firstMedia(unit)}, unit.Media
 		resolve := func(ctx context.Context) resolvedShow {
 			named.Runtime = typicalRuntime(request, media)
-			id, external, candidates := resolver.ResolveFolder(ctx, request.CategoryID, folder, relPaths, named)
+			id, external, candidates := resolver.ResolveFolder(ctx, request.CategoryID, folder, relPaths, named, relPathsOf(media)...)
 			return resolvedShow{id: id, external: external, candidates: candidates}
 		}
 		var found resolvedShow

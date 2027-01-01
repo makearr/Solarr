@@ -7,7 +7,10 @@ import (
 	"testing"
 
 	"github.com/makearr/Solarr/internal/db/library"
+	"github.com/makearr/Solarr/internal/importing/batch"
+	"github.com/makearr/Solarr/internal/importing/inspect"
 	"github.com/makearr/Solarr/internal/media/tv"
+	"github.com/makearr/Solarr/internal/platform/fsx"
 	"github.com/makearr/Solarr/internal/platform/httpx"
 )
 
@@ -54,5 +57,43 @@ func TestAFolderInAnotherLanguageIsPlacedWhenTheEpisodeIsThere(t *testing.T) {
 	later, _ := httpx.Listen(t.Context())
 	if resolve(later, held) {
 		t.Error("placed although a source fell silent while the names were asked")
+	}
+}
+
+// A download folder is judged by all its episodes: one the series does not list keeps it in Review, samples and extras do not.
+func TestADownloadInAnotherLanguageIsJudgedByEveryEpisode(t *testing.T) {
+	show := fixtureSkyhook()
+	show.Title = "The Quiet Harbour"
+	service, opened := newService(t, anyName{noSearchSkyhook{series: show}}, fakeTVmaze{err: errors.New("down")})
+	service.TMDB = harbourTitles{}
+	reader := library.NewSeriesReader(opened)
+	matcher := tv.NewMatcher(tv.Matcher{
+		Resolver: tv.Resolver{Service: service, Reader: reader, Clock: service.Clock, DefaultProfileID: 1, Categories: categories{}, Logger: slog.Default()},
+		FS:       fsx.NewMem(service.Clock), Clock: service.Clock, Reader: reader,
+	})
+	episode := func(name string) string { return "Der stille Hafen - " + name + ".mkv" }
+	for label, c := range map[string]struct {
+		units  [][]string
+		placed []bool
+	}{
+		"one folder, all listed":                {[][]string{{episode("S01E01"), episode("S01E02")}}, []bool{true}},
+		"one folder, a later episode unlisted":  {[][]string{{episode("S01E01"), episode("S01E09")}}, []bool{false}},
+		"one unit a file, a later one unlisted": {[][]string{{episode("S01E01")}, {episode("S01E09")}}, []bool{false, false}},
+		"a sample and an extra are not judged":  {[][]string{{episode("S01E01"), "Sample/" + episode("S01E09"), "Extras/" + episode("S01E08")}}, []bool{true}},
+		"another show's file is not judged":     {[][]string{{episode("S01E01"), "Unrelated Show - S01E09.mkv"}}, []bool{true}},
+	} {
+		request := batch.MatchRequest{CategoryID: 3, SourcePath: "/downloads/Der stille Hafen"}
+		for _, files := range c.units {
+			var unit inspect.Unit
+			for _, file := range files {
+				unit.Media = append(unit.Media, inspect.File{RelPath: file})
+			}
+			request.Units = append(request.Units, unit)
+		}
+		for i, match := range matcher.MatchUnits(t.Context(), request) {
+			if placed := match.External != nil; placed != c.placed[i] {
+				t.Errorf("%s: unit %d placed %t, want %t", label, i, placed, c.placed[i])
+			}
+		}
 	}
 }
