@@ -42,7 +42,7 @@ func TestASeriesTheLibraryLacksIsFoundByAListedName(t *testing.T) {
 
 type listedInParts struct{ onlyUnderItsEnglishName }
 
-func (listedInParts) Series(ctx context.Context, id int) (comicvine.Series, error) {
+func (listedInParts) Series(_ context.Context, id int) (comicvine.Series, error) {
 	return comicvine.Series{ID: id, Name: "Song of the Beast", StartYear: 2012, IssueCount: 3}, nil
 }
 

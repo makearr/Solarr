@@ -213,12 +213,12 @@ func TestAnAccountAsksPastTheAnonymousHourlyBudget(t *testing.T) {
 }
 
 func TestARefusedAccountFallsBackToAnonymousAndThePingSaysSo(t *testing.T) {
-	client, web, fake := newClient("reader:wrong")
+	client, web, _ := newClient("reader:wrong")
 	web.password = "secret"
 	if err := client.Ping(t.Context()); !errors.Is(err, gcd.ErrRefused) {
 		t.Fatalf("ping = %v", err)
 	}
-	client, web, fake = newClient("reader:wrong")
+	client, web, fake := newClient("reader:wrong")
 	web.password = "secret"
 	for range 2 {
 		if _, _, err := client.RankedSeries(person(t.Context()), "Night Harbor", 1); err != nil {
