@@ -43,6 +43,18 @@ func organisationByAlias(ctx context.Context, queries *librarydb.Queries, kind, 
 	return ids[0], true, nil
 }
 
+// StudioAlsoKnownAs is the one studio known by the name beside its own, "" when none or several are.
+func (r SeriesReader) StudioAlsoKnownAs(ctx context.Context, name string) (string, error) {
+	names, err := librarydb.New(r.store.Read()).FindOrganisationNamesByAlias(ctx, librarydb.FindOrganisationNamesByAliasParams{Kind: "studio", AliasKey: AliasKey(name)})
+	if err != nil {
+		return "", fmt.Errorf("library: studio also known as: %w", err)
+	}
+	if len(names) != 1 {
+		return "", nil
+	}
+	return names[0], nil
+}
+
 // SetAliases replaces what source says a collection is also called.
 func (f Franchises) SetAliases(ctx context.Context, id int64, name, source string, aliases []FranchiseAlias) error {
 	err := f.store.Write(ctx, store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {

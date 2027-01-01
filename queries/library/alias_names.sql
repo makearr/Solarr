@@ -7,6 +7,12 @@ JOIN organisation o ON o.id = a.organisation_id
 WHERE o.kind = ? AND a.alias_key = ?
 ORDER BY o.id LIMIT 2;
 
+-- name: FindOrganisationNamesByAlias :many
+SELECT DISTINCT o.name FROM organisation_alias a
+JOIN organisation o ON o.id = a.organisation_id
+WHERE o.kind = ? AND a.alias_key = ?
+ORDER BY o.name LIMIT 2;
+
 -- name: AddCollectionAlias :exec
 INSERT OR IGNORE INTO collection_alias (collection_id, alias, language, source) VALUES (?, ?, ?, ?);
 

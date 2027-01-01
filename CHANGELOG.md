@@ -4,6 +4,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- An adult file named "Series - Title" is recognised when the words before the dash are another name the sources give the studio.
 - A series' original name from TMDB is kept also when TMDB lists it under another title or year, so a search and a scan find it by that name.
 - **A series named in another language is placed by itself** when it is the only series called so, every metadata source answered and it has the episode the files name.
 - **Audio without tags is recognised faster**: up to ten fingerprints go to AcoustID in one request instead of one each.

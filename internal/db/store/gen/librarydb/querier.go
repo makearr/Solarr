@@ -620,6 +620,7 @@ type Querier interface {
 	// The cheap identity check an incremental scan runs before reading a file.
 	FindMediaObjectsByQuickHash(ctx context.Context, quickHash string) ([]MediaObject, error)
 	FindOrganisationByName(ctx context.Context, arg FindOrganisationByNameParams) (Organisation, error)
+	FindOrganisationNamesByAlias(ctx context.Context, arg FindOrganisationNamesByAliasParams) ([]string, error)
 	FindOrganisationsByAlias(ctx context.Context, arg FindOrganisationsByAliasParams) ([]int64, error)
 	// Anime absolute numbering: episode 137 of a series resolves to the part that
 	// aired numbers do not name (ADR-41). Scoped to the work, or two series collide.

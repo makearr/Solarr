@@ -94,6 +94,7 @@ func (r Resolver) ResolveKnown(ctx context.Context, categoryID int64, info parse
 	if r.Locks != nil {
 		defer r.Locks.Lock(strconv.FormatInt(categoryID, 10) + "|" + NameKey(info.Studio) + "|" + NameKey(info.Title) + "|" + info.Date + "|" + oshash)()
 	}
+	info.PrefixStudio = r.prefixStudio(ctx, info.Title)
 	exact := exactPhash(phash)
 	if scene, found := sceneOfHash(known[oshash], info, r.Threshold); found {
 		if phashContradicts(scene, exact) {
@@ -301,6 +302,19 @@ func (r Resolver) EnsureWork(ctx context.Context, categoryID int64, external mod
 	return result.WorkID, result.Created, nil
 }
 
+// prefixStudio is the studio whose other name stands before the dash of "Series - Title".
+func (r Resolver) prefixStudio(ctx context.Context, title string) string {
+	head, _, found := strings.Cut(title, " - ")
+	if !found || studioKey(head) == "" {
+		return ""
+	}
+	name, err := r.Service.Reader.StudioAlsoKnownAs(ctx, head)
+	if err != nil {
+		r.warn("studio alias", head, err)
+	}
+	return name
+}
+
 // ofNamedStudio reads "Studio - Title" as that studio's title when a candidate is of that studio, and asks only its scenes.
 func ofNamedStudio(candidates []Candidate, info parseadult.Info) (parseadult.Info, []Candidate) {
 	head, rest, found := strings.Cut(info.Title, " - ")
@@ -309,7 +323,13 @@ func ofNamedStudio(candidates []Candidate, info parseadult.Info) (parseadult.Inf
 	if !found || named || studioKey(head) == "" {
 		return info, candidates
 	}
-	own := slices.DeleteFunc(slices.Clone(candidates), func(candidate Candidate) bool { return studioKey(candidate.Studio) != studioKey(head) })
+	of := func(studio string) []Candidate {
+		return slices.DeleteFunc(slices.Clone(candidates), func(candidate Candidate) bool { return studioKey(candidate.Studio) != studioKey(studio) })
+	}
+	own := of(head)
+	if len(own) == 0 && info.PrefixStudio != "" {
+		head, own = info.PrefixStudio, of(info.PrefixStudio)
+	}
 	// A name of several of the studio's scenes' performers is who is in it, not which scene it is.
 	features := 0
 	for _, candidate := range own {

@@ -15,9 +15,11 @@ import (
 // Info is what a name says. Date is yyyy-mm-dd when the name has a day, Year when it has only a year.
 type Info struct {
 	Studio string
-	Title  string
-	Date   string
-	Year   int
+	// PrefixStudio is the studio the words before "Series - Title" are also known as; the parser leaves it empty.
+	PrefixStudio string
+	Title        string
+	Date         string
+	Year         int
 	// Words are the name's words after the date in a release name, performers and title together: a release does not
 	// say where one ends.
 	Words string

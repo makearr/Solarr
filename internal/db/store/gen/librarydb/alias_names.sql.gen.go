@@ -79,6 +79,41 @@ func (q *Queries) DropAliasBacklog(ctx context.Context, arg DropAliasBacklogPara
 	return err
 }
 
+const findOrganisationNamesByAlias = `-- name: FindOrganisationNamesByAlias :many
+SELECT DISTINCT o.name FROM organisation_alias a
+JOIN organisation o ON o.id = a.organisation_id
+WHERE o.kind = ? AND a.alias_key = ?
+ORDER BY o.name LIMIT 2
+`
+
+type FindOrganisationNamesByAliasParams struct {
+	Kind     string
+	AliasKey string
+}
+
+func (q *Queries) FindOrganisationNamesByAlias(ctx context.Context, arg FindOrganisationNamesByAliasParams) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, findOrganisationNamesByAlias, arg.Kind, arg.AliasKey)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			return nil, err
+		}
+		items = append(items, name)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const findOrganisationsByAlias = `-- name: FindOrganisationsByAlias :many
 SELECT DISTINCT o.id FROM organisation_alias a
 JOIN organisation o ON o.id = a.organisation_id
