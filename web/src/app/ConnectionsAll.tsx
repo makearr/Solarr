@@ -122,7 +122,7 @@ export function ConnectionsAll() {
         {filled.map((group) => (
           <section key={group.key} className="flex flex-col gap-2">
             <h2 className="text-sm font-medium">{group.title}</h2>
-            {group.query.error ? <ReadFailed error={group.query.error} /> : null}
+            <ReadFailed error={group.query.error} />
             <ul className="grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(260px,1fr))]">
               {group.items.map(({ key, ...connection }) => (
                 <ConnectionCard key={key} icon={group.icon} {...connection} />

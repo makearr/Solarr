@@ -21,8 +21,8 @@ export function Failed({ error, inline = false, className = "text-xs text-danger
   );
 }
 
-/** A part of a page that could not be read. Nothing for a 403: the part is not the viewer's to see. */
+/** A part of a page that could not be read. Nothing without an error, nor for a 403: the part is not the viewer's to see. */
 export function ReadFailed({ error }: { error: unknown }) {
-  if ((error as { status?: number } | null)?.status === 403) return null;
+  if (error == null || (error as { status?: number }).status === 403) return null;
   return <Failed error={error}>{t("common.readFailed")}</Failed>;
 }

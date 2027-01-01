@@ -112,3 +112,50 @@ describe("the catalogue", () => {
     expect(code).toEqual([]);
   });
 });
+
+const parse = (path: string, text: string) => ts.createSourceFile(path, text, ts.ScriptTarget.ES2022, true, path.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
+
+/** Every message of the catalogue by its key. */
+function messages(): Map<string, string> {
+  const found = new Map<string, string>();
+  const visit = (node: ts.Node) => {
+    if (ts.isPropertyAssignment(node) && ts.isStringLiteral(node.name) && ts.isStringLiteral(node.initializer)) found.set(node.name.text, node.initializer.text);
+    ts.forEachChild(node, visit);
+  };
+  visit(parse("i18n.ts", catalogueSource));
+  return found;
+}
+
+// Calls of t whose values are written out, or left out, and miss a {placeholder} of their text; values built elsewhere cannot be judged.
+function unfilled(path: string, text: string, catalogue: Map<string, string>): string[] {
+  const file = parse(path, text);
+  const found: string[] = [];
+  const visit = (node: ts.Node) => {
+    ts.forEachChild(node, visit);
+    if (!ts.isCallExpression(node) || !ts.isIdentifier(node.expression) || node.expression.text !== "t" || !node.arguments[0]) return;
+    const values = node.arguments[1];
+    if (values && (!ts.isObjectLiteralExpression(values) || values.properties.some(ts.isSpreadAssignment))) return;
+    const given = new Set(values && ts.isObjectLiteralExpression(values) ? values.properties.map((property) => property.name?.getText(file).replace(/["']/g, "")) : []);
+    for (const key of branches(node.arguments[0])) {
+      const missing = [...(catalogue.get(key) ?? "").matchAll(/\{(\w+)[?}]/g)].map((match) => match[1] ?? "").filter((name) => !given.has(name));
+      if (missing.length > 0) found.push(`${key}: ${[...new Set(missing)].join(", ")}`);
+    }
+  };
+  visit(file);
+  return found;
+}
+
+describe("placeholders", () => {
+  it("finds a call that leaves one of its text unfilled", () => {
+    const catalogue = new Map([["a", "{count} {names} read {when}"], ["b", "{count?file|files}"]]);
+    const written = 't("a", { count, when }); t(x ? "b" : "a", { count: 1 }); t("b"); t("a", words); t("a", { ...words });';
+    expect(unfilled("x.ts", written, catalogue)).toEqual(["a: names", "a: names, when", "b: count"]);
+  });
+
+  it("are all filled by every screen", () => {
+    const catalogue = messages();
+    const actual = Object.entries(sources).flatMap(([path, text]) => unfilled(path, text, catalogue).map((one) => `${path.replace("../", "")}: ${one}`));
+    expect(catalogue.size).toBeGreaterThan(1000);
+    expect(actual).toEqual([]);
+  }, 60_000);
+});

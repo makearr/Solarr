@@ -76,8 +76,7 @@ export function Searching() {
   });
 
   if (!searching.data || !priority.data || !schedules.data) {
-    const unread = searching.error ?? priority.error ?? schedules.error;
-    return unread ? <ReadFailed error={unread} /> : null;
+    return <ReadFailed error={searching.error ?? priority.error ?? schedules.error} />;
   }
   return (
     <div className="settings-grid">

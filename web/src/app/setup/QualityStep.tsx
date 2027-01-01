@@ -41,7 +41,7 @@ export function QualityStep({ state, update, onBack, onNext }: { state: WizardSt
         const connection = state.connections.find((one) => one.libraryKey === library.key);
         const reused = library.libraryId !== undefined;
         const options = [
-          ...(connection ? [{ starter: "arr" as Starter, label: t("setup.quality.arr", { app: appTitle(connection.app) }), help: t("setup.quality.arrHelp") }] : []),
+          ...(connection ? [{ starter: "arr" as Starter, label: t("setup.quality.arr", { app: appTitle(connection.app) }), help: t("setup.quality.arrHelp", { app: appTitle(connection.app) }) }] : []),
           ...choices.filter((choice) => starterProfile(profiles.data ?? [], library.mediaType, choice.starter) !== undefined),
           { starter: "keep" as Starter, label: t("setup.quality.keep"), help: t("setup.quality.keepHelp") },
         ];

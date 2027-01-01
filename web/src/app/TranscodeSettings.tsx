@@ -51,7 +51,7 @@ export function TranscodeOverviewTab() {
   const unread = settings.error ?? (sum ? null : summaryError);
   return (
     <div className="flex flex-col gap-6">
-      {unread && <ReadFailed error={unread} />}
+      <ReadFailed error={unread} />
       <Card
         title={t("transcode.title")}
         help={t("transcode.help")}

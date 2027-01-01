@@ -4,7 +4,7 @@ import { useNavigate, useSearch } from "@tanstack/react-router";
 
 import { API_PREFIX, api, ok } from "@/api/client";
 import type { components } from "@/api/schema";
-import { t, tOr } from "@/lib/i18n";
+import { plural, t, tOr } from "@/lib/i18n";
 import { useCategories } from "@/lib/resources";
 import { Button } from "@/ui/Button";
 import { ReadFailed } from "@/ui/Failed";
@@ -111,11 +111,11 @@ function Outcome({ list }: { list: AliasList }) {
   return (
     <div className="flex flex-col gap-1 text-xs">
       <span className={list.failure ? "text-danger" : "text-ink-muted"}>
-        {list.failure ? tOr(`aliases.failure.${list.failure}`, list.failure) : when ? t("aliases.read", { count: list.entries, when }) : t("aliases.notRead")}
+        {list.failure ? tOr(`aliases.failure.${list.failure}`, list.failure) : when ? t("aliases.read", { count: list.entries, names: plural(list.entries, "name", "names"), when }) : t("aliases.notRead")}
       </span>
       {list.skipped > 0 && (
         <details>
-          <summary className="cursor-pointer text-warn">{t("aliases.skipped", { count: list.skipped })}</summary>
+          <summary className="cursor-pointer text-warn">{t("aliases.skipped", { count: list.skipped, lines: plural(list.skipped, "line", "lines") })}</summary>
           <ul className="pl-4 text-ink-muted">
             {list.problems.map((problem) => (
               <li key={problem.line}>{t("aliases.problemLine", { line: problem.line, problem: tOr(`aliases.problem.${problem.code}`, problem.code) })}</li>
