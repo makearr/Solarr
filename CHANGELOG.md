@@ -4,6 +4,8 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- A Best match import and a library scan ask only libraries that hold video about a video file: it is no longer searched as an audiobook, ebook or comic, or in a music library without music videos. That is faster and sends the file name to fewer services.
+- The quality step of the setup assistant shows the name of the program you come from instead of a literal "{app}".
 - Importing a folder with loose files and archives takes both: a single archive no longer hides the books, comics and other files lying beside it. A file that is also inside an archive is imported once, and an archive that cannot be opened is listed with the reason while the others are imported.
 - A download folder holding two different films, scenes or ebooks is imported as two: it is no longer taken for whichever file is largest. Samples, extras, disc parts and other editions stay together.
 - A file named by a bare number ("07.mkv") outside a season folder is no longer assumed to be episode 7 across all seasons of a series that has several and is not anime: the other files beside it or its length pick the season, else it waits in Review with the choices.

@@ -32,6 +32,9 @@ type handedUnit struct {
 	files      int
 }
 
+// HoldsVideo makes the fakes video types, as the ones they stand for are.
+func (f *fittingImporter) HoldsVideo(int64) bool { return true }
+
 func (f *fittingImporter) Fit(unit inspect.Unit) float64 {
 	var fit float64
 	for _, file := range unit.Media {
@@ -176,6 +179,8 @@ type unidentifyingImporter struct {
 	confidence float64
 }
 
+func (u *unidentifyingImporter) HoldsVideo(int64) bool { return true }
+
 func (u *unidentifyingImporter) Fit(unit inspect.Unit) float64 { return u.fitting.Fit(unit) }
 
 func (u *unidentifyingImporter) MediaSizeFloorBytes() int64 { return u.fitting.floor }
@@ -203,6 +208,8 @@ type judgingImporter struct {
 	places           bool
 	askedAt          []float64
 }
+
+func (u *judgingImporter) HoldsVideo(int64) bool { return true }
 
 func (u *judgingImporter) Fit(unit inspect.Unit) float64 { return u.fitting.Fit(unit) }
 

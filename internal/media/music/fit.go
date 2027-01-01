@@ -10,7 +10,19 @@ import (
 	"github.com/makearr/Solarr/internal/platform/filekind"
 )
 
-var _ batch.Fitter = Importer{}
+var (
+	_ batch.Fitter      = Importer{}
+	_ batch.VideoHolder = Importer{}
+)
+
+// HoldsVideo implements batch.VideoHolder: only a library that switched music videos on, as the video kinds have.
+func (i Importer) HoldsVideo(categoryID int64) bool {
+	if i.config.Categories == nil {
+		return false
+	}
+	category, found := i.config.Categories.Category(categoryID)
+	return found && category.MusicVideos
+}
 
 // Fit implements batch.Fitter: a folder of sound alone is an album, unless an audiobook's own file is among it;
 // a folder of video alone could be a concert film, but a movie library's own guess outranks it and a stub-sized clip is none.

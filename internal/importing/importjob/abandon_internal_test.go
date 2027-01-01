@@ -56,6 +56,8 @@ type typedImporter struct {
 	err       error
 }
 
+func (typedImporter) HoldsVideo(int64) bool { return true }
+
 func (i typedImporter) Fit(unit inspect.Unit) float64 {
 	if path.Ext(unit.Media[0].RelPath) == i.extension {
 		return 0.9

@@ -6,7 +6,13 @@ import (
 	"github.com/makearr/Solarr/internal/importing/inspect"
 )
 
-var _ batch.Fitter = Importer{}
+var (
+	_ batch.Fitter      = Importer{}
+	_ batch.VideoHolder = Importer{}
+)
+
+// HoldsVideo implements batch.VideoHolder: an episode is video.
+func (Importer) HoldsVideo(int64) bool { return true }
 
 // Fit implements batch.Fitter: a video named as an episode is one; any other video only when nothing else takes it.
 func (i Importer) Fit(unit inspect.Unit) float64 {

@@ -642,6 +642,12 @@ type Fitter interface {
 	Fit(unit inspect.Unit) float64
 }
 
+// VideoHolder is an Importer whose libraries can hold video (ADR-23); a Best match asks no other type about a video.
+type VideoHolder interface {
+	// HoldsVideo says the library takes video; a type without this takes none.
+	HoldsVideo(categoryID int64) bool
+}
+
 // Screener is an Importer whose type claims units before another type commits them (ADR-23): Screen answers why a unit
 // is this type's, "" when it is not. categoryID is the library of this type that would take it.
 type Screener interface {

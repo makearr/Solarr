@@ -19,7 +19,8 @@ out what is in it. Every import can be **reverted** from its session.
 ## Best match (🟡)
 
 With no library chosen, each folder goes to a library of the kind of media its files are, read from the files
-alone before anything is looked up:
+alone before anything is looked up. A video alone is offered, here and as a second reading, only to libraries that hold
+video (film, series, scene, and a music library with music videos on), so its name is sent to no other provider:
 
 | Files | Goes to |
 |---|---|

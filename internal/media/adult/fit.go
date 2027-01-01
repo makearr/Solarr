@@ -15,12 +15,16 @@ import (
 )
 
 var (
-	_ batch.Fitter   = Importer{}
-	_ batch.Screener = Importer{}
+	_ batch.Fitter      = Importer{}
+	_ batch.Screener    = Importer{}
+	_ batch.VideoHolder = Importer{}
 )
 
 // adultMarker is the token a scene release names itself with.
 var adultMarker = regexp.MustCompile(`(?i)(?:^|[-._ \[(])XXX(?:$|[-._ \])])`)
+
+// HoldsVideo implements batch.VideoHolder: scenes and films are video.
+func (Importer) HoldsVideo(int64) bool { return true }
 
 // Fit implements batch.Fitter: a video whose name says XXX is a scene, one named by its day as a scene is likely one,
 // and no other video is taken for one.

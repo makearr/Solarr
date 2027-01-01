@@ -9,6 +9,7 @@ import (
 
 	importbatch "github.com/makearr/Solarr/internal/importing/batch"
 	"github.com/makearr/Solarr/internal/importing/inspect"
+	"github.com/makearr/Solarr/internal/platform/filekind"
 )
 
 // Library is one library a Best match import may route a unit to (documentation/guide/importing.md).
@@ -49,11 +50,12 @@ func (j *Job) routeBySession(categoryID *int64, batch []inspect.Unit) []routed {
 		if len(members) < 2 {
 			continue
 		}
-		fitting, tied := j.bestFit(members, unit)
+		holding := holding(j.importers, members, unit)
+		fitting, tied := j.bestFit(holding, unit)
 		if fitting == "" || tied || fitting == mediaType {
 			continue
 		}
-		memberID := chooseLibrary(members, fitting)
+		memberID := chooseLibrary(holding, fitting)
 		fitter := j.importers[fitting]
 		routes[i] = routed{unit: narrowFor(fitter, unit), own: &memberID, category: &memberID, mediaType: fitting, importer: fitter}
 	}
@@ -90,7 +92,8 @@ func (j *Job) membersOf(categoryID *int64) []Library {
 func (j *Job) routeByFit(libraries []Library, batch []inspect.Unit) []routed {
 	routes := make([]routed, len(batch))
 	for i, unit := range batch {
-		mediaType, tied := j.bestFit(libraries, unit)
+		holding := holding(j.importers, libraries, unit)
+		mediaType, tied := j.bestFit(holding, unit)
 		switch {
 		case tied:
 			routes[i] = j.routeBySession(nil, []inspect.Unit{unit})[0]
@@ -98,9 +101,9 @@ func (j *Job) routeByFit(libraries []Library, batch []inspect.Unit) []routed {
 				routes[i].skip = importbatch.ReasonNoLibraryFits
 			}
 		case mediaType == "":
-			routes[i] = routed{unit: unit, mediaType: j.unassigned, skip: j.whyNoneFits(libraries, unit)}
+			routes[i] = routed{unit: unit, mediaType: j.unassigned, skip: j.whyNoneFits(holding, unit)}
 		default:
-			categoryID := chooseLibrary(libraries, mediaType)
+			categoryID := chooseLibrary(holding, mediaType)
 			importer := j.importers[mediaType]
 			routes[i] = routed{
 				unit: narrowFor(importer, unit), own: &categoryID, category: &categoryID, mediaType: mediaType, importer: importer,
@@ -138,6 +141,19 @@ func (j *Job) bestFit(libraries []Library, unit inspect.Unit) (mediaType string,
 		}
 	}
 	return mediaType, tied
+}
+
+// holding is the libraries a unit may be asked of: all of them, but for video alone only those that can hold video, so
+// no provider that cannot have it learns the file's name.
+func holding(importers map[string]importbatch.Importer, libraries []Library, unit inspect.Unit) []Library {
+	notVideo := func(file inspect.File) bool { return filekind.Of(file.RelPath) != filekind.Video }
+	if len(unit.Media) == 0 || slices.ContainsFunc(unit.Media, notVideo) {
+		return libraries
+	}
+	return slices.DeleteFunc(slices.Clone(libraries), func(library Library) bool {
+		holder, ok := importers[library.MediaType].(importbatch.VideoHolder)
+		return !ok || !holder.HoldsVideo(library.CategoryID)
+	})
 }
 
 // whyNoneFits tells a unit that is only too small for its type from one no library's type takes.
@@ -251,6 +267,7 @@ const (
 
 // fallbacks are the other types that could take a unit its first type held weakly, best fit first, then the libraries' order;
 // a type claiming it only loosely (a series for any video) is asked too, since no loose match clears secondOpinionFloor.
+// A video alone is offered only to libraries that hold video.
 func fallbacks(importers map[string]importbatch.Importer, libraries []Library, unit inspect.Unit, tried string, limit int) []routed {
 	type option struct {
 		route routed
@@ -258,6 +275,7 @@ func fallbacks(importers map[string]importbatch.Importer, libraries []Library, u
 	}
 	var options []option
 	var seen []string
+	libraries = holding(importers, libraries, unit)
 	for _, library := range libraries {
 		if library.MediaType == tried || slices.Contains(seen, library.MediaType) {
 			continue

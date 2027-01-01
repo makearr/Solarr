@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/makearr/Solarr/internal/db/library"
+	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/platform/mediatool"
 
 	"github.com/makearr/Solarr/internal/importing/batch"
@@ -68,5 +69,17 @@ func TestImporter_ImportBatch_AVideoUnitIsHeldNotMatchedAsAnAlbum(t *testing.T) 
 	}
 	if len(committer.units) != 0 || result.Placements[0] != nil {
 		t.Errorf("committed %d units, placements %+v; want nothing placed", len(committer.units), result.Placements)
+	}
+}
+
+// A music library holds video only with its music videos switched on.
+func TestImporter_HoldsVideoByTheLibrarysSwitch(t *testing.T) {
+	importer := music.NewImporter(music.ImporterConfig{Categories: fakeCategories{
+		1: settings.Category{ID: 1, MusicVideos: true}, 2: settings.Category{ID: 2},
+	}})
+	for id, want := range map[int64]bool{1: true, 2: false, 3: false} {
+		if got := importer.HoldsVideo(id); got != want {
+			t.Errorf("HoldsVideo(%d) = %t, want %t", id, got, want)
+		}
 	}
 }

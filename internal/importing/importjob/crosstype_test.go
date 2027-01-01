@@ -21,6 +21,8 @@ type leadingImporter struct {
 	off        bool
 }
 
+func (l *leadingImporter) HoldsVideo(int64) bool { return true }
+
 func (l *leadingImporter) Fit(unit inspect.Unit) float64 { return l.fitting.Fit(unit) }
 
 func (l *leadingImporter) MediaSizeFloorBytes() int64 { return l.fitting.floor }
@@ -178,6 +180,8 @@ type judgingReader struct {
 	categoryID int64
 	threshold  float64
 }
+
+func (r *judgingReader) HoldsVideo(int64) bool { return true }
 
 func (r *judgingReader) MatchUnits(_ context.Context, request batch.MatchRequest) []batch.UnitMatch {
 	r.categoryID, r.threshold = request.CategoryID, request.Threshold
