@@ -38,3 +38,20 @@ func TestRead_RefusesWhatIsNotTheBookAlone(t *testing.T) {
 		}
 	}
 }
+
+func TestRead_RefusesAnAudiobookTooSmallForItsLength(t *testing.T) {
+	w := wanted{title: "Ember Roads", authors: []string{"Mara Quell"}, runtimeMs: 10 * 3600 * 1000}
+	for size, want := range map[int64]bool{20 << 20: true, 150 << 20: false, 0: false} {
+		release, ok := bookSpec{Search{Format: Audiobook}}.Read(w, indexer.RawItem{Title: "Mara Quell - Ember Roads (m4b)", SizeBytes: size}, judge.Conn{}, time.Time{})
+		if !ok {
+			t.Fatalf("size %d: not read", size)
+		}
+		decision := model.Decision{Outcome: model.OutcomeAccept}
+		if release.Plausible != nil {
+			release.Plausible(&decision)
+		}
+		if got := decision.Outcome == model.OutcomeReject; got != want {
+			t.Errorf("size %d: refused %v, want %v", size, got, want)
+		}
+	}
+}

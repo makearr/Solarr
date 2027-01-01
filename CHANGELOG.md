@@ -4,6 +4,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- An audiobook release far too small for the book's length (a sample or a single part) is listed as refused.
 - A book search also asks for a translated title and one pen name together with the author.
 - Video tracks and video discs of a release are no longer counted as missing tracks of the album.
 - Book and audiobook names joined by hyphens alone (`Author-Title-AUDIOBOOK-WEB-2020-GRP`), a posted file's usenet subject and hyphenated or 10-digit ISBNs are read.

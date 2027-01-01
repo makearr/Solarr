@@ -2,6 +2,7 @@ package book
 
 import (
 	"context"
+	"fmt"
 	"path"
 	"slices"
 	"strings"
@@ -63,6 +64,8 @@ type wanted struct {
 	// position is the book's place in its series, empty when it has none; others are its author's other titles.
 	position string
 	others   []string
+	// runtimeMs is an audiobook's length, zero when unknown.
+	runtimeMs int64
 	// owned is, for an upgrade, the facts of the file the book has now: a release must strictly beat it.
 	owned *score.Facts
 }
@@ -86,6 +89,9 @@ func (b bookSpec) Wanted(ctx context.Context, item librarydb.DesiredItem, _ int,
 		return wanted{}, false, err
 	}
 	w := wanted{title: basics.Title, aliases: basics.Aliases, position: facts.SeriesPosition}
+	if s.Format.IsAudio() {
+		w.runtimeMs = basics.RuntimeMs
+	}
 	if facts.Author != "" && facts.Author != unknownAuthor {
 		w.authors = []string{facts.Author}
 		if w.pennames, err = s.Reader.AuthorAliases(ctx, item.WorkID, item.CategoryID, s.Format.MediaType, RoleAuthor, w.authors); err != nil {
@@ -163,7 +169,7 @@ func (b bookSpec) Read(w wanted, raw indexer.RawItem, conn judge.Conn, _ time.Ti
 	if !w.isTheBook(raw.Title) || !b.search.Format.Claims(info) {
 		return works.Release{}, false
 	}
-	return w.othersRefused(w.release(b.search.Format, info, raw, conn), raw.Title), true
+	return w.refused(w.release(b.search.Format, info, raw, conn), raw), true
 }
 
 // release is what a release of the book claims to be; one whose title reads as more than the book's ranks behind.
@@ -180,6 +186,25 @@ func (w wanted) release(format Format, info parsebook.Info, raw indexer.RawItem,
 
 // unexplainedShare ranks a release whose title says more than the book's behind one that says just that.
 const unexplainedShare = 0.9
+
+// leastAudiobookBitrate is far below what any speech encode uses: a release smaller than this is a sample or one part.
+const leastAudiobookBitrate = 12_000
+
+// refused lists what cannot be the book as refused: another thing under its name, or too small for its length.
+func (w wanted) refused(release works.Release, raw indexer.RawItem) works.Release {
+	release = w.othersRefused(release, raw.Title)
+	if release.Plausible != nil || w.runtimeMs <= 0 || raw.SizeBytes <= 0 || raw.SizeBytes*8*1000/w.runtimeMs >= leastAudiobookBitrate {
+		return release
+	}
+	release.Plausible = func(decision *model.Decision) {
+		decision.Outcome = model.OutcomeReject
+		decision.Rejections = append(decision.Rejections, model.Rejection{
+			Rule: works.RuleImplausibleSize, Field: "audio_bitrate", Wanted: fmt.Sprintf("at least %d kbps", leastAudiobookBitrate/1000),
+			Got: fmt.Sprintf("about %d kbps", raw.SizeBytes*8/w.runtimeMs),
+		})
+	}
+	return release
+}
 
 // othersRefused lists a release that is not the book alone as refused, so that a person can see why and still send it.
 func (w wanted) othersRefused(release works.Release, name string) works.Release {
@@ -211,7 +236,7 @@ func (b bookSpec) ReadFuzzy(w wanted, raw indexer.RawItem, conn judge.Conn, _ ti
 		return works.Release{}, "", false
 	}
 	release := w.release(b.search.Format, info, raw, conn)
-	return w.othersRefused(release, raw.Title), "same words written differently: " + name, true
+	return w.refused(release, raw), "same words written differently: " + name, true
 }
 
 // WiderNames implements works.FuzzySpec.
