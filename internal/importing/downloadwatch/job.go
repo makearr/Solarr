@@ -169,7 +169,8 @@ func (j *Job) watchOne(ctx context.Context, folder settings.DownloadFolder) erro
 		if seen {
 			continue
 		}
-		if !j.settled(source, settledBefore) {
+		// An unfinished file holds the whole entry however old it is: importing the rest would never take it.
+		if !j.settled(source, settledBefore) || inspect.UnfinishedIn(j.config.FS, source, maxSettleEntries) != "" {
 			continue
 		}
 		payload := importjob.Payload{

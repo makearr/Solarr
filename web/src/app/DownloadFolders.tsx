@@ -261,6 +261,9 @@ function DownloadFolderCard({
                     <File aria-hidden className="size-3.5 shrink-0" />
                   )}
                   <span className="truncate font-mono">{entry.name}</span>
+                  {folder.watch && entry.unfinished_file && (
+                    <span className="truncate text-warn">{t("downloadFolders.heldUnfinished", { file: entry.unfinished_file })}</span>
+                  )}
                 </li>
               ))}
             </ul>

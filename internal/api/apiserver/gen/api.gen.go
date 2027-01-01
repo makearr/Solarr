@@ -9374,6 +9374,9 @@ type DownloadFolder struct {
 type DownloadFolderEntry struct {
 	IsDir bool   `json:"is_dir"`
 	Name  string `json:"name"`
+
+	// UnfinishedFile A file in the entry that is still being written (.part, .!qB, .crdownload, ...); a watched folder leaves the whole entry alone until it is gone.
+	UnfinishedFile *string `json:"unfinished_file,omitempty"`
 }
 
 // Downloader defines model for Downloader.

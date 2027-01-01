@@ -93,6 +93,13 @@ A film, episode, book, track or archive lying directly in a watched download fol
 download that is one file. The subtitles named after it (`Film.de.srt` beside `Film.mkv`) go along; the other files of
 the folder are left alone.
 
+## A download that is not finished (🟢)
+
+A watched folder's entry is imported once nothing in it has changed for ten minutes and it holds no file still being
+written (`.part`, `.partial`, `.!qB`, `.!ut`, `.crdownload`, an `.aria2` control file). Such a file holds the whole
+entry, since what is imported once is not looked at again; **Show contents** on the folder says which file it is. Finish
+or delete it.
+
 ## A folder held for review (🟡)
 
 - **Commit anyway** places it as its best match.

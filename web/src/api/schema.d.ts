@@ -10413,6 +10413,8 @@ export interface components {
         DownloadFolderEntry: {
             name: string;
             is_dir: boolean;
+            /** @description A file in the entry that is still being written (.part, .!qB, .crdownload, ...); a watched folder leaves the whole entry alone until it is gone. */
+            unfinished_file?: string;
         };
         /** @description One directory read live for the path picker: what was actually listed, its parent, and its own entries. The listed directory is not always the path asked for -- a partial path lists the nearest real directory above it, filtered by what has been typed so far. */
         PathListing: {

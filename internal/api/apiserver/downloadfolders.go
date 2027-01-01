@@ -4,9 +4,11 @@ import (
 	"database/sql"
 	"errors"
 	"net/http"
+	"path"
 
 	"github.com/makearr/Solarr/internal/api/apiserver/gen"
 	"github.com/makearr/Solarr/internal/db/settings"
+	"github.com/makearr/Solarr/internal/importing/inspect"
 	"github.com/makearr/Solarr/internal/platform/config"
 )
 
@@ -147,6 +149,9 @@ func (s *Server) DeleteDownloadFolder(w http.ResponseWriter, r *http.Request, id
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// maxUnfinishedWalk bounds the look into one entry for a file still being written.
+const maxUnfinishedWalk = 2000
+
 // ListDownloadFolderContents reads a folder's own top-level entries live,
 // every call -- no cache, no comparison against what is already imported
 // (stage 5's own job, not built yet).
@@ -173,6 +178,9 @@ func (s *Server) ListDownloadFolderContents(w http.ResponseWriter, r *http.Reque
 	views := make([]gen.DownloadFolderEntry, len(entries))
 	for index, entry := range entries {
 		views[index] = gen.DownloadFolderEntry{Name: entry.Name, IsDir: entry.IsDir}
+		if held := inspect.UnfinishedIn(s.fsys, path.Join(folder.Path, entry.Name), maxUnfinishedWalk); held != "" {
+			views[index].UnfinishedFile = &held
+		}
 	}
 	writeJSON(w, s.logger, http.StatusOK, views)
 }

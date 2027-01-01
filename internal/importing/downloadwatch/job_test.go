@@ -53,6 +53,9 @@ func TestRun_ImportsEachSettledEntryOnce(t *testing.T) {
 	}
 	write(t, fsys, "/nowhere/An Album/01.flac")
 	write(t, fsys, "/any/Some Film.mkv")
+	// Settled long ago and still not finished: a stalled client's entry waits.
+	write(t, fsys, "/downloads/Stalled Album/01.flac")
+	write(t, fsys, "/downloads/Stalled Album/02.flac.part")
 	fake.Advance(15 * time.Minute)
 	write(t, fsys, "/downloads/Still Writing/01.flac")
 	write(t, fsys, "/downloads/.incomplete/part.flac")

@@ -4,6 +4,7 @@ package rules
 import (
 	"path"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -201,6 +202,15 @@ func MultiPart(file string, siblings []string) *model.Rejection {
 		}
 	}
 	return nil
+}
+
+// unfinishedSuffixes mark a file a client or browser is still writing, or the control file beside it (aria2).
+var unfinishedSuffixes = []string{".part", ".partial", ".!qb", ".!ut", ".crdownload", ".aria2"}
+
+// Unfinished says the file's name marks a download not finished yet.
+func Unfinished(name string) bool {
+	low := strings.ToLower(name)
+	return slices.ContainsFunc(unfinishedSuffixes, func(suffix string) bool { return strings.HasSuffix(low, suffix) })
 }
 
 // WorkingFolders are the prefixes a download client gives a folder it is still unpacking into or has failed.

@@ -15313,6 +15313,11 @@ components:
       properties:
         name: { type: string }
         is_dir: { type: boolean }
+        unfinished_file:
+          type: string
+          description: >-
+            A file in the entry that is still being written (.part, .!qB, .crdownload, ...); a watched folder leaves
+            the whole entry alone until it is gone.
 
     PathListing:
       type: object
