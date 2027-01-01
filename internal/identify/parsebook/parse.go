@@ -36,6 +36,9 @@ type Info struct {
 	EmbeddedISBN bool
 	// NameTitles are the name's own readings, kept when TitleUnbacked: a found book one of them calls by name is backed.
 	NameTitles []string
+	// RuntimeMs is how long the audio files play together, zero when unknown; RuntimePartial: they are one disc of a set.
+	RuntimeMs      int64
+	RuntimePartial bool
 	// Language is the edition the name or the file's metadata says it is in (ISO 639-1); empty when neither says.
 	Language string
 }

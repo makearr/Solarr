@@ -86,6 +86,9 @@ Similarity alone takes a sibling for the wanted record, so these are refused wha
   Wikidata lists, both read at refresh into the `other_titles` field; never during a search.
 - `parsebook.NotTheBook`: packs (also named or counted in de, fr, es, it, nl, pt), fragments, films, books about the
   book and comic adaptations, unless the wanted title says the word itself.
+- Among books of one title and author (`knownOne`): the running time fits, not a synthetic voice, not abridged, then
+  five times the ratings or editions; else the source's first. A running time outside 0.67 to 1.5 times the reading's
+  keeps it below the commit threshold (a lone disc folder only when longer).
 - A book whose title is "Series: Own title" is refused for a name going on differently after the same series.
 - A series release named exactly like another held series belongs to that one.
 - A bracketed scene listing ("[Studio] 2020-05-14 Title") writes the scene's own title, so the date alone is not enough.

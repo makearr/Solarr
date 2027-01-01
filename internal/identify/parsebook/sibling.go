@@ -18,7 +18,7 @@ var (
 	volumeWordRe = regexp.MustCompile(`^(?:book|bk|vol|volume|band)$`)
 	// editionExtras are what a longer title adds without being another book.
 	// countingWords only number or describe a copy.
-	countingWords   = []string{"book", "bk", "vol", "volume", "part", "no", "epub", "mobi", "pdf", "azw3", "ebook", "audiobook", "mp3", "m4b", "paperback", "hardcover", "print"}
+	countingWordRe  = regexp.MustCompile(`^(?:book|bk|vol|volume|part|no|print)$`)
 	seriesBracketRe = regexp.MustCompile(`(?i)[(\[][^)\]]*\b(?:series|saga|cycle|chronicles|book|bk|vol|volume|\d{1,2})\b[^)\]]*[)\]]`)
 	editionExtras   = []string{"a", "an", "anniversary", "annotated", "collectors", "complete", "deluxe", "edition", "expanded", "illustrated", "novel", "revised", "special", "the", "unabridged", "abridged"}
 )
@@ -74,7 +74,7 @@ func NamesSibling(name string, titles, others, authors []string) bool {
 	// A provider's junk entry ("Title Author 1965", "Title Book 1") adds nothing that names another book.
 	saysNothing := func(word string) bool {
 		_, err := strconv.Atoi(word)
-		return err == nil || slices.Contains(authorWords, word) || slices.Contains(countingWords, word)
+		return err == nil || slices.Contains(authorWords, word) || countingWordRe.MatchString(word) || noiseWords.MatchString(word)
 	}
 	return slices.ContainsFunc(others, func(other string) bool {
 		longer := " " + CleanTitle(bracketPattern.ReplaceAllString(other, " ")) + " "

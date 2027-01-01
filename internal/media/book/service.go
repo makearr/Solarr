@@ -593,6 +593,12 @@ type Candidate struct {
 	Traits      media.Traits
 	// Known are the names of the folder that a list says this book goes by.
 	Known []string
+	// Votes is how many the source says rated or published it; Synthetic is a reading by a machine's voice. Both, and
+	// the length, tell apart books of one title and author.
+	Votes      int64
+	Synthetic  bool
+	Abridged   bool
+	RuntimeMin int
 }
 
 // Search finds books by title and, when given, author: an audiobook in Audible's catalog first, a book in Open Library,
@@ -656,7 +662,11 @@ func (s Service) searchOne(ctx context.Context, name, title, author string, limi
 		}
 		for _, product := range products {
 			candidate := Candidate{IDs: IDs{ASIN: product.ASIN}, Title: product.Title, Year: product.Year(), Overview: cleanText(product.Summary), Cover: product.Cover(),
-				Traits: media.Traits{OriginalLanguage: languageCode(product.Language)}}
+				Traits:     media.Traits{OriginalLanguage: languageCode(product.Language)},
+				Votes:      product.Rating.Distribution.Count,
+				Synthetic:  slices.ContainsFunc(product.Narrators, func(narrator audible.Person) bool { return syntheticVoice(narrator.Name) }),
+				Abridged:   strings.EqualFold(product.FormatType, "abridged"),
+				RuntimeMin: product.RuntimeMin}
 			authors, translators := product.Credits()
 			candidate.Author, candidate.CoAuthors, candidate.Translators = first(authors), othersThanFirst(authors), translators
 			candidates = append(candidates, candidate)
@@ -672,7 +682,7 @@ func (s Service) searchOne(ctx context.Context, name, title, author string, limi
 		for _, doc := range docs {
 			found := FromOpenLibrary(openlibrary.Work{}, doc)
 			candidates = append(candidates, Candidate{IDs: IDs{OpenLibrary: doc.WorkID()}, Title: doc.Title, Author: first(doc.AuthorNames), CoAuthors: othersThanFirst(doc.AuthorNames),
-				Year: doc.FirstPublishYear, Cover: openlibrary.CoverURL(doc.CoverID), Traits: media.Traits{Genres: found.Genres, OriginalLanguage: found.Language}})
+				Year: doc.FirstPublishYear, Votes: int64(doc.EditionCount) + doc.RatingsCount, Cover: openlibrary.CoverURL(doc.CoverID), Traits: media.Traits{Genres: found.Genres, OriginalLanguage: found.Language}})
 		}
 	case settings.BookSourceGoogleBooks:
 		if s.GoogleBooks == nil {
