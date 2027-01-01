@@ -20,15 +20,18 @@ import (
 )
 
 type fakeScene struct {
-	mappings []thexem.Mapping
-	names    []string
-	err      error
+	mappings    []thexem.Mapping
+	names       []string
+	seasonNames []thexem.SeasonName
+	err         error
 }
 
 func (f *fakeScene) Mappings(context.Context, int64) ([]thexem.Mapping, error) {
 	return f.mappings, f.err
 }
-func (f *fakeScene) Names(context.Context, int64) ([]string, error) { return f.names, f.err }
+func (f *fakeScene) Names(context.Context, int64) ([]string, []thexem.SeasonName, error) {
+	return f.names, f.seasonNames, f.err
+}
 
 // TheTVDB lists five episodes where the scene released two seasons and a third: S01E03 is the scene's S02E01.
 func sceneSkyhook() skyhook.Series {
