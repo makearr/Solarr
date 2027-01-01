@@ -113,7 +113,14 @@ func placesEachOnce(grouped TagGroups, count int) bool {
 }
 
 // splitByTrackContinuity treats a restarting track number as a new group; ok is false with fewer than two parseable numbers or no repeated number (see the duplicate gate), and files are read in mtime order because a filename sort interleaves albums dropped in one flat folder (section 11.9, defeated by a copy that flattens mtimes).
-func splitByTrackContinuity(files []File) (groups [][]File, signals [][]Signal, ok bool) {
+func splitByTrackContinuity(all []File) (groups [][]File, signals [][]Signal, ok bool) {
+	// A copy repeats its original's number without being another set: it follows the original, whatever the split.
+	files, copies := setCopiesAside(all)
+	defer func() {
+		if ok {
+			joinCopies(groups, copies)
+		}
+	}()
 	type numbered struct {
 		file   File
 		number int
@@ -177,6 +184,40 @@ func splitByTrackContinuity(files []File) (groups [][]File, signals [][]Signal, 
 		signals = append(signals, []Signal{{Kind: SignalTrackContinuity}})
 	}
 	return groups, signals, true
+}
+
+// copySuffix is what a file manager or a second download puts behind the name of a file already there.
+var copySuffix = regexp.MustCompile(`(?i)(?:[ _]?\(\d{1,2}\)| - copy(?: ?\(\d{1,2}\))?| copy| - kopie)$`)
+
+// setCopiesAside takes out the files named as a copy of another in their folder, keyed by that original's path.
+func setCopiesAside(files []File) (rest []File, copies map[string][]File) {
+	stem := func(relPath string) string { return strings.TrimSuffix(relPath, path.Ext(relPath)) }
+	byStem := make(map[string]string, len(files))
+	for _, file := range files {
+		byStem[stem(file.RelPath)] = file.RelPath
+	}
+	copies = map[string][]File{}
+	for _, file := range files {
+		name := stem(file.RelPath)
+		if bare := copySuffix.ReplaceAllString(name, ""); bare != name && byStem[bare] != "" {
+			original := byStem[bare]
+			copies[original] = append(copies[original], file)
+			continue
+		}
+		rest = append(rest, file)
+	}
+	return rest, copies
+}
+
+// joinCopies puts each copy back behind its original.
+func joinCopies(groups [][]File, copies map[string][]File) {
+	for index, group := range groups {
+		var joined []File
+		for _, file := range group {
+			joined = append(append(joined, file), copies[file.RelPath]...)
+		}
+		groups[index] = joined
+	}
 }
 
 // otherOf is the folder's other files a unit keeps: after a split by name, not those named after another unit's media.

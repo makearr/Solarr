@@ -148,6 +148,12 @@ A file whose name says nothing is read with its folder's name, but a season dire
 ("Season 02" is not absolute 2): such a file is matched by its tags, title or subtitles, else left for Review. In
 "Title 13 - 041" the 13 ends the title; a range pads both of its ends alike.
 
+## One folder, several sets
+
+Without tags or names that split it, a folder whose track numbers start again is read as two sets. A file named as a
+copy of another there ("(1)", " - Copy") does not count: it stays with its original. Both are placed; a copy that
+would take its original's name gets its own.
+
 ## Music without tags
 
 The release's folder names it. A disc or format subfolder ("CD 1", "FLAC") hands on to the folder above, when that

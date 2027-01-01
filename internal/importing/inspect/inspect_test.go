@@ -314,3 +314,40 @@ func TestRun_AnEbookIsMediaOnlyForABookLibrary(t *testing.T) {
 		t.Errorf("the novel is no media of a book import: %+v", books.Units)
 	}
 }
+
+// A copy repeats a number without starting a second set.
+func TestRun_ACopyBesideItsOriginalDoesNotSplitTheFolder(t *testing.T) {
+	tr := newTree(t,
+		"live/01-ada-song-a_(live).flac", "live/02-ada-song-b_(live).flac", "live/03-ada-song-c_(live).flac",
+		"live/04-ada-song-d_(live).flac", "live/02-ada-song-b_(live)(1).flac", "live/04-ada-song-d_(live) - Copy.flac",
+	)
+	session, err := inspect.Run(t.Context(), tr.fsys, root, inspect.Options{})
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if len(session.Units) != 1 || session.Units[0].Evidence.Ambiguous || len(mediaPaths(session.Units[0])) != 6 {
+		t.Fatalf("units = %+v, want the one folder with all six files", session.Units)
+	}
+}
+
+// Two sets with copies among them still split, and each copy goes with its original.
+func TestRun_ASecondSetSplitsAndItsCopyFollowsItsOriginal(t *testing.T) {
+	tr := newTree(t,
+		"flat/01-song-a.mp3", "flat/02-song-b.mp3", "flat/01-song-x.mp3", "flat/02-song-y.mp3", "flat/02-song-b (1).mp3",
+		"flat/03-solo (1).mp3",
+	)
+	session, err := inspect.Run(t.Context(), tr.fsys, root, inspect.Options{})
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if len(session.Units) != 2 {
+		t.Fatalf("got %d units, want 2: %+v", len(session.Units), session.Units)
+	}
+	if got := mediaPaths(unitContaining(t, session.Units, "flat/01-song-a.mp3")); len(got) != 3 {
+		t.Errorf("first set = %v, want a, b and b's copy", got)
+	}
+	// A suffixed name with no original beside it is an ordinary file.
+	if got := mediaPaths(unitContaining(t, session.Units, "flat/01-song-x.mp3")); len(got) != 3 {
+		t.Errorf("second set = %v, want x, y and the third track", got)
+	}
+}

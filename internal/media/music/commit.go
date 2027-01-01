@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log/slog"
 	"path"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -342,7 +343,8 @@ func (c Committer) CommitMatchedUnit(
 			return undo(fmt.Errorf("music: commit unit %q: %w", unit.Directory, err))
 		}
 		pathWarnings[index] = warnings
-		if judged.replacing[media.RelPath] {
+		// A copy tagged like its original is named like it: it lands beside, never over it.
+		if judged.replacing[media.RelPath] || slices.Contains(destRelPaths[:index], destRelPath) {
 			// An upgrade lands beside the file it replaces; the cutoff check after the import recycles the loser.
 			destRelPath = c.placer.FreeName(destRoot.Path, destRelPath)
 		}

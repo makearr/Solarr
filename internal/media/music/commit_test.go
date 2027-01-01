@@ -1207,3 +1207,35 @@ func TestCommitUnit_ReadsDiscsFromNamesAndAlbumSuffixOfAnUntaggedBoxSet(t *testi
 		t.Errorf("paths = %v, want the two discs' track 01 named apart in the multi-disc format", paths)
 	}
 }
+
+// A second file with the same tags is a copy: both are placed, neither over the other.
+func TestCommitUnit_PlacesACopyBesideItsOriginal(t *testing.T) {
+	committer, opened, fsys := newCommitter(t, true)
+	var files []inspect.File
+	var probes []mediatool.Probe
+	for index, name := range []string{"Ada Quill - Tides/01 Song.flac", "Ada Quill - Tides/01 Song(1).flac"} {
+		writeCommitSourceFile(t, fsys, name, []byte([]string{"one", "two"}[index]))
+		files = append(files, inspect.File{RelPath: name, SizeBytes: 3})
+		probes = append(probes, mediatool.Probe{Path: path.Join(commitSourceRoot, name), Tags: mediatool.Tags{
+			"album": "Tides", "albumartist": "Ada Quill", "tracknumber": "1", "title": "Song",
+		}})
+	}
+	placed, err := committer.CommitUnit(t.Context(), commitSourceRoot, testUnit("Ada Quill - Tides", files), model.Identification{
+		Strategy: "parse", Confidence: 0.95,
+		ExternalID: &model.ExternalID{Provider: "musicbrainz:release-group", ExternalID: releaseGroupMBID, Confidence: 0.95},
+	}, music.UnitTagSourceFor(commitSourceRoot, probes), commitCategoryID)
+	if err != nil {
+		t.Fatalf("CommitUnit: %v", err)
+	}
+	seen := map[string]bool{}
+	for _, object := range placed.MediaObjectIDs {
+		var relPath string
+		if err := opened.Read().QueryRowContext(t.Context(), "SELECT rel_path FROM library_path WHERE media_object_id = ?", object).Scan(&relPath); err != nil {
+			t.Fatalf("read path: %v", err)
+		}
+		seen[relPath] = true
+	}
+	if len(placed.MediaObjectIDs) != 2 || len(seen) != 2 {
+		t.Errorf("placed %v, want two files under two names", seen)
+	}
+}
