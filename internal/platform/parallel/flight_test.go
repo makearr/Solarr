@@ -94,17 +94,15 @@ func TestFlightACancelledLeaderDoesNotTakeTheJoinersDownAndAPanicIsAnError(t *te
 	}()
 	<-started
 	joined := make(chan int, 1)
+	joiner := &waitingContext{Context: t.Context(), waiting: make(chan struct{})}
 	go func() {
-		value, _, _ := flight.Do(t.Context(), "k", func() (int, error) { return 0, nil })
+		value, _, _ := flight.Do(joiner, "k", func() (int, error) { return 0, nil })
 		joined <- value
 	}()
+	<-joiner.waiting
 	cancelLeader()
 	if err := <-leaderDone; !errors.Is(err, context.Canceled) {
 		t.Fatalf("leader = %v, want its own cancellation", err)
-	}
-	// Let the joiner reach Do and wait on the call before it finishes.
-	for range 1000 {
-		runtime.Gosched()
 	}
 	close(release)
 	if got := <-joined; got != 7 {
@@ -113,4 +111,16 @@ func TestFlightACancelledLeaderDoesNotTakeTheJoinersDownAndAPanicIsAnError(t *te
 	if _, _, err := flight.Do(t.Context(), "p", func() (int, error) { panic("boom") }); err == nil {
 		t.Error("a panicking call answered no error")
 	}
+}
+
+// waitingContext closes waiting when its Done is first asked for, which Do does only once it has joined a call.
+type waitingContext struct {
+	context.Context
+	once    sync.Once
+	waiting chan struct{}
+}
+
+func (c *waitingContext) Done() <-chan struct{} {
+	c.once.Do(func() { close(c.waiting) })
+	return c.Context.Done()
 }
