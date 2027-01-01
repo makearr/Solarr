@@ -331,12 +331,13 @@ func (m Matcher) namesFromAudio(
 	}
 
 	recognised := make([][]acoustid.Recording, len(files))
+	answers := lookupAll(ctx, m.acoustID, prints)
 	for i, file := range files {
 		if prints[i].Err != nil || prints[i].Chromaprint == "" {
 			out.note(file.index, library.AttemptPass{Pass: PassFingerprint, Outcome: PassOutcomeNone})
 			continue
 		}
-		matches, err := m.acoustID.Lookup(ctx, prints[i].Chromaprint, prints[i].Duration)
+		matches, err := answers[i].Matches, answers[i].Err
 		if err != nil {
 			m.logger.Warn("acoustid lookup failed",
 				slog.String("path", out.observed[file.index].File.RelPath), slog.Any("error", err))

@@ -4,6 +4,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- **Audio without tags is recognised faster**: up to ten fingerprints go to AcoustID in one request instead of one each.
 - **A held problem that solves itself closes itself**: it is kept under Fixed as "Went away by itself" with the date.
 - **Forced and hearing-impaired subtitles are chosen in the quality profile**, for imports and downloads alike: keep or do not keep forced ones; keep, drop, prefer or only take hearing-impaired ones when a language has no other. The two settings under Settings > Subtitles are gone (their values move to the profiles). Two files of one language are told apart by name, then by content, identical ones come once, and the Import page names what was left in the source. Forced subtitles are now wanted by default when downloading.
 - **A season is no longer held up by a scene or film of the same name**: when the files are named as episodes, a work of another media type that only shares the title is listed as a weaker suggestion, and neither blocks the import nor takes the season into its own library with Best match.

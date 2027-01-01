@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"path"
 	"slices"
-	"time"
 
 	"github.com/makearr/Solarr/internal/identify/model"
 	"github.com/makearr/Solarr/internal/importing/inspect"
@@ -161,15 +160,10 @@ func RefineUnitByAudio(
 		return result, nil, fmt.Errorf("music: fingerprint unit %q: %w", unit.Directory, err)
 	}
 	recognised := make([][]acoustid.Recording, len(paths))
-	for index, print := range prints {
-		if print.Err != nil || print.Chromaprint == "" {
-			continue
+	for index, answer := range lookupAll(ctx, naming.AcoustID, prints) {
+		if answer.Err == nil {
+			recognised[index] = namedRecordings(answer.Matches)
 		}
-		matches, err := naming.AcoustID.Lookup(ctx, print.Chromaprint, print.Duration)
-		if err != nil {
-			continue
-		}
-		recognised[index] = namedRecordings(matches)
 	}
 	artist := consensusArtist(recognised)
 	var locals []LocalTrack
@@ -208,7 +202,7 @@ func RefineUnitByAudio(
 
 // releaseLookup is the AcoustID client's larger lookup, which names the editions a recording is on.
 type releaseLookup interface {
-	LookupReleases(ctx context.Context, fingerprint string, duration time.Duration) ([]acoustid.Match, error)
+	LookupMany(ctx context.Context, queries []acoustid.Query, releases bool) []acoustid.Answer
 }
 
 // namedPrint is a file's fingerprint and the recording it was taken to be.
@@ -234,13 +228,17 @@ func preferHeardEdition(ctx context.Context, lookup AcoustIDLookup, decision Alb
 	if len(rivals) == 0 {
 		return decision
 	}
+	queries := make([]acoustid.Query, len(files))
+	for index, file := range files {
+		queries[index] = acoustid.Query{Fingerprint: file.print.Chromaprint, Duration: file.print.Duration}
+	}
 	heard := map[string]int{}
-	for _, file := range files {
-		matches, err := releases.LookupReleases(ctx, file.print.Chromaprint, file.print.Duration)
-		if err != nil {
+	for index, answer := range releases.LookupMany(ctx, queries, true) {
+		if answer.Err != nil {
 			// An outage or a refused key fails for every file alike.
 			return decision
 		}
+		file, matches := files[index], answer.Matches
 		on := map[string]bool{}
 		for _, match := range matches {
 			for _, recording := range match.Recordings {

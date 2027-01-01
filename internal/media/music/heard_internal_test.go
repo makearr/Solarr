@@ -23,12 +23,16 @@ func (h *heardOn) Lookup(context.Context, string, time.Duration) ([]acoustid.Mat
 	return nil, nil
 }
 
-func (h *heardOn) LookupReleases(context.Context, string, time.Duration) ([]acoustid.Match, error) {
+func (h *heardOn) LookupMany(_ context.Context, queries []acoustid.Query, _ bool) []acoustid.Answer {
 	h.asked++
-	if h.err != nil {
-		return nil, h.err
+	answers := make([]acoustid.Answer, len(queries))
+	for index := range answers {
+		answers[index].Err = h.err
+		if h.err == nil {
+			answers[index].Matches = []acoustid.Match{{Recordings: []acoustid.Recording{{MBID: "rec", ReleaseMBIDs: h.releases}}}}
+		}
 	}
-	return []acoustid.Match{{Recordings: []acoustid.Recording{{MBID: "rec", ReleaseMBIDs: h.releases}}}}, nil
+	return answers
 }
 
 func scoreOf(group, release string, distance float64) ReleaseScore {

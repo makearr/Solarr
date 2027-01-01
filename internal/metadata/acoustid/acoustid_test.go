@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -243,5 +244,78 @@ func TestLookupReleases_AsksForAndReadsTheEditions(t *testing.T) {
 	}
 	if got := matches[0].Recordings[0].ReleaseMBIDs; !slices.Equal(got, []string{"loose", "nested"}) {
 		t.Errorf("ReleaseMBIDs = %v, want both places read", got)
+	}
+}
+
+// batchTransport answers a batch request with every query's results but those of the numbers it leaves out, and a single
+// request with one result; it records what was sent.
+type batchTransport struct {
+	leaveOut map[int]bool
+	status   int
+	sent     []url.Values
+}
+
+func (f *batchTransport) RoundTrip(request *http.Request) (*http.Response, error) {
+	body, _ := io.ReadAll(request.Body)
+	form, _ := url.ParseQuery(string(body))
+	f.sent = append(f.sent, form)
+	result := func(id string) string {
+		return `{"score":0.9,"recordings":[{"id":"` + id + `"}]}`
+	}
+	status, answer := http.StatusOK, `{"status":"ok","results":[`+result("alone-"+form.Get("fingerprint"))+`]}`
+	if form.Get("batch") == "1" {
+		var parts []string
+		for number := 0; form.Has("fingerprint." + strconv.Itoa(number)); number++ {
+			if !f.leaveOut[number] {
+				parts = append(parts, `{"index":`+strconv.Itoa(number)+`,"results":[`+result(form.Get("fingerprint."+strconv.Itoa(number)))+`]}`)
+			}
+		}
+		answer = `{"status":"ok","fingerprints":[` + strings.Join(parts, ",") + `]}`
+		if f.status != 0 {
+			status, answer = f.status, `{"status":"error","error":{"code":3,"message":"invalid fingerprint"}}`
+		}
+	}
+	return &http.Response{StatusCode: status, Body: io.NopCloser(strings.NewReader(answer)), Header: http.Header{}, Request: request}, nil
+}
+
+func TestLookupMany(t *testing.T) {
+	queries := make([]acoustid.Query, 12)
+	for index := range queries {
+		queries[index] = acoustid.Query{Fingerprint: "p" + strconv.Itoa(index), Duration: time.Minute}
+	}
+	ids := func(answers []acoustid.Answer) []string {
+		out := make([]string, len(answers))
+		for index, answer := range answers {
+			if answer.Err != nil {
+				out[index] = "error"
+			} else if len(answer.Matches) == 1 {
+				out[index] = answer.Matches[0].Recordings[0].MBID
+			}
+		}
+		return out
+	}
+	for name, test := range map[string]struct {
+		transport *batchTransport
+		requests  int
+		want      func(index int) string
+	}{
+		"ten to a request, each answer in its query's place": {&batchTransport{}, 2, func(i int) string { return "p" + strconv.Itoa(i) }},
+		"a query the batch leaves out is asked alone": {&batchTransport{leaveOut: map[int]bool{1: true}}, 4, func(i int) string {
+			if i == 1 || i == 11 {
+				return "alone-p" + strconv.Itoa(i)
+			}
+			return "p" + strconv.Itoa(i)
+		}},
+		"a refused batch asks each alone":         {&batchTransport{status: http.StatusBadRequest}, 14, func(i int) string { return "alone-p" + strconv.Itoa(i) }},
+		"an outage is not retried query by query": {&batchTransport{status: http.StatusForbidden}, 2, func(int) string { return "error" }},
+	} {
+		got := ids(newClient(t, test.transport, "key").LookupMany(t.Context(), queries, false))
+		want := make([]string, len(queries))
+		for index := range want {
+			want[index] = test.want(index)
+		}
+		if !slices.Equal(got, want) || len(test.transport.sent) != test.requests {
+			t.Errorf("%s: %q in %d requests, want %q in %d", name, got, len(test.transport.sent), want, test.requests)
+		}
 	}
 }

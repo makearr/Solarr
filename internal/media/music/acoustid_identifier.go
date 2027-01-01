@@ -103,3 +103,31 @@ func (a AcoustIDIdentifier) Identify(ctx context.Context, f model.FileRef) ([]mo
 	}
 	return found, nil
 }
+
+// batchLookup is the AcoustID client's lookup of several fingerprints in one request.
+type batchLookup interface {
+	LookupMany(ctx context.Context, queries []acoustid.Query, releases bool) []acoustid.Answer
+}
+
+// lookupAll answers each file's fingerprint in its place, several to a request where the client can; a file without a
+// fingerprint answers nothing.
+func lookupAll(ctx context.Context, lookup AcoustIDLookup, prints []mediatool.Fingerprint) []acoustid.Answer {
+	answers := make([]acoustid.Answer, len(prints))
+	var queries []acoustid.Query
+	var at []int
+	for index, print := range prints {
+		if print.Err == nil && print.Chromaprint != "" {
+			queries, at = append(queries, acoustid.Query{Fingerprint: print.Chromaprint, Duration: print.Duration}), append(at, index)
+		}
+	}
+	if batch, able := lookup.(batchLookup); able {
+		for position, answer := range batch.LookupMany(ctx, queries, false) {
+			answers[at[position]] = answer
+		}
+		return answers
+	}
+	for position, query := range queries {
+		answers[at[position]].Matches, answers[at[position]].Err = lookup.Lookup(ctx, query.Fingerprint, query.Duration)
+	}
+	return answers
+}

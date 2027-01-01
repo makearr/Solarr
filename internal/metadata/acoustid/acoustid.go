@@ -9,6 +9,7 @@ import (
 	"math"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -106,53 +107,153 @@ func (c Client) user() string {
 // below MinScore. A fingerprint with no match at all is not an error: most
 // files simply are not in AcoustID.
 func (c Client) Lookup(ctx context.Context, fingerprint string, duration time.Duration) ([]Match, error) {
-	// recordings gives ids and releasegroups the albums they sit on (a recording alone does not say); space-separated, never "+", else AcoustID answers bare ids with no metadata.
-	return c.lookup(ctx, fingerprint, duration, "recordings releasegroups")
+	return c.lookup(ctx, fingerprint, duration, metaRecordings)
 }
 
 // LookupReleases is Lookup naming each recording's editions too: a far larger answer, for telling two apart.
 func (c Client) LookupReleases(ctx context.Context, fingerprint string, duration time.Duration) ([]Match, error) {
-	return c.lookup(ctx, fingerprint, duration, "recordings releasegroups releases")
+	return c.lookup(ctx, fingerprint, duration, metaReleases)
 }
+
+// meta of the two lookups: recordings gives ids and releasegroups the albums they sit on; space-separated, never "+",
+// else AcoustID answers bare ids with no metadata.
+const (
+	metaRecordings = "recordings releasegroups"
+	metaReleases   = "recordings releasegroups releases"
+)
+
+// BatchSize is how many fingerprints one request carries: half what the server takes today, which its source calls temporary.
+const BatchSize = 10
+
+// Query is one fingerprint to look up.
+type Query struct {
+	Fingerprint string
+	Duration    time.Duration
+}
+
+// Answer is one query's matches, or why it has none.
+type Answer struct {
+	Matches []Match
+	Err     error
+}
+
+// LookupMany looks the queries up, several to a request, and answers them in their order; with releases each recording's
+// editions are named too. A query the batch did not answer is asked alone, so one bad fingerprint loses no other.
+func (c Client) LookupMany(ctx context.Context, queries []Query, releases bool) []Answer {
+	meta := metaRecordings
+	if releases {
+		meta = metaReleases
+	}
+	answers := make([]Answer, len(queries))
+	var askable []int
+	for index, query := range queries {
+		if query.Fingerprint == "" || query.Duration <= 0 {
+			answers[index].Err = errIncomplete
+			continue
+		}
+		askable = append(askable, index)
+	}
+	for chunk := range slices.Chunk(askable, BatchSize) {
+		c.lookupChunk(ctx, queries, chunk, meta, answers)
+	}
+	return answers
+}
+
+// lookupChunk fills the answers of one request's queries.
+func (c Client) lookupChunk(ctx context.Context, queries []Query, chunk []int, meta string, answers []Answer) {
+	alone := func(index int) {
+		answers[index].Matches, answers[index].Err = c.lookup(ctx, queries[index].Fingerprint, queries[index].Duration, meta)
+	}
+	if len(chunk) == 1 {
+		alone(chunk[0])
+		return
+	}
+	form := url.Values{"batch": {"1"}}
+	for position, index := range chunk {
+		suffix := "." + strconv.Itoa(position)
+		form.Set("fingerprint"+suffix, queries[index].Fingerprint)
+		form.Set("duration"+suffix, strconv.Itoa(int(queries[index].Duration.Seconds())))
+	}
+	decoded, err := c.ask(ctx, form, meta, int64(len(chunk))*maxResponseBytes)
+	var status *httpx.StatusError
+	switch {
+	case errors.As(err, &status) && status.Status == http.StatusBadRequest:
+		// A request refused for what it held: each query is asked alone.
+	case err != nil:
+		for _, index := range chunk {
+			answers[index].Err = err
+		}
+		return
+	}
+	found := map[int][]result{}
+	for _, one := range decoded.Fingerprints {
+		if position, err := strconv.Atoi(strings.TrimPrefix(one.Index.String(), ".")); err == nil {
+			found[position] = one.Results
+		}
+	}
+	for position, index := range chunk {
+		results, answered := found[position]
+		if !answered {
+			alone(index)
+			continue
+		}
+		answers[index].Matches = matchesOf(results)
+	}
+}
+
+var errIncomplete = errors.New("acoustid: lookup needs a fingerprint and a duration")
 
 func (c Client) lookup(ctx context.Context, fingerprint string, duration time.Duration, meta string) ([]Match, error) {
 	if !c.Enabled() {
 		return nil, ErrNoKey
 	}
 	if fingerprint == "" || duration <= 0 {
-		return nil, fmt.Errorf("acoustid: lookup needs a fingerprint and a duration")
+		return nil, errIncomplete
 	}
+	form := url.Values{"fingerprint": {fingerprint}, "duration": {strconv.Itoa(int(duration.Seconds()))}}
+	decoded, err := c.ask(ctx, form, meta, maxResponseBytes)
+	if err != nil {
+		return nil, err
+	}
+	return matchesOf(decoded.Results), nil
+}
 
-	query := url.Values{}
-	query.Set("client", c.key())
+// ask sends one lookup with the keys and reads AcoustID's own error out of its answer.
+func (c Client) ask(ctx context.Context, form url.Values, meta string, limit int64) (response, error) {
+	var decoded response
+	if !c.Enabled() {
+		return decoded, ErrNoKey
+	}
+	form.Set("client", c.key())
 	user := c.user()
 	if user != "" {
-		query.Set("user", user)
+		form.Set("user", user)
 	}
-	query.Set("fingerprint", fingerprint)
-	query.Set("duration", strconv.Itoa(int(duration.Seconds())))
-	query.Set("meta", meta)
-	query.Set("format", "json")
+	form.Set("meta", meta)
+	form.Set("format", "json")
 
-	var decoded response
-	if err := c.postForm(ctx, c.baseURL+"/lookup", query, &decoded); err != nil {
+	if err := c.postForm(ctx, c.baseURL+"/lookup", form, limit, &decoded); err != nil {
 		var status *httpx.StatusError
 		if !errors.As(err, &status) || json.Unmarshal(status.Body, &decoded) != nil || decoded.Error.Code != codeUserKeyRequired {
-			return nil, fmt.Errorf("acoustid: lookup: %w", err)
+			return decoded, fmt.Errorf("acoustid: lookup: %w", err)
 		}
 	}
 	if decoded.Error.Code == codeUserKeyRequired {
 		if user == "" && c.refused != nil {
 			c.refused.Store(true)
 		}
-		return nil, ErrUserKeyRequired
+		return decoded, ErrUserKeyRequired
 	}
 	if decoded.Status != "ok" {
-		return nil, fmt.Errorf("acoustid: lookup refused: %s", decoded.Error.Message)
+		return decoded, fmt.Errorf("acoustid: lookup refused: %s", decoded.Error.Message)
 	}
+	return decoded, nil
+}
 
-	matches := make([]Match, 0, len(decoded.Results))
-	for _, result := range decoded.Results {
+// matchesOf is one fingerprint's results as matches, best first, dropping anything below MinScore.
+func matchesOf(results []result) []Match {
+	matches := make([]Match, 0, len(results))
+	for _, result := range results {
 		if result.Score < MinScore {
 			continue
 		}
@@ -195,7 +296,7 @@ func (c Client) lookup(ctx context.Context, fingerprint string, duration time.Du
 		}
 		matches = append(matches, match)
 	}
-	return matches, nil
+	return matches
 }
 
 // response is only the fields used; AcoustID returns considerably more.
@@ -205,20 +306,27 @@ type response struct {
 		Code    int    `json:"code"`
 		Message string `json:"message"`
 	} `json:"error"`
-	Results []struct {
-		Score      float64 `json:"score"`
-		Recordings []struct {
-			ID            string            `json:"id"`
-			Title         string            `json:"title"`
-			Duration      float64           `json:"duration"`
-			Artists       []responseArtist  `json:"artists"`
-			Releases      []responseRelease `json:"releases"`
-			ReleaseGroups []struct {
-				ID       string            `json:"id"`
-				Releases []responseRelease `json:"releases"`
-			} `json:"releasegroups"`
-		} `json:"recordings"`
-	} `json:"results"`
+	Results []result `json:"results"`
+	// Fingerprints answers a batch request, each under the number its query was sent with.
+	Fingerprints []struct {
+		Index   json.Number `json:"index"`
+		Results []result    `json:"results"`
+	} `json:"fingerprints"`
+}
+
+type result struct {
+	Score      float64 `json:"score"`
+	Recordings []struct {
+		ID            string            `json:"id"`
+		Title         string            `json:"title"`
+		Duration      float64           `json:"duration"`
+		Artists       []responseArtist  `json:"artists"`
+		Releases      []responseRelease `json:"releases"`
+		ReleaseGroups []struct {
+			ID       string            `json:"id"`
+			Releases []responseRelease `json:"releases"`
+		} `json:"releasegroups"`
+	} `json:"recordings"`
 }
 
 type responseRelease struct {
@@ -246,7 +354,7 @@ func creditOf(artists []responseArtist) string {
 const maxResponseBytes = 4 << 20
 
 // postForm sends the lookup as a form body: a 2-4 kB fingerprint and the key stay out of URLs that proxies log or truncate.
-func (c Client) postForm(ctx context.Context, address string, form url.Values, into any) error {
+func (c Client) postForm(ctx context.Context, address string, form url.Values, limit int64, into any) error {
 	request, err := http.NewRequestWithContext(ctx, http.MethodPost, address, strings.NewReader(form.Encode()))
 	if err != nil {
 		return err
@@ -258,7 +366,7 @@ func (c Client) postForm(ctx context.Context, address string, form url.Values, i
 	}
 	defer func() { _ = response.Body.Close() }()
 
-	body, err := httpx.ReadLimited(response.Body, maxResponseBytes)
+	body, err := httpx.ReadLimited(response.Body, limit)
 	if err != nil {
 		return fmt.Errorf("read response: %w", err)
 	}
