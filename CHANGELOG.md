@@ -4,7 +4,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
-- A book an alias list names wins over another book literally called that, when the literal one is in a language you do not want.
+- A book or comic series an alias list names wins over another literally called that, when the literal one is in a language you do not want (for comics, a language its metadata source states).
 - More book releases that are not the book are refused: "Title V" for the first of a series, "The Secrets of <author>'s <title>", and "<Title> Chronicles" bundles written with "by <author>", in scene style or with "Complete".
 - A book or audiobook release that names another of the author's titles in a part of its own ("Author - Other Title - Title") is refused; a series, subtitle or series position beside the title is not mistaken for one.
 - The Deutsche Nationalbibliothek is a new source for German-language books and audiobooks, with ISBNs, publishers, translators and narrators. It needs no key; tick it under Settings → Metadata.

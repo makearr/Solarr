@@ -73,7 +73,9 @@ type Candidate struct {
 	// Provider and ID are what an add names it by: the first provider of the order that knows it.
 	Provider, ID, Title, Publisher, Overview, Cover string
 	// Language is the edition's language (ISO 639-1, lower case), empty when the provider does not say.
-	Language    string
+	Language string
+	// Stated is the language a source itself states, never the one Solarr assumes for a source.
+	Stated      string
 	Year, Count int
 	// End is the last year the series came out, 0 while it runs or unsaid; Entries counts what a source lists of it, variants included.
 	End, Entries int
@@ -257,6 +259,7 @@ func (c *Candidate) fillFrom(other Candidate) {
 	}
 	c.Overview, c.Cover = firstNonEmpty(c.Overview, other.Overview), firstNonEmpty(c.Cover, other.Cover)
 	c.Publisher, c.Language = firstNonEmpty(c.Publisher, other.Publisher), firstNonEmpty(c.Language, other.Language)
+	c.Stated = firstNonEmpty(c.Stated, other.Stated)
 	c.Year, c.Count = firstInt(c.Year, other.Year), firstInt(c.Count, other.Count)
 	c.End, c.Entries = firstInt(c.End, other.End), firstInt(c.Entries, other.Entries)
 	c.Adult = c.Adult || other.Adult
@@ -360,7 +363,8 @@ func (s Service) searchOne(ctx context.Context, key, kind, query string, all boo
 		found, err := s.searchGCD(ctx, query, stop, func(one gcd.Series) bool { return sameSeriesTitle(one.Name, query) })
 		failure = err
 		for _, one := range found {
-			out = append(out, Candidate{Title: one.Name, Publisher: one.Publisher, Year: one.YearBegan, End: one.YearEnded, Entries: one.IssueCount, Language: strings.ToLower(strings.TrimSpace(one.Language)), IDs: map[string]string{ProviderGCD: strconv.Itoa(one.ID)}})
+			stated := strings.ToLower(strings.TrimSpace(one.Language))
+			out = append(out, Candidate{Title: one.Name, Publisher: one.Publisher, Year: one.YearBegan, End: one.YearEnded, Entries: one.IssueCount, Language: stated, Stated: stated, IDs: map[string]string{ProviderGCD: strconv.Itoa(one.ID)}})
 		}
 	case settings.TVSourceAniList:
 		if s.AniList == nil || !isMangaKind(kind) {

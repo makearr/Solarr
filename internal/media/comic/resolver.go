@@ -541,17 +541,28 @@ func (r Resolver) listed(ctx context.Context, categoryID int64, ev Evidence, fou
 			}
 		}
 	}
-	standing.Mark(len(found), func(i int) works.Candidate {
+	var preferred []string
+	if r.Languages != nil {
+		preferred = r.Languages(categoryID)
+	}
+	beaten := standing.Mark(len(found), func(i int) works.Candidate {
 		ids := maps.Clone(found[i].IDs)
 		if ids == nil {
 			ids = map[string]string{}
 		}
 		ids[found[i].Provider] = found[i].ID
-		return works.Candidate{IDs: ids, Titles: []string{found[i].Title, yearSuffix.ReplaceAllString(found[i].Title, "")}}
+		return works.Candidate{IDs: ids, Titles: []string{found[i].Title, yearSuffix.ReplaceAllString(found[i].Title, "")},
+			Foreign: len(preferred) > 0 && edition.Foreign(found[i].Stated, ev.Language, preferred)}
 	}, func(i int, said string) {
 		found[i].Known = append(slices.Clone(found[i].Known), said)
 	})
-	return found
+	kept := found[:0]
+	for i, candidate := range found {
+		if !slices.Contains(beaten, i) {
+			kept = append(kept, candidate)
+		}
+	}
+	return kept
 }
 
 // goesBy says the series is called so, by its source or by a list.
