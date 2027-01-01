@@ -59,6 +59,12 @@ func EvidenceOf(info *comicinfo.Info, claims ...parsecomic.Claim) Evidence {
 				ev.IDs[ProviderComicVine] = id.Value
 			case comicinfo.IDMetronSeries:
 				ev.IDs[ProviderMetron] = id.Value
+			case comicinfo.IDAniListManga:
+				ev.IDs[ProviderAniListManga] = id.Value
+			case comicinfo.IDMALManga:
+				ev.IDs[ProviderMAL] = id.Value
+			case comicinfo.IDMangaDex:
+				ev.IDs[ProviderMangaDex] = id.Value
 			}
 		}
 		ev.Series, ev.Publisher, ev.Year = info.Series, info.Publisher, firstInt(info.Volume, info.Year)
@@ -223,7 +229,7 @@ const (
 // considered; answered is false when a provider failed, so nothing is known of the series.
 func (r Resolver) Resolve(ctx context.Context, categoryID int64, ev Evidence) (workID int64, external *model.ExternalID, candidates []model.Identification, answered bool) {
 	if r.Locks != nil {
-		defer r.Locks.Lock(strconv.FormatInt(categoryID, 10) + "|" + titleKey(ev.Series) + "|" + ev.IDs[ProviderComicVine] + ev.IDs[ProviderMetron])()
+		defer r.Locks.Lock(strconv.FormatInt(categoryID, 10) + "|" + titleKey(ev.Series) + "|" + idsKey(ev.IDs))()
 	}
 	if id, held := r.Service.WorkByIDs(ctx, ev.IDs); held {
 		return id, nil, nil, true
@@ -288,6 +294,17 @@ func (r Resolver) inLibrary(ctx context.Context, categoryID int64, ev Evidence) 
 	return works.FuzzyHeld(ctx, r.Service.Reader, MediaType, categoryID, []string{ev.Series}, func(held library.SeriesTitle) bool {
 		return yearsAgree(ev.Year, int(held.Year))
 	})
+}
+
+// idsKey tells evidence of one series from another's by the ids it names.
+func idsKey(ids map[string]string) string {
+	var key strings.Builder
+	for _, provider := range seriesProviders {
+		if id := ids[provider]; id != "" {
+			key.WriteString(provider + ":" + id + " ")
+		}
+	}
+	return key.String()
 }
 
 // yearInName reads a year-like last word as part of the series' name where a library or a provider knows a series

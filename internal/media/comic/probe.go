@@ -55,14 +55,55 @@ type Facts struct {
 	// ComicInfo and MetronInfo are the embedded documents, nil when absent or unreadable.
 	ComicInfo  *comicinfo.Info
 	MetronInfo *comicinfo.Info
+	// Folder is what the files beside it say of its series: Mylar's series.json or cvinfo, nil for neither.
+	Folder *comicinfo.Series
 	// Sampled is true when the archive held more entries than were read in full.
 	Sampled bool
 }
 
 var imageExtensions = map[string]string{".jpg": "jpg", ".jpeg": "jpg", ".png": "png", ".gif": "gif", ".webp": "webp", ".avif": "avif", ".jxl": "jxl"}
 
-// Probe reads a comic file's page facts and embedded metadata without extracting it.
+// Probe reads a comic file's page facts and embedded metadata without extracting it, and the series files beside it.
 func Probe(ctx context.Context, fsys fsx.FS, filePath string) (Facts, error) {
+	facts, err := probeFile(ctx, fsys, filePath)
+	if err == nil {
+		facts.Folder = folderSeries(fsys, path.Dir(filePath))
+	}
+	return facts, err
+}
+
+// maxSidecarBytes bounds a series.json or cvinfo read.
+const maxSidecarBytes = 1 << 20
+
+// folderSeries reads series.json, else the ComicVine address in cvinfo.
+func folderSeries(fsys fsx.FS, dir string) *comicinfo.Series {
+	if data := readSidecar(fsys, path.Join(dir, "series.json")); data != nil {
+		if series, err := comicinfo.ParseSeriesJSON(data); err == nil && series.ComicVineID != "" {
+			return &series
+		}
+	}
+	if id := comicinfo.SeriesIDIn(readSidecar(fsys, path.Join(dir, "cvinfo"))); id != "" {
+		return &comicinfo.Series{ComicVineID: id}
+	}
+	return nil
+}
+
+// readSidecar is a small file's content, nil when it is absent or cannot be read.
+func readSidecar(fsys fsx.FS, filePath string) []byte {
+	file, err := fsys.Open(filePath)
+	if err != nil {
+		return nil
+	}
+	defer func() { _ = file.Close() }()
+	data := make([]byte, maxSidecarBytes)
+	n, err := file.ReadAt(data, 0)
+	if err != nil && !errors.Is(err, io.EOF) {
+		return nil
+	}
+	return data[:n]
+}
+
+func probeFile(ctx context.Context, fsys fsx.FS, filePath string) (Facts, error) {
 	if strings.EqualFold(path.Ext(filePath), ".pdf") {
 		return probePDF(fsys, filePath)
 	}

@@ -269,7 +269,7 @@ func groupOf(file observedFile) string {
 	if key == "" {
 		key = "/" + file.File.RelPath
 	}
-	return key + "|" + ev.IDs[ProviderComicVine] + ev.IDs[ProviderMetron] + "|" + strconv.Itoa(ev.Year)
+	return key + "|" + idsKey(ev.IDs) + "|" + strconv.Itoa(ev.Year)
 }
 
 // claimsOfPath are a file's claims, strongest first: its embedded metadata, its name, its folder, its parent folder.
@@ -305,6 +305,39 @@ func claimOfFile(name string) parsecomic.Claim {
 func evidenceOf(file observedFile) Evidence { return evidenceOfPath(file.File.RelPath, file.facts) }
 
 func evidenceOfPath(rel string, facts Facts) Evidence {
+	ev := evidenceOfNames(rel, facts)
+	if len(ev.IDs) == 0 {
+		if id := folderSeriesID(rel, facts.Folder, ev.Series); id != "" {
+			ev.IDs[ProviderComicVine] = id
+		}
+	}
+	return ev
+}
+
+// seriesTag is how Mylar and Kapowarr tag a series' folder with its ComicVine volume; on a file the tag names an issue.
+var seriesTag = regexp.MustCompile(`(?i)[\[(](?:cv-|cvdb|4050-)(\d+)[\])]`)
+
+// folderSeriesID is the ComicVine series the file's folder names, by its files or its name's tag, where it is the series
+// the file names too: a stale sidecar in a mixed folder names another.
+func folderSeriesID(rel string, beside *comicinfo.Series, series string) string {
+	folder := path.Base(path.Dir(rel))
+	agrees := func(name string) bool { return series == "" || name == "" || sameSeriesTitle(name, series) }
+	if beside != nil && beside.ComicVineID != "" {
+		name := beside.Name
+		if name == "" {
+			name = parsecomic.Parse(folder).Series
+		}
+		if agrees(name) {
+			return beside.ComicVineID
+		}
+	}
+	if m := seriesTag.FindStringSubmatch(folder); m != nil && agrees(parsecomic.Parse(folder).Series) {
+		return m[1]
+	}
+	return ""
+}
+
+func evidenceOfNames(rel string, facts Facts) Evidence {
 	// The file's own name first: a folder named after the series only fills what the file's name lacks.
 	ev := EvidenceOf(embedded(facts), claimsOfPath(rel, facts)...)
 	if folder := path.Dir(rel); ev.Series == "" && namesASeries(path.Base(folder)) && (path.Dir(folder) != "." || !releasename.FolderSaysNothing(folder)) {

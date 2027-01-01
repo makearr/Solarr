@@ -107,3 +107,11 @@ func TestParseComicInfo_AMetronSeriesNoteIsNoIssue(t *testing.T) {
 		}
 	}
 }
+
+func TestAddressesOfMangaSitesAreIDs(t *testing.T) {
+	got := idsFromText("https://anilist.co/manga/12/x https://myanimelist.net/manga/34 https://mangadex.org/title/0a1b2c3d-0000-1111-2222-333344445555/x", "")
+	want := []ID{{IDAniListManga, "12"}, {IDMALManga, "34"}, {IDMangaDex, "0a1b2c3d-0000-1111-2222-333344445555"}}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("ids = %v, want %v", got, want)
+	}
+}

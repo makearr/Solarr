@@ -19,6 +19,10 @@ const (
 	IDComicVineSeries = "comicvine:series"
 	IDMetronIssue     = "metron:issue"
 	IDMetronSeries    = "metron:series"
+	// The manga sites a Web address may name; their values are the sites' own ids.
+	IDAniListManga = "anilist:manga"
+	IDMALManga     = "mal:manga"
+	IDMangaDex     = "mangadex"
 )
 
 // ID is one provider id found in a file's metadata.
@@ -137,6 +141,9 @@ var (
 	cvdbNote      = regexp.MustCompile(`(?i)\[CVDB(\d+)\]`)
 	metronIDNote  = regexp.MustCompile(`(?i)Metron (Issue |Series )?ID:? ?(\d+)`)
 	metronURLPath = regexp.MustCompile(`metron\.cloud/(issue|series)/(\d+)`)
+	aniListURL    = regexp.MustCompile(`anilist\.co/manga/(\d+)`)
+	malURL        = regexp.MustCompile(`myanimelist\.net/manga/(\d+)`)
+	mangaDexURL   = regexp.MustCompile(`mangadex\.org/title/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})`)
 )
 
 // idsFromText finds provider ids in a Web address and in Notes text.
@@ -155,6 +162,14 @@ func idsFromText(web, notes string) []ID {
 	}
 	if m := metronURLPath.FindStringSubmatch(web); m != nil {
 		add(map[string]string{"issue": IDMetronIssue, "series": IDMetronSeries}[m[1]], m[2])
+	}
+	for _, site := range []struct {
+		source  string
+		address *regexp.Regexp
+	}{{IDAniListManga, aniListURL}, {IDMALManga, malURL}, {IDMangaDex, mangaDexURL}} {
+		if m := site.address.FindStringSubmatch(web); m != nil {
+			add(site.source, m[1])
+		}
 	}
 	if m := issueIDNote.FindStringSubmatch(notes); m != nil {
 		add(IDComicVineIssue, m[1])
@@ -274,6 +289,14 @@ func (n *looseNumber) UnmarshalJSON(b []byte) error {
 		*n = ""
 	}
 	return nil
+}
+
+// SeriesIDIn is the ComicVine series id an address in data names (a "cvinfo" file), "" for none.
+func SeriesIDIn(data []byte) string {
+	if m := comicVineURL.FindSubmatch(data); m != nil && string(m[1]) == "4050" {
+		return string(m[2])
+	}
+	return ""
 }
 
 // ParseSeriesJSON reads Mylar's series.json; a number the file holds as text is accepted too.

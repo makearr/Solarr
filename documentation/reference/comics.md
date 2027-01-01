@@ -35,7 +35,9 @@ offered only to the two adult kinds and refused by the others.
 A scan reads each archive (cbz, cbr, cb7, cbt, pdf) once: page count, median page size, image format, and the embedded
 `ComicInfo.xml` or `MetronInfo.xml`. The series is found in this order, each step a piece of evidence with a confidence:
 
-1. a ComicVine or Metron series id in the file's own metadata;
+1. a ComicVine, Metron, AniList, MyAnimeList or MangaDex series id in the file's own metadata (ids or addresses),
+   else the ComicVine volume its folder names in `series.json`, `cvinfo` or a `[cv-123]` tag, where the series there
+   is the one the file names;
 2. a held series whose title or alias is the name in the file, folder or parent folder, with a year that agrees (within one);
 3. a provider search; one series of that title is added at the 0.90 threshold (a year or publisher that agrees lifts it),
    two series of one title and no year to tell them apart are not guessed between.
