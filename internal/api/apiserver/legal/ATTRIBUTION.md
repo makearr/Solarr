@@ -216,6 +216,12 @@ When code is incorporated, record it as:
   measurement fails open to "unknown".
 - Files: `internal/identify/audiotruth/`, `internal/platform/mediatool/audiometer.go`, `internal/scanning/audiofacts/`.
 
+### Sort names and sort titles — from calibre (GPL-3.0)
+
+`internal/db/library/sorttitle.go`: the suffixes, honorifics, surname particles and corporate words of
+`author_to_author_sort` and the articles of `per_language_title_sort_articles` (calibre's default tweaks,
+`resources/default_tweaks.py`), extended by a few particles. The logic is written new.
+
 ### <component> — from <project> (<licence>)
 
 - Source: <repository>, <commit or version>
@@ -382,6 +388,10 @@ It can be switched off under Settings -> Metadata, and removed from the cover so
 License (ODbL-1.0)**. Downloaded at run time to link a TheTVDB series with its AniDB, AniList and MyAnimeList entries
 and their season and episode offset; it is cached in memory and not redistributed. The episode mapping of
 `Anime-Lists/anime-lists` carries no licence and is not read.
+
+**Deutsche Nationalbibliothek** — the catalogue's SRU service at `services.dnb.de`, asked for German-language
+editions of books and audiobooks. Its records are released under CC0 1.0. No key; one search at a time, at most
+20 a minute. Covers are not read: they are not part of that release.
 
 ## Indexer specs — converted from Prowlarr's definitions
 
