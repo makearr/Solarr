@@ -103,6 +103,7 @@ func (s SearchIdentifier) Identify(ctx context.Context, file model.FileRef) ([]m
 		// An outage is not an answer: the caller retries rather than recording "no candidates".
 		return nil, fmt.Errorf("music: search release groups for %q: %w", combinedTitle(artist, album), err)
 	}
+	named := album
 	// The name's own words found nothing: fewer of them, or the title alone under the same artist, may.
 	cut := false
 	if len(matches) == 0 {
@@ -116,6 +117,7 @@ func (s SearchIdentifier) Identify(ctx context.Context, file model.FileRef) ([]m
 
 	// Year is left out of the comparison: a release group's date is the original year while a file's DATE is usually its pressing's, and year belongs to an edition (ADR-7).
 	claimed := match.Claimed{Identity: match.Identity{Title: combinedTitle(artist, album)}}
+	// derivative are offered for a person to choose and never win: a tribute act, or a record the name says more than.
 	var candidates, derivative []match.Candidate
 	for _, one := range matches {
 		// The search matched a credit in another writing system through an alias: the titles alone are compared.
@@ -127,8 +129,7 @@ func (s SearchIdentifier) Identify(ctx context.Context, file model.FileRef) ([]m
 		for _, alias := range one.Aliases {
 			candidate.AlternateTitles = append(candidate.AlternateTitles, combinedTitle(credit, alias))
 		}
-		// A tribute or karaoke act never wins for the artist it plays, and stays a choice for a person.
-		if match.DerivativeAct(artist, one.ArtistCredit) {
+		if match.DerivativeAct(artist, one.ArtistCredit) || namesAnotherRecord(named, credit, append([]string{one.Title}, one.Aliases...)...) {
 			derivative = append(derivative, candidate)
 			continue
 		}

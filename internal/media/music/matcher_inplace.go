@@ -651,7 +651,11 @@ func (m Matcher) namedFolderRelease(ctx context.Context, out *batchResult, group
 		return ""
 	}
 	folder := path.Base(path.Join(out.rootPath, path.Dir(out.observed[files[0].index].File.RelPath)))
-	named, err := FolderRelease(ctx, m.albums, folder, len(files))
+	relPaths := make([]string, len(files))
+	for i, file := range files {
+		relPaths[i] = out.observed[file.index].File.RelPath
+	}
+	named, err := FolderRelease(ctx, m.albums, folder, albumFiles(relPaths))
 	if err != nil {
 		m.logger.Warn("folder name could not be checked, its tags group it", slog.String("folder", folder), slog.Any("error", err))
 	}

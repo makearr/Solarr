@@ -2,6 +2,7 @@
 package parse
 
 import (
+	"html"
 	"math"
 	"regexp"
 	"strconv"
@@ -187,8 +188,8 @@ func AlbumText(artist, rest string) Result {
 
 // parseTitle is Parse; a non-empty knownArtist says title holds only the album text after that artist.
 func parseTitle(title, knownArtist string) Result {
-	// A folder saved from a web page keeps the ampersand's code; indexer titles arrive decoded.
-	title = strings.ReplaceAll(title, "&amp;", "&")
+	// A folder saved from a web page keeps its character codes; indexer titles arrive decoded.
+	title = html.UnescapeString(title)
 	releaseTitle := removeFileExtension(title)
 	extension := strings.ToLower(strings.TrimPrefix(title[len(releaseTitle):], "."))
 	releaseTitle = bitDepthSpelledRe.ReplaceAllString(releaseTitle, "${1}bit")

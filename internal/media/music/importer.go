@@ -163,7 +163,7 @@ func (i Importer) InspectTags(ctx context.Context, root string, relPaths []strin
 // MusicBrainz holds with about its track count (a compilation of singles); a folder of loose singles stays split.
 func (i Importer) keepNamedFolderWhole(ctx context.Context, root string, relPaths []string, grouper inspect.TagGrouper) inspect.TagGrouper {
 	folder := path.Base(path.Join(root, commonDirectory(relPaths)))
-	releaseGroup, err := FolderRelease(ctx, i.config.Albums, folder, len(relPaths))
+	releaseGroup, err := FolderRelease(ctx, i.config.Albums, folder, albumFiles(relPaths))
 	if err != nil {
 		i.logger.Warn("music: folder name could not be checked, its tags group it", "folder", folder, "error", err)
 	}

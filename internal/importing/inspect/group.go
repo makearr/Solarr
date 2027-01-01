@@ -189,19 +189,36 @@ func splitByTrackContinuity(all []File) (groups [][]File, signals [][]Signal, ok
 // copySuffix is what a file manager or a second download puts behind the name of a file already there.
 var copySuffix = regexp.MustCompile(`(?i)(?:[ _]?\(\d{1,2}\)| - copy(?: ?\(\d{1,2}\))?| copy| - kopie)$`)
 
+// Copies pairs each path named as a copy of another in its folder with that original: index of copy to index of original.
+func Copies(relPaths []string) map[int]int {
+	stem := func(relPath string) string { return strings.TrimSuffix(relPath, path.Ext(relPath)) }
+	byStem := make(map[string]int, len(relPaths))
+	for index, relPath := range relPaths {
+		byStem[stem(relPath)] = index
+	}
+	copies := map[int]int{}
+	for index, relPath := range relPaths {
+		name := stem(relPath)
+		if bare := copySuffix.ReplaceAllString(name, ""); bare != name {
+			if original, found := byStem[bare]; found {
+				copies[index] = original
+			}
+		}
+	}
+	return copies
+}
+
 // setCopiesAside takes out the files named as a copy of another in their folder, keyed by that original's path.
 func setCopiesAside(files []File) (rest []File, copies map[string][]File) {
-	stem := func(relPath string) string { return strings.TrimSuffix(relPath, path.Ext(relPath)) }
-	byStem := make(map[string]string, len(files))
-	for _, file := range files {
-		byStem[stem(file.RelPath)] = file.RelPath
+	relPaths := make([]string, len(files))
+	for index, file := range files {
+		relPaths[index] = file.RelPath
 	}
+	repeated := Copies(relPaths)
 	copies = map[string][]File{}
-	for _, file := range files {
-		name := stem(file.RelPath)
-		if bare := copySuffix.ReplaceAllString(name, ""); bare != name && byStem[bare] != "" {
-			original := byStem[bare]
-			copies[original] = append(copies[original], file)
+	for index, file := range files {
+		if original, found := repeated[index]; found {
+			copies[relPaths[original]] = append(copies[relPaths[original]], file)
 			continue
 		}
 		rest = append(rest, file)

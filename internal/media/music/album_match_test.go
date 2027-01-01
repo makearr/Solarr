@@ -756,3 +756,24 @@ func TestDecideAlbum_AGrabbedAlbumPlacesUntitledFilesByTheirLengths(t *testing.T
 		}
 	}
 }
+
+func TestDecideAlbum_ASecondCopyIsNoExtraTrack(t *testing.T) {
+	studio := candidateOf("rg-studio", "Album", nil, releaseOf("rel-studio", "Kebilegev Bibihi", "official", "2017-10-13", traumaTracks))
+	alone := music.DecideAlbum(folderOf(traumaTracks), []music.AlbumCandidate{studio})
+	locals := folderOf(traumaTracks)
+	for i := range locals {
+		locals[i].Path = fmt.Sprintf("album/%02d.flac", i+1)
+	}
+	for i := range traumaTracks[:3] {
+		again := locals[i]
+		again.Path = fmt.Sprintf("album/%02d (1).flac", i+1)
+		locals = append(locals, again)
+	}
+	decision := music.DecideAlbum(locals, []music.AlbumCandidate{studio})
+	if decision.Outcome != music.AlbumIdentified || decision.Best.GateDistance != alone.Best.GateDistance {
+		t.Fatalf("decision = %s %+v, want the album at the distance it has without copies", decision.Outcome, decision.Best)
+	}
+	if len(decision.Best.Tracks) != len(locals) || decision.Best.Tracks[6] == nil || decision.Best.Tracks[6].Position != 1 {
+		t.Errorf("tracks = %+v, want each copy on its original's track", decision.Best.Tracks)
+	}
+}

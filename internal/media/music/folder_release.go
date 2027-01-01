@@ -47,7 +47,7 @@ func folderReleases(ctx context.Context, lookup AlbumLookup, folder string, file
 	var confirmed []musicbrainz.ReleaseGroup
 	read := 0
 	for _, group := range matches {
-		if match.EditPenalty(album, group.Title) > folderReleaseNamePenalty ||
+		if match.EditPenalty(album, group.Title) > folderReleaseNamePenalty || namesAnotherRecord(album, group.ArtistCredit, group.Title) ||
 			(!match.Incomparable(artist, group.ArtistCredit) &&
 				min(artistPenalty(artist, group.ArtistCredit), artistPenalty(artist, group.ArtistNames)) > folderReleaseNamePenalty) {
 			continue

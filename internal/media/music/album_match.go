@@ -88,6 +88,8 @@ type LocalTrack struct {
 	ISRC, SpotifyTrack string
 	// FolderAlbum is the album the folder's name gives, searched and scored beside the tag's.
 	FolderAlbum string
+	// Path is the file within its unit, which tells a second copy by its name.
+	Path string
 }
 
 // AlbumCandidate is one release to score, with the release group it belongs to.
@@ -723,8 +725,39 @@ type AlbumDecision struct {
 	Scores []ReleaseScore
 }
 
-// DecideAlbum scores every candidate release against the folder and decides.
+// DecideAlbum scores every candidate release against the folder and decides. A second copy of a track is no track
+// of the folder's: it is left out of the scoring and takes its original's place.
 func DecideAlbum(locals []LocalTrack, candidates []AlbumCandidate) AlbumDecision {
+	copies := repeatedTracks(locals)
+	if len(copies) == 0 {
+		return decideAlbum(locals, candidates)
+	}
+	var originals []LocalTrack
+	at := make([]int, len(locals))
+	for index, local := range locals {
+		if _, copied := copies[index]; !copied {
+			at[index] = len(originals)
+			originals = append(originals, local)
+		}
+	}
+	decision := decideAlbum(originals, candidates)
+	for i, score := range decision.Scores {
+		tracks := make([]*ReleaseTrack, len(locals))
+		for index := range locals {
+			original, copied := copies[index]
+			if !copied {
+				original = index
+			}
+			if at[original] < len(score.Tracks) {
+				tracks[index] = score.Tracks[at[original]]
+			}
+		}
+		decision.Scores[i].Tracks = tracks
+	}
+	return decision
+}
+
+func decideAlbum(locals []LocalTrack, candidates []AlbumCandidate) AlbumDecision {
 	if len(candidates) == 0 || len(locals) == 0 {
 		return AlbumDecision{Outcome: AlbumNoCandidate}
 	}

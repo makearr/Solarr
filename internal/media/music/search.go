@@ -494,6 +494,9 @@ func readRawItems(
 			}
 		}
 		claimed.Title = strings.TrimRight(trailingBarcodeRe.ReplaceAllString(claimed.Title, ""), " -.")
+		if namesAnotherRecord(claimed.Title, wantedArtist, append([]string{albumTarget.Title}, albumTarget.AlternateTitles...)...) {
+			continue
+		}
 		// "Live at Amber Hall 1970": a year the album's own title holds was read as the release's.
 		if year := strconv.Itoa(parsed.Identity.Year); parsed.Identity.Year > 0 && strings.Contains(albumTarget.Title, year) && !strings.Contains(claimed.Title, year) {
 			claimed.Title, claimed.Year = claimed.Title+" "+year, 0

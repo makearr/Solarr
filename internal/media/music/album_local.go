@@ -31,6 +31,7 @@ func ReadLocalTrack(tags mediatool.Tags, measured mediatool.Measured, relPath st
 	folder := parse.Parse(albumTitleFallback(relPath)).Identity
 
 	local := LocalTrack{
+		Path:          relPath,
 		Title:         claimFrom(tags.First("title"), stemTitle),
 		Artist:        claimFrom(tags.First("albumartist", "album_artist", "artist"), stemArtist, folderArtist(relPath, folder)),
 		TrackArtist:   claimFrom(tags.First("artist")),
