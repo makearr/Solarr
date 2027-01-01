@@ -4,6 +4,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- A book or audiobook search no longer takes a multi-book pack, a summary or study guide, a single disc, part or file, or a film of the book for the book; such a release is listed as refused with the reason and can still be sent.
 - Release names written with long dashes (`Artist – Album`) or with character codes (`&amp;`, `&#039;`) are read like any other, by every media type.
 - An audiobook ripped into `CD1`, `Disc 2` folders keeps its folder's title, and a folder numbered `01 - Title` is no longer read as written by "01".
 - A film or episode whose title happens to hold a studio's name is no longer suggested for the adult library.

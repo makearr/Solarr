@@ -10,6 +10,15 @@ later is unreliable, and AGPL-3.0 §5 requires that modified files carry promine
 
 ## Incorporated code
 
+### Books that are not the book — from Bindery (MIT) and LazyLibrarian (GPL-3.0)
+
+- `internal/identify/parsebook/whole.go`: the shapes of a multi-book release from `internal/indexer/pack.go` of Bindery
+  (`aa4f53a`, MIT, Copyright (c) 2026 vavallee), and its usenet fragment and video tokens (`usenet_fragment.go`,
+  `content_filter.go`). Changed: a marker counts only when the wanted title does not say it; the trilogy, bare-range and
+  title-list rules are Solarr's.
+- `internal/identify/match/derivative.go`, book words: the guide, sample and summary kinds of LazyLibrarian's
+  `lazylibrarian/samebook.py` (`e606d90`, GPL-3.0) and Narratarr's search filter, as phrases.
+
 ### Release-name rules and words — from the group's upstream projects (2027-01-01)
 
 Ported are patterns, word lists and test shapes; the program around them is Solarr's own, and the tests use invented names.

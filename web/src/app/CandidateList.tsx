@@ -157,6 +157,8 @@ export function CandidateList({
                 <li key={index}>
                   {rejection.rule === "bonus_material"
                     ? t("candidateList.bonusMaterial")
+                    : rejection.rule === "not_the_book"
+                    ? (NOT_THE_BOOK[rejection.got]?.() ?? rejection.got)
                     : rejection.rule === AMBIGUOUS
                     ? t("candidateList.ambiguousNumbering", { first: rejection.wanted, others: rejection.got })
                     : t("candidateList.wantedGot", { field: rejection.field.replaceAll("_", " "), wanted: rejection.wanted, got: rejection.got })}
@@ -212,6 +214,13 @@ function choicesOf(decision: CandidateDecision) {
 }
 
 const AMBIGUOUS = "ambiguous_numbering";
+
+const NOT_THE_BOOK: Record<string, () => string> = {
+  pack: () => t("candidateList.bookPack"),
+  summary: () => t("candidateList.bookSummary"),
+  fragment: () => t("candidateList.bookFragment"),
+  video: () => t("candidateList.bookVideo"),
+};
 
 // A person may also send what was refused only for which of several readings its numbers mean.
 function sendable(decision: CandidateDecision) {

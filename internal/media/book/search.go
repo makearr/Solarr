@@ -13,6 +13,7 @@ import (
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/store/gen/librarydb"
 	"github.com/makearr/Solarr/internal/identify/match"
+	"github.com/makearr/Solarr/internal/identify/model"
 	"github.com/makearr/Solarr/internal/identify/parsebook"
 	"github.com/makearr/Solarr/internal/identify/score"
 	"github.com/makearr/Solarr/internal/media/works"
@@ -132,7 +133,23 @@ func (b bookSpec) Read(w wanted, raw indexer.RawItem, conn judge.Conn, _ time.Ti
 	if !w.isTheBook(raw.Title) || !b.search.Format.Claims(info) {
 		return works.Release{}, false
 	}
-	return works.Release{Facts: ReleaseFacts(b.search.Format, info, raw, conn.Impl), ReleaseGroup: info.ReleaseGroup, Revision: info.Version}, true
+	return w.othersRefused(works.Release{Facts: ReleaseFacts(b.search.Format, info, raw, conn.Impl), ReleaseGroup: info.ReleaseGroup, Revision: info.Version}, raw.Title), true
+}
+
+// othersRefused lists a release that is not the book alone as refused, so that a person can see why and still send it.
+func (w wanted) othersRefused(release works.Release, name string) works.Release {
+	titles := w.spellings()
+	kind := parsebook.NotTheBook(name, titles)
+	if kind == "" && match.DerivativeBook(strings.Join(append(titles, w.authors...), " "), name) {
+		kind = "summary"
+	}
+	if kind != "" {
+		release.Plausible = func(decision *model.Decision) {
+			decision.Outcome = model.OutcomeReject
+			decision.Rejections = append(decision.Rejections, model.Rejection{Rule: model.RuleNotTheBook, Field: "release", Wanted: "the book", Got: kind})
+		}
+	}
+	return release
 }
 
 // ReadFuzzy implements works.FuzzySpec: the book under a title written differently, still by one of its authors.
@@ -143,7 +160,7 @@ func (b bookSpec) ReadFuzzy(w wanted, raw indexer.RawItem, conn judge.Conn, _ ti
 		return works.Release{}, "", false
 	}
 	release := works.Release{Facts: ReleaseFacts(b.search.Format, info, raw, conn.Impl), ReleaseGroup: info.ReleaseGroup, Revision: info.Version}
-	return release, "same words written differently: " + name, true
+	return w.othersRefused(release, raw.Title), "same words written differently: " + name, true
 }
 
 // WiderNames implements works.FuzzySpec.
