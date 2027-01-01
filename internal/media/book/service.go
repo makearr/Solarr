@@ -109,6 +109,8 @@ type Service struct {
 	// Local asks the media servers the library takes metadata from; nil asks none.
 	Local    mediaserver.LocalAsker
 	Wikidata IDBridge
+	// SeriesTitles lists a series' books for the titles a release must not be mistaken for; nil asks none.
+	SeriesTitles SeriesSource
 	// PriorityFor is a library's provider order; nil, or an empty answer, takes the format's.
 	PriorityFor func(categoryID int64) []string
 	// Records answers the definition-file provider of a key, nil for one that is not (or no longer) active.
@@ -591,6 +593,12 @@ type Candidate struct {
 	Traits      media.Traits
 	// Known are the names of the folder that a list says this book goes by.
 	Known []string
+	// Votes is how many the source says rated or published it; Synthetic is a reading by a machine's voice. Both, and
+	// the length, tell apart books of one title and author.
+	Votes      int64
+	Synthetic  bool
+	Abridged   bool
+	RuntimeMin int
 }
 
 // Search finds books by title and, when given, author: an audiobook in Audible's catalog first, a book in Open Library,
@@ -654,7 +662,11 @@ func (s Service) searchOne(ctx context.Context, name, title, author string, limi
 		}
 		for _, product := range products {
 			candidate := Candidate{IDs: IDs{ASIN: product.ASIN}, Title: product.Title, Year: product.Year(), Overview: cleanText(product.Summary), Cover: product.Cover(),
-				Traits: media.Traits{OriginalLanguage: languageCode(product.Language)}}
+				Traits:     media.Traits{OriginalLanguage: languageCode(product.Language)},
+				Votes:      product.Rating.Distribution.Count,
+				Synthetic:  slices.ContainsFunc(product.Narrators, func(narrator audible.Person) bool { return syntheticVoice(narrator.Name) }),
+				Abridged:   strings.EqualFold(product.FormatType, "abridged"),
+				RuntimeMin: product.RuntimeMin}
 			authors, translators := product.Credits()
 			candidate.Author, candidate.CoAuthors, candidate.Translators = first(authors), othersThanFirst(authors), translators
 			candidates = append(candidates, candidate)
@@ -670,7 +682,7 @@ func (s Service) searchOne(ctx context.Context, name, title, author string, limi
 		for _, doc := range docs {
 			found := FromOpenLibrary(openlibrary.Work{}, doc)
 			candidates = append(candidates, Candidate{IDs: IDs{OpenLibrary: doc.WorkID()}, Title: doc.Title, Author: first(doc.AuthorNames), CoAuthors: othersThanFirst(doc.AuthorNames),
-				Year: doc.FirstPublishYear, Cover: openlibrary.CoverURL(doc.CoverID), Traits: media.Traits{Genres: found.Genres, OriginalLanguage: found.Language}})
+				Year: doc.FirstPublishYear, Votes: int64(doc.EditionCount) + doc.RatingsCount, Cover: openlibrary.CoverURL(doc.CoverID), Traits: media.Traits{Genres: found.Genres, OriginalLanguage: found.Language}})
 		}
 	case settings.BookSourceGoogleBooks:
 		if s.GoogleBooks == nil {
@@ -853,10 +865,12 @@ func (s Service) Refresh(ctx context.Context, categoryID, workID int64) (Book, e
 	}
 	write := ToWrite(s.Format, book, now)
 	write.RefreshOf = workID
-	if _, err := s.Series.Upsert(ctx, now, write); err != nil && !errors.Is(err, library.ErrWorkGone) {
+	if _, err := s.Series.Upsert(ctx, now, write); errors.Is(err, library.ErrWorkGone) {
+		return book, nil
+	} else if err != nil {
 		return Book{}, err
 	}
-	return book, nil
+	return book, s.keepOtherTitles(ctx, categoryID, workID, book)
 }
 
 // failedSupplier is a source that holds the book's stored id and did not answer: a refresh built on the others would

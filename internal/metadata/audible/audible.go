@@ -182,7 +182,7 @@ func (c Client) Search(ctx context.Context, title, author string, limit int) ([]
 	if limit <= 0 || limit > SearchPageSize {
 		limit = SearchPageSize
 	}
-	query := url.Values{"num_results": {strconv.Itoa(limit)}, "products_sort_by": {"Relevance"}, "response_groups": {searchGroups}}
+	query := url.Values{"num_results": {strconv.Itoa(limit)}, "products_sort_by": {"Relevance"}, "response_groups": {searchGroups + ",rating"}}
 	if IsASIN(title) {
 		query.Set("keywords", strings.ToUpper(title))
 	} else {

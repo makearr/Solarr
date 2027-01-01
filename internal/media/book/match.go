@@ -4,6 +4,7 @@ import (
 	"context"
 	"path"
 	"slices"
+	"time"
 
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/identify/model"
@@ -109,6 +110,7 @@ func (m Matcher) identifyBook(ctx context.Context, resolver Resolver, request ba
 			if tags, read := m.tagsOf(ctx, request, absolute, files[0].RelPath); read {
 				info = withTags(info, tags)
 			}
+			info.RuntimeMs, info.RuntimePartial = m.runtimeOf(ctx, request, files)
 			if info.ISBN == "" && info.ASIN == "" && request.InPlace {
 				// A media server knows a library file by its path, never a download's.
 				info.ISBN, info.ASIN = resolver.Service.IDsByPath(ctx, request.CategoryID, absolute)
@@ -125,12 +127,53 @@ func (m Matcher) identifyBook(ctx context.Context, resolver Resolver, request ba
 	if !request.InPlace {
 		folder := path.Base(path.Join(request.SourcePath, unit.Directory))
 		if info, ok := parsebook.Parse(folder); ok && !releasename.FolderSaysNothing(folder) {
+			info.RuntimeMs, info.RuntimePartial = read.RuntimeMs, read.RuntimePartial
 			if workID, external, found, answered := resolver.Resolve(ctx, request.CategoryID, info); workID != 0 || external != nil || len(candidates) == 0 {
 				return workID, external, found, read, answered && !unanswered
 			}
 		}
 	}
 	return 0, nil, candidates, read, !unanswered
+}
+
+// runtimeOf is how long an audiobook's files play together, zero when any length is unknown, and whether they are the
+// files of one disc folder alone.
+func (m Matcher) runtimeOf(ctx context.Context, request batch.MatchRequest, files []inspect.File) (int64, bool) {
+	if !m.format().IsAudio() {
+		return 0, false
+	}
+	var total time.Duration
+	var unscanned []string
+	for _, file := range files {
+		if scanned, found := request.Scanned[file.RelPath]; found {
+			if scanned.Probe.Measured.Duration <= 0 {
+				return 0, false
+			}
+			total += scanned.Probe.Measured.Duration
+		} else {
+			unscanned = append(unscanned, path.Join(request.SourcePath, file.RelPath))
+		}
+	}
+	if len(unscanned) > 0 {
+		if m.Tags == nil {
+			return 0, false
+		}
+		probes, err := m.Tags.ReadTags(ctx, unscanned)
+		if err != nil || len(probes) != len(unscanned) {
+			return 0, false
+		}
+		for _, probe := range probes {
+			if probe.Err != nil || probe.Measured.Duration <= 0 {
+				return 0, false
+			}
+			total += probe.Measured.Duration
+		}
+	}
+	directory := path.Dir(files[0].RelPath)
+	medium, _, disc := releasename.DiscFolder(path.Base(directory))
+	oneDisc := disc && (medium == "cd" || medium == "disc" || medium == "disk") &&
+		!slices.ContainsFunc(files, func(file inspect.File) bool { return path.Dir(file.RelPath) != directory })
+	return total.Milliseconds(), oneDisc
 }
 
 // tagsOf is an audiobook file's tags: what a scan read, else read now; an ebook's are never read.

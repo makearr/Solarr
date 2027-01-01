@@ -222,6 +222,8 @@ const NOT_THE_BOOK: Record<string, () => string> = {
   video: () => t("candidateList.bookVideo"),
   author: () => t("candidateList.bookAuthor"),
   sibling: () => t("candidateList.bookSibling"),
+  companion: () => t("candidateList.bookCompanion"),
+  adaptation: () => t("candidateList.bookAdaptation"),
 };
 
 // A person may also send what was refused only for which of several readings its numbers mean.

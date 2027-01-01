@@ -938,3 +938,21 @@ func (s Series) SetDerivedField(ctx context.Context, at time.Time, workID int64,
 	}
 	return nil
 }
+
+// WorkFieldOtherTitles is the work_field holding what else the work's author and series have, one title a line, per the
+// source asked: a release naming one of them is not this work.
+const WorkFieldOtherTitles = "other_titles"
+
+// SetOtherTitles replaces what one source listed as the author's or series' other titles of a work.
+func (s Series) SetOtherTitles(ctx context.Context, at time.Time, workID int64, provider string, titles []string) error {
+	err := s.store.Write(ctx, store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
+		return writeWorkFields(ctx, librarydb.New(tx), workID, librarydb.SetWorkFieldParams{
+			WorkID: workID, Field: WorkFieldOtherTitles, Provider: provider,
+			Value: sql.NullString{String: strings.Join(titles, "\n"), Valid: true}, FetchedAt: at.Unix(),
+		})
+	})
+	if err != nil {
+		return fmt.Errorf("library: other titles of work %d: %w", workID, err)
+	}
+	return nil
+}

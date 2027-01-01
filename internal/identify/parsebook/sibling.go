@@ -12,10 +12,15 @@ import (
 
 var (
 	// numberUnits follow a number that counts something other than books ("64 kbps", "2 CDs", "1 of 2").
-	numberUnits  = []string{"k", "kb", "kbit", "kbps", "khz", "bit", "mb", "gb", "cd", "cds", "disc", "discs", "of", "hr", "hrs", "hours", "h", "mp3", "min"}
+	numberUnits = []string{"k", "kb", "kbit", "kbps", "khz", "bit", "mb", "gb", "cd", "cds", "disc", "discs", "of", "hr", "hrs", "hours", "h", "mp3", "min"}
+	// romanVolumes are the numerals read as a volume; "i", "v" and "x" are words and letters as often.
+	romanVolumes = map[string]int{"ii": 2, "iii": 3, "iv": 4, "vi": 6, "vii": 7, "viii": 8, "ix": 9, "xi": 11, "xii": 12}
 	volumeWordRe = regexp.MustCompile(`^(?:book|bk|vol|volume|band)$`)
 	// editionExtras are what a longer title adds without being another book.
-	editionExtras = []string{"a", "an", "anniversary", "annotated", "collectors", "complete", "deluxe", "edition", "expanded", "illustrated", "novel", "revised", "special", "the", "unabridged", "abridged"}
+	// countingWords only number or describe a copy.
+	countingWordRe  = regexp.MustCompile(`^(?:book|bk|vol|volume|part|no|print)$`)
+	seriesBracketRe = regexp.MustCompile(`(?i)[(\[][^)\]]*\b(?:series|saga|cycle|chronicles|book|bk|vol|volume|\d{1,2})\b[^)\]]*[)\]]`)
+	editionExtras   = []string{"a", "an", "anniversary", "annotated", "collectors", "complete", "deluxe", "edition", "expanded", "illustrated", "novel", "revised", "special", "the", "unabridged", "abridged"}
 )
 
 // OtherVolume says the name gives the title a number that is not the book's place in its series ("Title 3"); position is
@@ -35,6 +40,11 @@ func OtherVolume(name string, titles []string, position string) bool {
 				if len(rest) > 1 && volumeWordRe.MatchString(rest[0]) {
 					rest = rest[1:]
 				}
+				if len(rest) > 0 {
+					if number := romanVolumes[rest[0]]; number != 0 && (!known || number != int(own)) {
+						return true
+					}
+				}
 				if len(rest) == 0 || len(rest[0]) > 2 || len(rest) > 1 && slices.Contains(numberUnits, rest[1]) {
 					continue
 				}
@@ -50,15 +60,24 @@ func OtherVolume(name string, titles []string, position string) bool {
 }
 
 // NamesSibling says the name carries the longer title of another book that holds the wanted one ("Title Rising" for
-// "Title"); others are the author's other titles.
-func NamesSibling(name string, titles, others []string) bool {
-	words := " " + titlekey.Fold(dotsToSpaces(releasename.Plain(name)), titlekey.Words) + " "
+// "Title"); others are the author's and the series' other titles, authors the wanted book's.
+func NamesSibling(name string, titles, others, authors []string) bool {
+	words := siblingWords(name, titles)
 	wanted := make([]string, 0, len(titles))
 	for _, title := range titles {
 		wanted = append(wanted, " "+CleanTitle(title)+" ")
 	}
+	var authorWords []string
+	for _, author := range authors {
+		authorWords = append(authorWords, strings.Fields(CleanTitle(author))...)
+	}
+	// A provider's junk entry ("Title Author 1965", "Title Book 1") adds nothing that names another book.
+	saysNothing := func(word string) bool {
+		_, err := strconv.Atoi(word)
+		return err == nil || slices.Contains(authorWords, word) || countingWordRe.MatchString(word) || noiseWords.MatchString(word)
+	}
 	return slices.ContainsFunc(others, func(other string) bool {
-		longer := " " + CleanTitle(other) + " "
+		longer := " " + CleanTitle(bracketPattern.ReplaceAllString(other, " ")) + " "
 		if !strings.Contains(words, longer) {
 			return false
 		}
@@ -68,10 +87,25 @@ func NamesSibling(name string, titles, others []string) bool {
 				continue
 			}
 			extra := strings.Fields(before + " " + after)
-			if len(extra) > 0 && !slices.ContainsFunc(extra, func(word string) bool { return slices.Contains(editionExtras, word) }) {
+			// "Title; or, The Other Title" is the same book under its full title.
+			full := strings.TrimSpace(before) == "" && strings.HasPrefix(after, "or ")
+			if !full && slices.ContainsFunc(extra, func(word string) bool { return !saysNothing(word) }) &&
+				!slices.ContainsFunc(extra, func(word string) bool { return slices.Contains(editionExtras, word) }) {
 				return true
 			}
 		}
 		return false
 	})
+}
+
+// siblingWords are the name's words without the bracketed series it is annotated with ("Title (Title Cycle 1)"),
+// where the rest still names the book.
+func siblingWords(name string, titles []string) string {
+	spaced := dotsToSpaces(releasename.Plain(name))
+	bare := seriesBracketRe.ReplaceAllString(spaced, " ")
+	words := " " + titlekey.Fold(bare, titlekey.Words) + " "
+	if bare == spaced || slices.ContainsFunc(titles, func(title string) bool { return strings.Contains(words, " "+CleanTitle(title)+" ") }) {
+		return words
+	}
+	return " " + titlekey.Fold(spaced, titlekey.Words) + " "
 }

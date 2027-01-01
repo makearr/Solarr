@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/makearr/Solarr/internal/identify/releasename"
+	"github.com/makearr/Solarr/internal/identify/titlekey"
 )
 
 // The ways a release that names a book is not that book.
@@ -17,6 +18,10 @@ const (
 	NotBookFragment = "fragment"
 	// NotBookVideo is a film or an episode.
 	NotBookVideo = "video"
+	// NotBookCompanion is a book about the book: an encyclopedia, a biography, its secrets.
+	NotBookCompanion = "companion"
+	// NotBookAdaptation is the book redrawn as a comic.
+	NotBookAdaptation = "adaptation"
 )
 
 var (
@@ -28,6 +33,19 @@ var (
 		`|[(\[]\s*0*(?:[2-9]|[1-9]\d{1,2})\s*(?:e-?books?|books?|novels?|volumes?|titles?)\s*[)\]]` +
 		`|\b(?:e-?)?books\s+collection\b|\b(?:book|series|collection|saga)\s+pack\b|\b(?:series|saga)\s+e-?books\b` +
 		`|\b(?:duology|tetralogy|quadrilogy|pentalogy|hexalogy)\b`)
+	// foreignPackRe is a collected set said in other languages or counted in them; read on the folded words.
+	foreignPackRe = regexp.MustCompile(`\b(?:(?:coleccion|colecao|colectie|collection|collezione|collana|serie|saga|obra|opera|reeks) (?:completa|complete|completo)` +
+		`|(?:complete|komplette) (?:reeks|reihe|sammlung|serie)|gesamtausgabe|gesamtwerk|sammelbox|obras completas|oeuvres completes|opere complete` +
+		`|tutti i (?:libri|romanzi)|todos los libros|todos os livros|alle (?:\d{1,2} )?(?:bande|teile|delen|boeken)|toute la serie|verzameld werk|raccolta|cofanetto|l? ?integrale` +
+		`|0?(?:[2-9]|[1-9]\d) (?:tomos|tomes|libros|livres|libri|bande|boeken|delen|livros|volumenes|volumi|romanzi))\b`)
+	// companionRe is a book about a book whatever title follows.
+	companionRe = regexp.MustCompile(`\b(?:encyclopa?edia|enciclopedia|encyclopedie|enzyklopadie|concordance|companion|lexikon|(?:biography|biografie|biographie|biografia) (?:of|de|di|da|von|van))\b`) //nolint:misspell // words of other languages
+	// aboutWords before "<title>" make it a book about that one.
+	aboutWords = []string{"secrets of", "science of", "philosophy of", "making of", "art of", "world of", "wisdom of", "guide to", "road to",
+		"geheimnisse von", "secretos de", "secrets de", "segreti di", "geheimen van", "segredos de"} //nolint:misspell // words of other languages
+	adaptedWords = []string{"the graphic novel", "graphic novel adaptation", "comic adaptation", "manga adaptation", "the comic book"}
+	// fieldEndRe parts a name into what its dashes and brackets separate.
+	fieldEndRe = regexp.MustCompile(`\s+-\s+|[\[\]()]|\s*[\x{2013}\x{2014};]\s*`)
 	// bracketRangeRe is a series in brackets with the numbers it spans ("[Title of the Series 01-03]").
 	bracketRangeRe = regexp.MustCompile(`[\[(][^\])]*\pL[^\])]*?\s0?(\d{1,2})\s*-\s*0?(\d{1,2})\s*[\])]`)
 	// rangeRe is a bare range, read only where it follows "series" or the title.
@@ -61,6 +79,15 @@ func NotTheBook(name string, titles []string) string {
 		return NotBookFragment
 	case anyUnasked(packRe, spaced), holdsRange(spaced, titles, unasked), listsTitles(spaced, titles):
 		return NotBookPack
+	}
+	words := " " + titlekey.Fold(spaced, titlekey.Words) + " "
+	switch {
+	case anyUnasked(foreignPackRe, words), bundlesChronicles(spaced, titles):
+		return NotBookPack
+	case anyUnasked(companionRe, words), saysAbout(words, asked, unasked):
+		return NotBookCompanion
+	case slices.ContainsFunc(adaptedWords, func(said string) bool { return strings.Contains(words, " "+said+" ") && unasked(said) }):
+		return NotBookAdaptation
 	case wholeSetRe.MatchString(spaced):
 		return ""
 	}
@@ -71,6 +98,36 @@ func NotTheBook(name string, titles []string) string {
 		}
 	}
 	return ""
+}
+
+// saysAbout finds "the secrets of Title" where the title itself is not so called.
+func saysAbout(words string, asked []string, unasked func(string) bool) bool {
+	return slices.ContainsFunc(asked, func(title string) bool {
+		bare := strings.TrimSpace(title)
+		return bare != "" && slices.ContainsFunc(aboutWords, func(about string) bool {
+			said := about + " " + bare
+			return (strings.Contains(words, " "+said+" ") || strings.Contains(words, " "+about+" the "+bare+" ")) && unasked(said)
+		})
+	})
+}
+
+// bundlesChronicles finds "Title Chronicles" as the whole of what a name offers: with a number, or with the book named
+// beside it, it is the series a single book is annotated with.
+func bundlesChronicles(name string, titles []string) bool {
+	own := func(field string) bool {
+		return slices.ContainsFunc(titles, func(title string) bool { return CleanTitle(field) == CleanTitle(title) })
+	}
+	bundle := false
+	for _, field := range fieldEndRe.Split(noiseWords.ReplaceAllString(name, " "), -1) {
+		if own(field) {
+			return false
+		}
+		words := strings.Fields(CleanTitle(field))
+		if len(words) > 1 && words[len(words)-1] == "chronicles" {
+			bundle = bundle || !slices.ContainsFunc(titles, func(title string) bool { return strings.Contains(" "+CleanTitle(title)+" ", " chronicles ") })
+		}
+	}
+	return bundle
 }
 
 // holdsRange finds a rising range of books after "series", in a bracketed series or straight after the title, and a

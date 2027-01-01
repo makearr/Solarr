@@ -36,7 +36,8 @@ func TestOtherVolume(t *testing.T) {
 }
 
 func TestNamesSibling(t *testing.T) {
-	others := []string{"Ember Messiah", "Ember (Illustrated Edition)", "Ember: A Novel", "If It Smoulders", "Ember"}
+	others := []string{"Ember Messiah", "Ember (Illustrated Edition)", "Ember: A Novel", "If It Smoulders", "Ember",
+		"Ember Mara Quell", "Ember Book 1", "Ember (Northlight Classics)", "Ember, or Cold Hearth", "God Queen of Ember", "The Ember Cycle"}
 	cases := []struct {
 		name, title string
 		want        bool
@@ -48,9 +49,17 @@ func TestNamesSibling(t *testing.T) {
 		{"Mara Quell - Ember A Novel", "Ember", false},
 		{"Mara Quell - Ember Messiah", "Ember Messiah", false},
 		{"Mara Quell - Ember Roads", "Ember", false},
+		{"Quell Mara - Ember 1: God Queen of Ember", "Ember", true},
+		{"Mara Quell - God Queen of Ember (Ember Cycle 4)", "Ember", true},
+		{"Mara Quell - Ember Mara Quell", "Ember", false},
+		{"Mara Quell - Ember Book 1", "Ember", false},
+		{"Mara Quell - Ember Northlight Classics", "Ember", false},
+		{"Mara Quell - Ember, or Cold Hearth", "Ember", false},
+		{"Mara Quell - Ember (The Ember Cycle 1)", "Ember", false},
+		{"Mara Quell - Ember [Ember Cycle, Book 1] (epub)", "Ember", false},
 	}
 	for _, c := range cases {
-		if got := parsebook.NamesSibling(c.name, []string{c.title}, others); got != c.want {
+		if got := parsebook.NamesSibling(c.name, []string{c.title}, others, []string{"Mara Quell"}); got != c.want {
 			t.Errorf("NamesSibling(%q, %q) = %v, want %v", c.name, c.title, got, c.want)
 		}
 	}

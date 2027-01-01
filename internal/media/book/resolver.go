@@ -179,10 +179,10 @@ func significantWords(title string) map[string]bool {
 // capBelowThreshold keeps a title that only the file's own metadata gave out of an automatic placement: such files exist mis-tagged.
 const capBelowThreshold = 0.01
 
-// confidenceOf is the pick's confidence, held below the threshold when its title came from the file's metadata alone
-// and neither an id of the file's own nor its name says the same book.
+// confidenceOf is the pick's confidence, held below the threshold when no id of the file's own says the book and its
+// title came from the file's metadata alone, unbacked by the name, or the files play for another length.
 func (r Resolver) confidenceOf(f found, info parsebook.Info, ids IDs) float64 {
-	if f.unbacked && !f.picked.namesID(ids) && !f.picked.namedBy(info) {
+	if f.unbacked && !f.picked.namesID(ids) && !f.picked.namedBy(info) || f.picked.runsOtherwise(info) && !f.picked.namesID(ids) {
 		return min(f.confidence, r.floor()-capBelowThreshold)
 	}
 	return f.confidence
@@ -562,10 +562,14 @@ func pickCandidate(candidates []Candidate, info parsebook.Info) (Candidate, floa
 		}
 		return Candidate{}, 0, false
 	}
+	var byAuthor []Candidate
 	for _, candidate := range named {
 		if candidate.namesAuthor(info.Author) {
-			return candidate, model.FolderExactMatch, true
+			byAuthor = append(byAuthor, candidate)
 		}
+	}
+	if len(byAuthor) > 0 {
+		return knownOne(byAuthor, info), model.FolderExactMatch, true
 	}
 	// A name in another script (Liu Cixin, 刘慈欣) cannot be compared with the folder's, so the title alone speaks.
 	var unreadable []Candidate
@@ -658,6 +662,8 @@ func (r Resolver) fitted(f found, info parsebook.Info, ids IDs) []model.Identifi
 			out[next].Fit.Contradiction = "embedded"
 		case !ids.Empty():
 			out[next].Fit.Contradiction = "id"
+		case candidate.runsOtherwise(info):
+			out[next].Fit.Contradiction = "runtime"
 		}
 		next++
 	}
