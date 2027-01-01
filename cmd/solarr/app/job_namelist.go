@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -75,16 +76,17 @@ func (p *process) enqueueNameLists(ctx context.Context) (jobs.EnqueueResult, err
 // instance does, the alias list in the background.
 func (p *process) loadShippedLists(ctx context.Context) {
 	service := p.nameListService()
-	blocks, outdated, err := service.Outdated(ctx, settings.PurposeBlock)
-	if err == nil && outdated {
-		err = service.Refresh(ctx, blocks)
+	blocks, err := service.Outdated(ctx, settings.PurposeBlock)
+	for _, list := range blocks {
+		err = errors.Join(err, service.Refresh(ctx, list))
 	}
 	if err != nil {
-		p.logger.Warn("built-in block list not read", slog.Any("error", err))
+		p.logger.Warn("built-in block lists not read", slog.Any("error", err))
 	}
-	aliases, outdated, err := service.Outdated(ctx, settings.PurposeAlias)
-	if err == nil && outdated {
-		_, err = namelist.Enqueue(ctx, p.queue, aliases.ID)
+	aliases, err := service.Outdated(ctx, settings.PurposeAlias)
+	for _, list := range aliases {
+		_, queued := namelist.Enqueue(ctx, p.queue, list.ID)
+		err = errors.Join(err, queued)
 	}
 	if err != nil {
 		p.logger.Warn("built-in alias list not queued", slog.Any("error", err))

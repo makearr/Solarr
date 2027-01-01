@@ -309,6 +309,10 @@ func (s Service) read(ctx context.Context, list settings.NameList) (entries, str
 	report, err := parse(list.Purpose, list.Format, data, take, func(b listfile.Block) {
 		// Only an entry typed here may switch one off.
 		b.Allow = false
+		// The one shipped file is two lists: the release groups, and everything else.
+		if list.Kind == settings.NameListDefault && (b.Category == listfile.CategoryGroup) != (list.Location == settings.ShippedGroups) {
+			return
+		}
 		out.blocks = append(out.blocks, b)
 	})
 	if err != nil {

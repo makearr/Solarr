@@ -29,6 +29,9 @@ const (
 	NameListOwn     = "own"
 )
 
+// ShippedGroups is the location of the built-in block list that holds the shipped release groups alone.
+const ShippedGroups = "groups"
+
 // ErrBuiltinList refuses removing a list that always exists; turning it off is what takes its entries away.
 var ErrBuiltinList = errors.New("settings: this list can only be turned on or off")
 

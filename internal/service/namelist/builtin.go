@@ -28,18 +28,19 @@ func (s Service) shipped(purpose string) []byte {
 	return defaultList
 }
 
-// Outdated answers a purpose's built-in list when it is on and this build carries other bytes than it last read, so a
-// start after an upgrade need not wait for the list's next turn.
-func (s Service) Outdated(ctx context.Context, purpose string) (settings.NameList, bool, error) {
+// Outdated answers a purpose's built-in lists that are on and of which this build carries other bytes than they last
+// read, so a start after an upgrade need not wait for their next turn.
+func (s Service) Outdated(ctx context.Context, purpose string) ([]settings.NameList, error) {
 	lists, err := s.Lists.NameLists(ctx)
 	if err != nil {
-		return settings.NameList{}, false, fmt.Errorf("namelist: built-in list: %w", err)
+		return nil, fmt.Errorf("namelist: built-in lists: %w", err)
 	}
 	sum := sha256.Sum256(s.shipped(purpose))
+	var out []settings.NameList
 	for _, list := range lists {
-		if list.Purpose == purpose && list.Kind == settings.NameListDefault {
-			return list, list.Enabled && list.ETag != hex.EncodeToString(sum[:]), nil
+		if list.Purpose == purpose && list.Kind == settings.NameListDefault && list.Enabled && list.ETag != hex.EncodeToString(sum[:]) {
+			out = append(out, list)
 		}
 	}
-	return settings.NameList{}, false, nil
+	return out, nil
 }

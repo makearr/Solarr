@@ -267,6 +267,16 @@ Wikidata (CC0-1.0).
 - Changed: a table of rewrites to "v" and "c" in front of the parser's own patterns; the test names are invented.
 - Files: `internal/identify/parsecomic/`.
 
+### Built-in block list — from TRaSH Guides (MIT) and Radarr (GPL-3.0)
+
+- Source: `github.com/TRaSH-Guides/Guides`, commit 64dbf10, the Radarr and Sonarr custom formats `lq`,
+  `bad-dual-groups`, `lq-release-title`, `3d` and `upscaled`. Copyright (c) 2021 TRaSH, MIT License. The early-copy and
+  whole-disc sources are the ones Radarr's `QualityParser` reads.
+- Taken: release group names and the words that mark 3D and upscaled releases.
+- Changed: written as rows of Solarr's block list format; films take the Radarr lists, series the Sonarr ones. A title
+  rule with a condition on the rest of the name is left out, as are regrades, bare "SBS", and extras.
+- Files: `internal/service/namelist/default_blocks.csv`, whose other rows are Solarr's own.
+
 ---
 
 ## Corpus data (not code)

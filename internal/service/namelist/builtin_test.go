@@ -74,11 +74,11 @@ func TestShippedListIsReadAgainOnlyWhenItsBytesChangeAndCannotBeRemoved(t *testi
 		Shipped: []byte("type,entity,name,alias\ncomic,work,Harbour Lights,Harbor Lamps\n")}
 	outdated := func() bool {
 		t.Helper()
-		list, changed, err := service.Outdated(t.Context(), settings.PurposeAlias)
-		if err != nil || list.ID != 7 {
-			t.Fatal(list.ID, err)
+		found, err := service.Outdated(t.Context(), settings.PurposeAlias)
+		if err != nil || len(found) > 1 || len(found) == 1 && found[0].ID != 7 {
+			t.Fatal(found, err)
 		}
-		return changed
+		return len(found) == 1
 	}
 	if !outdated() {
 		t.Fatal("a list never read is not outdated")
@@ -135,14 +135,31 @@ func TestShippedBlockListReadsWhole(t *testing.T) {
 		}
 		seen[key] = true
 	}
-	stored := &blockStore{}
-	service := namelist.Service{Lists: stored, Clock: clock.NewFakeAtEpoch()}
-	list := settings.NameList{ID: 1, Purpose: settings.PurposeBlock, Kind: settings.NameListDefault, Format: "csv", Enabled: true}
-	if err := service.Refresh(t.Context(), list); err != nil {
-		t.Fatal(err)
+	read := func(location string) []listfile.Block {
+		t.Helper()
+		stored := &blockStore{}
+		service := namelist.Service{Lists: stored, Clock: clock.NewFakeAtEpoch()}
+		list := settings.NameList{ID: 1, Purpose: settings.PurposeBlock, Kind: settings.NameListDefault, Location: location, Format: "csv", Enabled: true}
+		if err := service.Refresh(t.Context(), list); err != nil {
+			t.Fatal(err)
+		}
+		if outcome := namelist.OutcomeOf(stored.saved[0]); outcome.Skipped != 0 || outcome.Failure != namelist.FailureNone {
+			t.Fatalf("outcome = %+v", outcome)
+		}
+		return stored.replaced
 	}
-	outcome := namelist.OutcomeOf(stored.saved[0])
-	if outcome.Skipped != 0 || outcome.Failure != namelist.FailureNone || len(stored.replaced) != len(rows)-1 {
-		t.Fatalf("outcome = %+v, %d read of %d rows", outcome, len(stored.replaced), len(rows)-1)
+	groups, rest := read(settings.ShippedGroups), read("")
+	if len(groups)+len(rest) != len(rows)-1 || len(groups) == 0 {
+		t.Fatalf("%d groups and %d others read of %d rows", len(groups), len(rest), len(rows)-1)
+	}
+	for _, block := range groups {
+		if block.Category != listfile.CategoryGroup {
+			t.Errorf("%s stands in the group list", block.Value)
+		}
+	}
+	for _, block := range rest {
+		if block.Category == listfile.CategoryGroup {
+			t.Errorf("group %s stands in the other list", block.Value)
+		}
 	}
 }
