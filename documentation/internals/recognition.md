@@ -148,6 +148,13 @@ A file whose name says nothing is read with its folder's name, but a season dire
 ("Season 02" is not absolute 2): such a file is matched by its tags, title or subtitles, else left for Review. In
 "Title 13 - 041" the 13 ends the title; a range pads both of its ends alike.
 
+## Music without tags
+
+The release's folder names it. A disc or format subfolder ("CD 1", "FLAC") hands on to the folder above, when that
+names both an artist and an album. A search that finds nothing is asked at most twice more: without the year, bitrate
+or disc count behind the title (what that finds is offered, never taken), then by the title alone, keeping releases
+credited to the same letters and digits.
+
 ## Books: a file named "01"
 
 A book file names itself, an audiobook's chapters are read by their folders. A book file called just "01" under

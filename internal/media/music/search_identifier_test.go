@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/makearr/Solarr/internal/identify/model"
@@ -335,5 +336,74 @@ func TestSearchIdentify_ACreditInAnotherWritingSystem(t *testing.T) {
 
 	if len(found) != 1 || found[0].Confidence < 0.9 {
 		t.Errorf("found = %+v, want rg1 confidently", found)
+	}
+}
+
+// byQuery answers only the artist and title it was told about, as an exact phrase search does.
+type byQuery struct {
+	answers map[string][]musicbrainz.ReleaseGroupMatch
+	asked   []string
+}
+
+func (b *byQuery) Search(
+	_ context.Context, _ musicbrainz.Priority, artist, album string, _ int,
+) ([]musicbrainz.ReleaseGroupMatch, error) {
+	b.asked = append(b.asked, artist+"|"+album)
+	return b.answers[artist+"|"+album], nil
+}
+
+func identifyBy(t *testing.T, relPath string, search *byQuery) []model.Identification {
+	t.Helper()
+	identifier := music.NewSearchIdentifier(music.SearchIdentifierConfig{Tags: fixedTags{}, Search: search})
+	found, err := identifier.Identify(t.Context(), model.FileRef{RelPath: relPath})
+	if err != nil {
+		t.Fatalf("Identify: %v", err)
+	}
+	return found
+}
+
+func TestSearchIdentify_ADiscOrFormatFolderAsksByTheReleaseFoldersName(t *testing.T) {
+	for _, relPath := range []string{
+		"Ada Quill - Pure Tides (2000) (CDM) [FLAC] [MP3]/FLAC/01.flac",
+		"Ada Quill - Pure Tides 2cd flac/CD1/01.flac",
+		"Ada Quill - Pure Tides/CD 2/MP3/01.mp3",
+	} {
+		search := &byQuery{}
+		identifyBy(t, relPath, search)
+		if len(search.asked) == 0 || !strings.HasPrefix(search.asked[0], "Ada Quill|Pure Tides") {
+			t.Errorf("%s asked %q", relPath, search.asked)
+		}
+	}
+	// A folder that names no artist keeps an album called "Vol. 4" its own name.
+	search := &byQuery{}
+	identifyBy(t, "Ada Quill/Vol. 4/01.flac", search)
+	for _, asked := range search.asked {
+		if strings.HasSuffix(asked, "|Ada Quill") {
+			t.Errorf("the artist folder was read as the album: %q", search.asked)
+		}
+	}
+}
+
+func TestSearchIdentify_ATitleAloneFindsTheSameArtistPunctuatedOtherwise(t *testing.T) {
+	search := &byQuery{answers: map[string][]musicbrainz.ReleaseGroupMatch{"|Lanternwaker": {
+		{ReleaseGroup: musicbrainz.ReleaseGroup{MBID: "own", Title: "Lanternwaker"}, ArtistCredit: "QR/ST"},
+		{ReleaseGroup: musicbrainz.ReleaseGroup{MBID: "other", Title: "Lanternwaker"}, ArtistCredit: "Somebody Else"},
+	}}}
+	found := identifyBy(t, "QRST-Lanternwaker-WEB-FLAC-2020-GRP/01.flac", search)
+	if len(found) != 1 || found[0].ExternalID.ExternalID != "own" {
+		t.Fatalf("found %+v, want the one release of the same artist", found)
+	}
+}
+
+func TestSearchIdentify_ATitleCutShortIsOfferedButNeverTaken(t *testing.T) {
+	search := &byQuery{answers: map[string][]musicbrainz.ReleaseGroupMatch{"Ada Quill|Uprising": {
+		{ReleaseGroup: musicbrainz.ReleaseGroup{MBID: "u", Title: "Uprising"}, ArtistCredit: "Ada Quill"},
+	}}}
+	found := identifyBy(t, "Ada Quill - Uprising 2001 Reggae 320kbps/01.mp3", search)
+	if len(found) != 1 || found[0].Confidence > 0.3 {
+		t.Fatalf("found %+v (asked %q), want one offer for a person", found, search.asked)
+	}
+	if len(search.asked) > 2 {
+		t.Errorf("asked %d times: %q", len(search.asked), search.asked)
 	}
 }

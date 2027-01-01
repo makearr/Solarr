@@ -4,12 +4,14 @@ import (
 	"cmp"
 	"context"
 	"fmt"
+	"regexp"
 	"slices"
 	"strings"
 
 	"github.com/makearr/Solarr/internal/identify/match"
 	"github.com/makearr/Solarr/internal/identify/model"
 	"github.com/makearr/Solarr/internal/identify/parse"
+	"github.com/makearr/Solarr/internal/identify/titlekey"
 	"github.com/makearr/Solarr/internal/metadata/musicbrainz"
 	"github.com/makearr/Solarr/internal/platform/mediatool"
 )
@@ -101,6 +103,13 @@ func (s SearchIdentifier) Identify(ctx context.Context, file model.FileRef) ([]m
 		// An outage is not an answer: the caller retries rather than recording "no candidates".
 		return nil, fmt.Errorf("music: search release groups for %q: %w", combinedTitle(artist, album), err)
 	}
+	// The name's own words found nothing: fewer of them, or the title alone under the same artist, may.
+	cut := false
+	if len(matches) == 0 {
+		if matches, album, cut, err = s.searchLoosely(ctx, artist, album); err != nil {
+			return nil, fmt.Errorf("music: search release groups for %q: %w", combinedTitle(artist, album), err)
+		}
+	}
 	if len(matches) == 0 {
 		return nil, nil
 	}
@@ -132,6 +141,13 @@ func (s SearchIdentifier) Identify(ctx context.Context, file model.FileRef) ([]m
 		result.Best, tieStep = s.breakTie(result, matches, tags)
 	}
 	identifications := identificationsFor(result)
+	if cut {
+		// Words the name carried were dropped, which may have told two releases apart: a person decides.
+		for i := range identifications {
+			identifications[i].Confidence = min(identifications[i].Confidence, candidateConfidence)
+			identifications[i].ExternalID.Confidence = identifications[i].Confidence
+		}
+	}
 	for _, candidate := range derivative {
 		identifications = append(identifications, derivativeIdentification(candidate.ID, match.Compute(claimed, candidate, nil)))
 	}
@@ -153,6 +169,32 @@ func (s SearchIdentifier) Identify(ctx context.Context, file model.FileRef) ([]m
 		}
 	}
 	return identifications, nil
+}
+
+// nameTail is what release names put behind a title: a year, a bitrate or a disc count, and everything after it.
+var nameTail = regexp.MustCompile(`(?i)[ ._-]*(?:\b(?:19|20)\d\d\b|\b\d{2,3} ?kbps\b|\b\d+ ?cd\b).*$`)
+
+// searchLoosely asks again for a name that found nothing, at most twice: without the tail behind its title (cut then
+// says so), and by the title alone, keeping what the same artist is credited with however the name punctuates it.
+func (s SearchIdentifier) searchLoosely(
+	ctx context.Context, artist, album string,
+) (matches []musicbrainz.ReleaseGroupMatch, title string, cut bool, err error) {
+	title = album
+	if shorter := strings.TrimSpace(nameTail.ReplaceAllString(album, "")); shorter != "" && shorter != album {
+		title, cut = shorter, true
+		matches, err = s.search.Search(ctx, musicbrainz.PriorityIdentify, artist, title, searchResultLimit)
+		if err != nil || len(matches) > 0 {
+			return matches, title, cut, err
+		}
+	}
+	all, err := s.search.Search(ctx, musicbrainz.PriorityIdentify, "", title, searchResultLimit)
+	key := titlekey.Fold(artist, titlekey.Compact)
+	for _, one := range all {
+		if key != "" && titlekey.Fold(one.ArtistCredit, titlekey.Compact) == key {
+			matches = append(matches, one)
+		}
+	}
+	return matches, title, cut, err
 }
 
 // breakTie names the winner among leading candidates that share one artist and title (an album and its title single, a

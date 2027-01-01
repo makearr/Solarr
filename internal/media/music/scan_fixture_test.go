@@ -435,7 +435,7 @@ func fixtureFolders() []fixtureFolder {
 		{name: "mixed", files: mixed},
 		{name: "unknown", files: unknown},
 		{name: "untagged unheard", files: unheardFiles(albumFiles("Ivo Strand - Pale Circuit (2016)", circuitAlbum, "flac", false, nil))},
-		{name: "untagged discs", files: unheardFiles(albumFiles("Tannet Hollow - Saltwind Atlas (2004)", atlasAlbum, "flac", true, nil))},
+		{name: "untagged discs", files: unheardFiles(albumFiles("Saltwind Atlas rip", atlasAlbum, "flac", true, nil))},
 		{name: "partial album", files: albumFiles("Velmora Quist/Tin Weather (2003) incomplete", weatherAlbum, "flac", false, textTags)[:3]},
 		{name: "bonus track", files: bonus},
 		{name: "loose tracks", files: loose},
