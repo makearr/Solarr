@@ -50,3 +50,19 @@ func TestASeriesSearchAsksItsSourcesAtOnceAndStopsPastTheTitle(t *testing.T) {
 		t.Errorf("found %d series after pages %v, error %v; want the four of pages 1 and 2", len(found), read, err)
 	}
 }
+
+func TestMoreReadsTheLaterPagesOfLongerNames(t *testing.T) {
+	pages := [][]gcd.Series{{{ID: 1, Name: "Wanted Tales"}, {ID: 2, Name: "Wanted Tales Annual"}}, {{ID: 3, Name: "More Wanted Tales"}}}
+	for limit, want := range map[int][]string{firstLook: {"Wanted Tales", "Wanted Tales Annual"}, 2 * firstLook: {"Wanted Tales", "Wanted Tales Annual", "More Wanted Tales"}} {
+		var read []int
+		service := Service{Sources: Sources{GCD: pagedGCD{read: &read, pages: pages}}, ProvidersOf: func(int64) []string { return []string{settings.ComicSourceGCD} }}
+		found, err := service.Search(t.Context(), 1, "Wanted Tales", limit)
+		var titles []string
+		for _, one := range found {
+			titles = append(titles, one.Title)
+		}
+		if err != nil || !slices.Equal(titles, want) {
+			t.Errorf("limit %d: %q, %v; want %q", limit, titles, err, want)
+		}
+	}
+}
