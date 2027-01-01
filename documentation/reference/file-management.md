@@ -121,7 +121,8 @@ A revert recycles every file the session placed, then removes the works and edit
 A stop (crash, kill, restart) while an import is placing files is undone, never half kept. Each file is written down in
 `library.db` (`placing_file`) before it is placed, and so is every work, edition and item created for it (`placing_made`); the
 unit's decision removes those lines in its own transaction. Whatever is still listed at the next start, before the next import or
-after a decision that could not be recorded is taken back, and the unit can then be imported and reverted as if nothing had happened:
+after a decision that could not be recorded is taken back, and the unit can then be imported and reverted as if nothing had happened
+(the pass that links a shared episode into a second series is journalled the same way and ends its lines with the attachment):
 
 | What is found | What happens |
 |---|---|

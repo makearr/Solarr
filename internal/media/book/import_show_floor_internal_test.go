@@ -63,6 +63,17 @@ func TestResolve_ASecondOpinionAddsAShowOnlyWithEvidenceBeyondItsName(t *testing
 	}
 }
 
+// A match changes nothing: a show the library does not hold is named for the import to add once it places files.
+func TestMatchUnits_AShowIsNotAddedByLookingAtIt(t *testing.T) {
+	setup := newShowImport(t, mediatool.Tags{"genre": "Podcast"})
+	unit := setup.unit("Special 2024-03-01.mp3")
+	request := batch.Request{SessionID: 1, CategoryID: 3, SourcePath: "/downloads", Units: []inspect.Unit{unit}}
+	match := setup.importing.config.Matcher.MatchUnits(t.Context(), batch.MatchRequestOf(request, true))[0]
+	if match.WorkID != 0 || match.External == nil || match.External.ExternalID != PersonKey("Daily Lantern") || setup.shows(t) != 0 {
+		t.Errorf("match %+v with %d shows, want the show named and not added", match, setup.shows(t))
+	}
+}
+
 // Commit anyway on a held show adds it from the unit's own files, which carry its name.
 func TestCommitHeld_ACommittedHeldShowIsAddedFromItsFiles(t *testing.T) {
 	setup := newShowImport(t, nil)

@@ -54,11 +54,11 @@ type placing struct {
 	config ImporterConfig
 }
 
-// resolvedEpisodes holds the placements a match made until Place takes them; it is bounded because a unit that
-// resolves to nothing is never placed.
+// resolvedEpisodes holds the tags a match read until Place takes them; it is bounded because a unit that resolves to
+// nothing is never placed.
 type resolvedEpisodes struct {
 	mu    sync.Mutex
-	units map[string][]EpisodePlacement
+	units map[string][]EpisodeFile
 }
 
 const maxResolvedUnits = 64
@@ -67,27 +67,35 @@ func unitKey(request batch.Request, files []inspect.File) string {
 	return fmt.Sprintf("%d\x00%s\x00%d\x00%s", request.CategoryID, request.SourcePath, len(files), files[0].RelPath)
 }
 
-func (r *resolvedEpisodes) keep(key string, placements []EpisodePlacement) {
+func (r *resolvedEpisodes) keep(key string, files []EpisodeFile) {
 	if r == nil {
 		return
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.units == nil || len(r.units) >= maxResolvedUnits {
-		r.units = map[string][]EpisodePlacement{}
+		r.units = map[string][]EpisodeFile{}
 	}
-	r.units[key] = placements
+	r.units[key] = files
 }
 
-func (r *resolvedEpisodes) take(key string) ([]EpisodePlacement, bool) {
+func (r *resolvedEpisodes) read(key string) ([]EpisodeFile, bool) {
 	if r == nil {
 		return nil, false
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	placements, found := r.units[key]
+	files, found := r.units[key]
+	return files, found
+}
+
+func (r *resolvedEpisodes) forget(key string) {
+	if r == nil {
+		return
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
 	delete(r.units, key)
-	return placements, found
 }
 
 // NewImporter builds the importer.
@@ -186,7 +194,7 @@ func (p placing) Place(ctx context.Context, request batch.Request, unit inspect.
 	}
 	var episodeOf []EpisodePlacement
 	if episodes {
-		episodeOf = p.episodesFor(ctx, request, files, workID)
+		episodeOf = p.episodesFor(ctx, request, files)
 	}
 	methods := p.config.Placer.Methods(request.Ladder)
 	var placed []placer.Placed
@@ -325,8 +333,24 @@ func (p placing) isEpisodeLibrary(categoryID int64) bool {
 }
 
 // episodesOf places the unit's files as episodes through the scan's own resolver: the same show work and part refs, none
-// for a show the files are less surely than floor (0 takes any).
-func (m Matcher) episodesOf(ctx context.Context, request batch.Request, files []inspect.File, floor float64) []EpisodePlacement {
+// for a show the files are less surely than floor (0 takes any). lookOnly adds nothing to the library.
+func (m Matcher) episodesOf(ctx context.Context, request batch.Request, files []inspect.File, floor float64, lookOnly bool) []EpisodePlacement {
+	key := unitKey(request, files)
+	// Looking keeps what it read for the add and the placing that follow.
+	episodeFiles, read := m.episodes.read(key)
+	if !read {
+		episodeFiles = m.observe(ctx, request, files)
+		if lookOnly {
+			m.episodes.keep(key, episodeFiles)
+		}
+	}
+	resolver := m.Resolver
+	resolver.LookOnly = lookOnly
+	return resolver.PlaceEpisodes(ctx, request.CategoryID, episodeFiles, floor, nil)
+}
+
+// observe is what the unit's files say of themselves.
+func (m Matcher) observe(ctx context.Context, request batch.Request, files []inspect.File) []EpisodeFile {
 	episodeFiles := make([]EpisodeFile, len(files))
 	var tags []mediatool.Probe
 	if m.Tags != nil {
@@ -346,35 +370,38 @@ func (m Matcher) episodesOf(ctx context.Context, request batch.Request, files []
 		}
 		episodeFiles[i] = one
 	}
-	return m.Resolver.PlaceEpisodes(ctx, request.CategoryID, episodeFiles, floor, nil)
+	return episodeFiles
 }
 
-// episodesFor is the placement Resolve already made for this unit when it names the same show, else a fresh one; the
-// show is resolved by then, so no floor applies.
-func (p placing) episodesFor(ctx context.Context, request batch.Request, files []inspect.File, workID int64) []EpisodePlacement {
-	if placements, found := p.config.Matcher.episodes.take(unitKey(request, files)); found && len(placements) == len(files) && showOfPlacements(placements) == workID {
-		return placements
-	}
-	return p.config.Matcher.episodesOf(ctx, request, files, 0)
+// episodesFor is where Place puts each file of the unit: the show is resolved by then, so no floor applies.
+func (p placing) episodesFor(ctx context.Context, request batch.Request, files []inspect.File) []EpisodePlacement {
+	defer p.config.Matcher.episodes.forget(unitKey(request, files))
+	return p.config.Matcher.episodesOf(ctx, request, files, 0, false)
 }
 
-// showOf is the show work the unit's episodes belong to, 0 when it cannot be stored or is less sure than the request's
-// floor (a second opinion asks more), then with the show as the one candidate; the placements wait for Place.
-func (m Matcher) showOf(ctx context.Context, request batch.Request, files []inspect.File) (int64, []model.Identification) {
-	placements := m.episodesOf(ctx, request, files, request.Floor(m.Resolver.Threshold)())
+// showOf is the show the unit's episodes belong to: the library's work, or by its name one still to add, which EnsureUnit
+// does. A show less sure than the request's floor (a second opinion asks more) is only the one candidate.
+func (m Matcher) showOf(ctx context.Context, request batch.Request, files []inspect.File) batch.UnitMatch {
+	placements := m.episodesOf(ctx, request, files, request.Floor(m.Resolver.Threshold)(), true)
 	if workID := showOfPlacements(placements); workID != 0 {
-		m.episodes.keep(unitKey(request, files), placements)
-		return workID, nil
+		return batch.UnitMatchOf(workID, nil)
 	}
 	for _, one := range placements {
-		if one.Held != nil {
-			return 0, []model.Identification{{
-				Strategy: "parse", Precedence: model.PrecedenceSearched, Confidence: one.Held.Confidence,
-				ExternalID: &model.ExternalID{Provider: m.format().Provider(ProviderPodcast), ExternalID: PersonKey(one.Held.Name), Confidence: one.Held.Confidence},
-			}}
+		if one.Held == nil {
+			continue
 		}
+		external := model.ExternalID{
+			Provider: m.format().Provider(ProviderPodcast), ExternalID: PersonKey(one.Held.Name), Confidence: one.Held.Confidence, Title: one.Held.Name,
+		}
+		if one.Held.Addable {
+			external.Confidence = 1
+			return batch.UnitMatch{External: &external, Title: one.Held.Name, Confidence: 1}
+		}
+		return batch.UnitMatchOf(0, []model.Identification{{
+			Strategy: "parse", Precedence: model.PrecedenceSearched, Confidence: one.Held.Confidence, ExternalID: &external,
+		}})
 	}
-	return 0, nil
+	return batch.UnitMatch{}
 }
 
 // ResolveNamedHeld implements works.HeldNamer: a held show a person committed is added from the unit's own files, which
@@ -388,12 +415,10 @@ func (p placing) ResolveNamedHeld(ctx context.Context, request batch.HeldRequest
 		return 0, true, batch.ErrNothingToPlace
 	}
 	asked := batch.Request{SessionID: request.SessionID, CategoryID: request.CategoryID, SourcePath: request.SourcePath}
-	placements := p.config.Matcher.episodesOf(ctx, asked, files, 0)
-	workID := showOfPlacements(placements)
+	workID := showOfPlacements(p.config.Matcher.episodesOf(ctx, asked, files, 0, false))
 	if workID <= 0 {
 		return 0, true, batch.ErrUnresolved
 	}
-	p.config.Matcher.episodes.keep(unitKey(asked, files), placements)
 	return workID, true, nil
 }
 

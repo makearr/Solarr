@@ -220,7 +220,7 @@ type ensuringType struct {
 	held bool
 }
 
-func (e ensuringType) EnsureUnit(_ context.Context, _ batch.Request, external model.ExternalID) (int64, bool, error) {
+func (e ensuringType) EnsureUnit(_ context.Context, _ batch.Request, _ inspect.Unit, external model.ExternalID) (int64, bool, error) {
 	*e.ensured = append(*e.ensured, external.ExternalID)
 	if e.added <= 0 {
 		return e.added, false, errors.New("provider down")

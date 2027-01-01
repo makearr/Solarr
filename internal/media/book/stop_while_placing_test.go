@@ -6,7 +6,6 @@ import (
 
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/importing/batch"
-	"github.com/makearr/Solarr/internal/importing/inspect"
 	"github.com/makearr/Solarr/internal/importing/journal/journaltest"
 	"github.com/makearr/Solarr/internal/importing/placer"
 	"github.com/makearr/Solarr/internal/media/works"
@@ -55,17 +54,13 @@ func TestImport_AnAudiobookStoppedWhilePlacing(t *testing.T) {
 	})
 }
 
-// A show's episodes stopped at any step of their import are placed, and reverted, like ones never stopped.
+// A show's episodes stopped at any step of their import are placed, and reverted, like ones never stopped: the show the
+// import added goes with them.
 func TestImport_AShowStoppedWhilePlacing(t *testing.T) {
 	const folder, episode = "Daily Lantern", "Solo Episode 2024-06-01.mp3"
 	importer := stoppedBook(Audiobook, &ShowCache{Source: authoredFeed{}}, newsImportCategories{})
 	journaltest.Run(t, journaltest.Pipeline{
 		MediaType: Audiobook.MediaType, FloorBytes: int(Audiobook.SizeFloorBytes), Folder: folder, Placed: 1, Importer: importer,
 		Files: map[string]string{episode: "the episode"},
-		// Naming a show adds it, ahead of any placing.
-		Prepare: func(t testing.TB, world journaltest.World) {
-			unit := inspect.Unit{Directory: folder, Media: []inspect.File{{RelPath: folder + "/" + episode, SizeBytes: Audiobook.SizeFloorBytes, Class: inspect.ClassMedia}}}
-			importer(t, world).MatchUnits(t.Context(), batch.MatchRequest{CategoryID: journaltest.CategoryID, SourcePath: journaltest.SourceRoot, Units: []inspect.Unit{unit}})
-		},
 	})
 }

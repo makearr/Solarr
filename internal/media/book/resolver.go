@@ -58,6 +58,8 @@ type Resolver struct {
 	TitleOfIDs func(ctx context.Context, categoryID int64, ids IDs) (title string, ok bool)
 	// Named keeps what IDENTIFY read of a book it names for ENSURE; nil keeps nothing.
 	Named *works.PendingAdds[NamedBook]
+	// LookOnly keeps PlaceEpisodes from adding a show: an import's match changes nothing.
+	LookOnly bool
 }
 
 var _ batch.WorkAdder = Resolver{}

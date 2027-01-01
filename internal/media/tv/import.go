@@ -211,7 +211,7 @@ func (u seriesUnits) IdentifyBatch(ctx context.Context, request batch.Request) (
 }
 
 // EnsureUnit implements works.Ensurer: the series the unit resolved to is added, with its episodes, before its files are placed.
-func (u seriesUnits) EnsureUnit(ctx context.Context, request batch.Request, external model.ExternalID) (int64, bool, error) {
+func (u seriesUnits) EnsureUnit(ctx context.Context, request batch.Request, _ inspect.Unit, external model.ExternalID) (int64, bool, error) {
 	return u.importer.config.Resolver.EnsureWork(ctx, request.CategoryID, external, request.Unknown.Monitor)
 }
 

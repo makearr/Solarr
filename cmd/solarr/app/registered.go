@@ -239,7 +239,7 @@ func (p *process) tvModule() tv.Module {
 			Links: library.NewObjectLinks(p.library), Series: p.tvService().Series, Categories: settingsview.Categories{Cache: p.cache},
 			Roots:   settingsview.Roots{Cache: p.cache},
 			RootsOf: p.rootFoldersOf,
-			Clock:   clock.NewSystem(), Logger: p.logger,
+			Clock:   clock.NewSystem(), Logger: p.logger, Journal: p.placings,
 		}},
 		Searching: tv.Searching{Acquire: p.tvGrab(), Conns: p.tvIndexerConns, Clock: clock.NewSystem()},
 		Franchise: tv.Franchising{

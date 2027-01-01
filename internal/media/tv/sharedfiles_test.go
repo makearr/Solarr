@@ -2,12 +2,15 @@ package tv_test
 
 import (
 	"context"
+	"database/sql"
 	"log/slog"
 	"strings"
 	"testing"
 
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
+	"github.com/makearr/Solarr/internal/db/store"
+	"github.com/makearr/Solarr/internal/importing/journal"
 	"github.com/makearr/Solarr/internal/media/tv"
 	"github.com/makearr/Solarr/internal/metadata/skyhook"
 	"github.com/makearr/Solarr/internal/metadata/tvmaze"
@@ -25,6 +28,20 @@ type tvLibrary struct{ fileManagement settings.FileManagement }
 
 func (l tvLibrary) Category(id int64) (settings.Category, bool) {
 	return settings.Category{ID: id, MediaType: tv.MediaType, FileManagement: l.fileManagement}, true
+}
+
+// stoppingLink ends the process, as far as a test can, once the link is in place.
+type stoppingLink struct {
+	*fsx.Mem
+	stop context.CancelFunc
+}
+
+func (f stoppingLink) Link(from, to string) error {
+	if err := f.Mem.Link(from, to); err != nil {
+		return err
+	}
+	f.stop()
+	panic("stopped")
 }
 
 // One broadcast listed under two series is held once: the second series gets a link to the first one's file in its
@@ -84,11 +101,62 @@ func TestSharedFilesLinksTheFileIntoTheSecondSeries(t *testing.T) {
 		t.Fatal(err)
 	}
 	root := settings.RootFolder{ID: 9, Path: "/library", Online: true, Writable: true}
+	// Each process has its own journal over the same library.
+	journaled := func() *journal.Journal {
+		return journal.New(journal.Config{
+			FS: fsys, Placings: library.NewPlacings(opened), Clock: fake, Logger: slog.New(slog.DiscardHandler),
+			Roots:     func() []journal.Root { return []journal.Root{{ID: root.ID, Path: root.Path}} },
+			Reachable: func(context.Context, int64) bool { return true },
+		})
+	}
 	placer := tv.SharedFiles{
 		FS: fsys, Crossovers: crossovers, Reader: library.NewSeriesReader(opened), Links: library.NewObjectLinks(opened), Series: series,
 		Categories: tvLibrary{settings.DefaultFileManagement}, Roots: oneRoot{root},
 		RootsOf: func(int64) []settings.RootFolder { return []settings.RootFolder{root} }, Clock: fake, Logger: slog.New(slog.DiscardHandler),
+		Journal: journaled(),
 	}
+	const linkRel = "Other Show/Season 1/Other Show - S01E02 - Episode.mkv"
+	absent := func(when string) {
+		t.Helper()
+		if _, err := fsys.Stat("/library/" + linkRel); err == nil {
+			t.Fatalf("%s: the link is still in the library", when)
+		}
+		if paths, err := library.NewPhysical(opened).PathsForObject(t.Context(), shared); err != nil || len(paths) != 1 {
+			t.Fatalf("%s: paths of the shared file = %+v, %v; want the first one alone", when, paths, err)
+		}
+	}
+
+	// Recording the attachment fails: the link and its path are taken back at once.
+	if err := opened.Write(t.Context(), store.PrioNormal, func(ctx context.Context, tx *sql.Tx) error {
+		_, err := tx.ExecContext(ctx, `CREATE TRIGGER refuse_attach BEFORE INSERT ON desired_item_file BEGIN SELECT RAISE(ABORT, 'refused'); END`)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if placed, err := placer.PlaceAll(t.Context()); err != nil || placed != 0 {
+		t.Fatalf("placed %d, %v; want nothing while it cannot be recorded", placed, err)
+	}
+	absent("after a failed record")
+	if err := opened.Write(t.Context(), store.PrioNormal, func(ctx context.Context, tx *sql.Tx) error {
+		_, err := tx.ExecContext(ctx, `DROP TRIGGER refuse_attach`)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	// The process ends right after the link is made: the next one takes it back and places the episode.
+	stopped, stop := context.WithCancel(t.Context())
+	dying := placer
+	dying.FS = stoppingLink{Mem: fsys, stop: stop}
+	func() {
+		defer func() { _ = recover() }()
+		_, _ = dying.PlaceAll(stopped)
+		t.Fatal("the pass was not stopped")
+	}()
+	if _, err := fsys.Stat("/library/" + linkRel); err != nil {
+		t.Fatalf("the stop left no link to take back: %v", err)
+	}
+	placer.Journal = journaled()
 
 	if placed, err := placer.PlaceAll(t.Context()); err != nil || placed != 1 {
 		t.Fatalf("placed %d, %v; want the shared episode in the second series", placed, err)

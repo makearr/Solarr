@@ -70,7 +70,7 @@ func (m Matcher) MatchUnits(ctx context.Context, request batch.MatchRequest) []b
 		asked := batch.Request{CategoryID: request.CategoryID, SourcePath: request.SourcePath, Threshold: request.Threshold}
 		batch.ResolveAll(ctx, request.Units, func(ctx context.Context, index int) {
 			if files := bookFilesOf(m.format(), request.Units[index]); len(files) > 0 {
-				matches[index] = batch.UnitMatchOf(m.showOf(ctx, asked, files))
+				matches[index] = m.showOf(ctx, asked, files)
 			}
 		})
 		return matches

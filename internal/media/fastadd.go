@@ -60,6 +60,15 @@ func (c *CreatedWorks) Created(workID int64) bool {
 	return c.ids[workID]
 }
 
+// NoteCreated records a work stored for the first time, for an add that does not go through AddFast.
+func NoteCreated(ctx context.Context, workID int64) {
+	if watch, ok := ctx.Value(createdWorksKey{}).(*CreatedWorks); ok {
+		watch.mutex.Lock()
+		watch.ids[workID] = true
+		watch.mutex.Unlock()
+	}
+}
+
 // AddFast is the one way an import, scan or lookup adds a work: the add asks only the fast providers, and a work it
 // created is enriched afterwards by the slow ones through enrich (nil enriches nothing). add answers the work, whether it
 // stored it, and a failure.
@@ -68,11 +77,7 @@ func AddFast(ctx context.Context, enrich func(ctx context.Context, workID int64)
 	if err != nil || workID == 0 || !created {
 		return workID, created, err
 	}
-	if watch, ok := ctx.Value(createdWorksKey{}).(*CreatedWorks); ok {
-		watch.mutex.Lock()
-		watch.ids[workID] = true
-		watch.mutex.Unlock()
-	}
+	NoteCreated(ctx, workID)
 	if enrich != nil {
 		enrich(ctx, workID)
 	}

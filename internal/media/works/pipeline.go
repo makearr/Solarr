@@ -45,7 +45,7 @@ type UnitType[P any] interface {
 // EnsureUnit adds it, after DECIDE, the preview and the names stage, so IDENTIFY changes nothing.
 type Ensurer interface {
 	// EnsureUnit answers the work added, or batch.Excluded for one a person removed, and whether this call created it.
-	EnsureUnit(ctx context.Context, request batch.Request, external model.ExternalID) (workID int64, created bool, err error)
+	EnsureUnit(ctx context.Context, request batch.Request, unit inspect.Unit, external model.ExternalID) (workID int64, created bool, err error)
 }
 
 // Factual is a UnitType that can say what a library's rules read of a unit; without it no unit is routed by rules.
@@ -170,7 +170,7 @@ func (p Pipeline[P]) ImportBatch(ctx context.Context, request batch.Request) (ba
 		}
 		workCreated := false
 		if ensurer, ensures := p.Type.(Ensurer); ensures && unit.WorkID == 0 && unit.External != nil {
-			ensured, created, err := ensurer.EnsureUnit(ctx, placing, *unit.External)
+			ensured, created, err := ensurer.EnsureUnit(ctx, placing, request.Units[index], *unit.External)
 			if err != nil || ensured <= 0 {
 				if err != nil && p.Logger != nil {
 					p.Logger.Warn(p.MediaType+" not added by its id", slog.String("provider", unit.External.Provider), slog.String("id", unit.External.ExternalID), slog.Any("error", err))

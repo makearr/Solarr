@@ -203,7 +203,17 @@ func (u singleWorkUnits) PlaceUnit(ctx context.Context, request batch.Request, u
 }
 
 // EnsureUnit implements Ensurer: the film, scene or book the unit resolved to is added now, after the preview and the names stage.
-func (u singleWorkUnits) EnsureUnit(ctx context.Context, request batch.Request, external model.ExternalID) (int64, bool, error) {
+func (u singleWorkUnits) EnsureUnit(ctx context.Context, request batch.Request, unit inspect.Unit, external model.ExternalID) (int64, bool, error) {
+	// A work its id alone cannot create is added from the unit's own files, as when a person commits it.
+	if held, ok := u.importer.config.Units.(HeldNamer); ok {
+		watching, created := media.WithCreatedWorks(ctx)
+		workID, handled, err := held.ResolveNamedHeld(watching, batch.HeldRequest{
+			SessionID: request.SessionID, CategoryID: request.CategoryID, SourcePath: request.SourcePath, Loose: request.Loose, Unit: unit,
+		}, batch.Named{Provider: external.Provider, ExternalID: external.ExternalID})
+		if handled || err != nil {
+			return workID, created.Created(workID), err
+		}
+	}
 	return u.importer.config.Adder.EnsureWork(ctx, request.CategoryID, external, request.Unknown.Monitor)
 }
 

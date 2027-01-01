@@ -13,6 +13,7 @@ import (
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/identify/parsetv"
 	"github.com/makearr/Solarr/internal/importing/inspect"
+	"github.com/makearr/Solarr/internal/importing/journal"
 	"github.com/makearr/Solarr/internal/jobs"
 	"github.com/makearr/Solarr/internal/moving/mover"
 	"github.com/makearr/Solarr/internal/moving/sidecar"
@@ -38,6 +39,8 @@ type SharedFiles struct {
 	RootsOf func(categoryID int64) []settings.RootFolder
 	Clock   clock.Clock
 	Logger  *slog.Logger
+	// Journal takes back a link a stop left unrecorded; nil journals nothing.
+	Journal *journal.Journal
 }
 
 // seriesHome is a series' own folder on one root.
@@ -60,6 +63,10 @@ func (s SharedFiles) PlaceAll(ctx context.Context) (int, error) {
 			works = append(works, pair.WorkID)
 		}
 		byWork[pair.WorkID] = append(byWork[pair.WorkID], pair)
+	}
+	// A link an earlier pass left unrecorded is taken back first, or its episode reads as already there.
+	if err := s.Journal.Recover(ctx); err != nil {
+		s.Logger.Warn("tv: interrupted placing not taken back yet", slog.Any("error", err))
 	}
 	placed := 0
 	for _, workID := range works {
@@ -153,14 +160,19 @@ func (s SharedFiles) placeOne(ctx context.Context, category settings.Category, w
 	if category.FileManagement.SharedFileFallback == settings.SharedFileSymlink {
 		fallback = mover.PlaceSymlink
 	}
-	method, err := mover.PlaceOneOnDisk(ctx, s.FS, sourceAbs, destAbs, size, []mover.PlaceMethod{mover.PlaceReflink, mover.PlaceHardlink, fallback})
+	placing, run, err := s.Journal.Begin(ctx)
 	if err != nil {
 		return err
 	}
-	if err := s.Links.AddLinkedPath(ctx, source.MediaObjectID, root.ID, rel, linkKindOf(method), workID); err != nil {
+	defer run.End(ctx)
+	method, err := mover.PlaceOneOnDisk(placing, s.FS, sourceAbs, destAbs, size, []mover.PlaceMethod{mover.PlaceReflink, mover.PlaceHardlink, fallback})
+	if err != nil {
+		return err
+	}
+	if err := s.Links.AddLinkedPath(placing, source.MediaObjectID, root.ID, rel, linkKindOf(method), workID); err != nil {
 		return errors.Join(err, s.FS.Remove(destAbs))
 	}
-	_, err = s.Series.AttachFiles(ctx, now, workID, root.ID, []library.SeriesFileLink{{
+	_, err = s.Series.AttachFiles(run.Recording(ctx), now, workID, root.ID, []library.SeriesFileLink{{
 		MediaObjectID: source.MediaObjectID, Parts: []library.PartKey{{MediaRef: pair.MediaRef}}, KeepMonitoring: true,
 	}})
 	return err

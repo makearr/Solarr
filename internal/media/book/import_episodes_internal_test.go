@@ -101,12 +101,20 @@ func (newsImportCategories) Category(int64) (settings.Category, bool) {
 	return settings.Category{ID: 3, MediaType: "audiobook", Kind: "news"}, true
 }
 
-// matchUnit is the import's match of one unit, as its batch asks it.
+// matchUnit is the import's match of one unit and the add of a show it names, as its batch asks them.
 func matchUnit(t *testing.T, importing placing, request batch.Request, unit inspect.Unit) (int64, []model.Identification) {
 	t.Helper()
 	request.Units = []inspect.Unit{unit}
 	match := importing.config.Matcher.MatchUnits(t.Context(), batch.MatchRequestOf(request, false))[0]
-	return match.WorkID, match.Candidates
+	if match.External == nil {
+		return match.WorkID, match.Candidates
+	}
+	named := batch.Named{Provider: match.External.Provider, ExternalID: match.External.ExternalID}
+	workID, _, err := importing.ResolveNamedHeld(t.Context(), batch.HeldRequest{CategoryID: request.CategoryID, SourcePath: request.SourcePath, Unit: unit}, named)
+	if err != nil {
+		t.Fatalf("add the show %+v: %v", named, err)
+	}
+	return workID, match.Candidates
 }
 
 func (newsImportCategories) ProfileFor(_ settings.Category, fallback int64) int64 { return fallback }

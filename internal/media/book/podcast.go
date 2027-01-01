@@ -596,11 +596,20 @@ func (r Resolver) placeShow(ctx context.Context, categoryID int64, infos []Episo
 			return 0, refs, &HeldShow{Name: show, Confidence: confidence}
 		}
 	}
+	if r.LookOnly {
+		if id, held := r.Service.WorkByIDs(ctx, book.IDs); held {
+			return id, refs, nil
+		}
+		return 0, refs, &HeldShow{Name: show, Addable: true}
+	}
 	now := r.Service.Clock.Now()
 	stored, err := r.Service.Series.Upsert(ctx, now, ToWrite(r.Service.Format, book, now))
 	if err != nil {
 		r.warn("show could not be added", show, err)
 		return 0, refs, nil
+	}
+	if stored.Created {
+		media.NoteCreated(ctx, stored.WorkID)
 	}
 	profile := r.DefaultProfileID
 	if category, ok := r.Categories.Category(categoryID); ok {
@@ -687,14 +696,16 @@ type EpisodePlacement struct {
 	WorkID int64
 	Ref    string
 	Title  string
-	// Held is the show the file belongs to when the files are less surely it than the floor asked.
+	// Held is the show the file belongs to when it was not added (HeldShow says why).
 	Held *HeldShow
 }
 
-// HeldShow is a show a unit's files name but are too loosely it to add.
+// HeldShow is a show a unit's files name that is not added: they are too loosely it, or it was only looked at.
 type HeldShow struct {
 	Name       string
 	Confidence float64
+	// Addable says the files are surely enough it, so an import may add it.
+	Addable bool
 }
 
 // PlaceEpisodes turns files of a library of shows into episodes, for a scan and an import alike; a show below floor is
