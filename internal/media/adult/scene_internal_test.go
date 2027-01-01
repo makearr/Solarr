@@ -52,3 +52,19 @@ func TestANearPhashOfAnotherLengthSaysSo(t *testing.T) {
 		}
 	}
 }
+
+func TestAReleaseMayUseAnotherNameOfTheStudioOrPerformer(t *testing.T) {
+	w := wanted{title: "Copper Lantern", studio: "Night Studio", date: "2020-05-14", performers: []string{"Mara Quell"},
+		studioAliases: []string{"Dusk Works", "NS"}, performerAliases: []string{"Vera Moss"}}
+	for name, want := range map[string]bool{
+		"DuskWorks.20.05.14.Someone.XXX.1080p": true,
+		"Other.20.05.14.Vera.Moss.XXX.1080p":   true,
+		"Other.20.05.15.Vera.Moss.XXX.1080p":   false,
+		"Dusk Works Copper Lantern 1080p":      true,
+		"NS Copper Lantern 1080p":              false,
+	} {
+		if got := w.isTheScene(name); got != want {
+			t.Errorf("isTheScene(%q) = %v, want %v", name, got, want)
+		}
+	}
+}

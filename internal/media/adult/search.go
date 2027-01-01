@@ -2,6 +2,7 @@ package adult
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"time"
 
@@ -58,6 +59,9 @@ type wanted struct {
 	studio     string
 	date       string
 	performers []string
+	// studioAliases and performerAliases are other names a release may use; they count as the names do.
+	studioAliases    []string
+	performerAliases []string
 	// code is the scene's own number at its site ("ABC-123"), "" when it has none.
 	code      string
 	runtimeMs int64
@@ -83,6 +87,13 @@ func (b sceneSpec) Wanted(ctx context.Context, item librarydb.DesiredItem, _ int
 		return wanted{}, false, err
 	}
 	w := wanted{title: basics.Title, studio: facts.Studio, date: facts.Date, performers: facts.Performers, code: facts.Code, runtimeMs: basics.RuntimeMs}
+	studios, people, err := s.Reader.SceneOtherNames(ctx, item.WorkID, w.studio, RolePerformer)
+	if err != nil {
+		return wanted{}, false, err
+	}
+	w.studioAliases = studios
+	// A stage name of one word is too often another person's.
+	w.performerAliases = slices.DeleteFunc(people, func(name string) bool { return len(strings.Fields(name)) < 2 })
 	if item.PresentCount == 0 {
 		return w, true, nil
 	}
@@ -156,7 +167,6 @@ func (w wanted) isTheScene(name string) bool {
 	words := " " + studioKey(name) + " "
 	titleKey := studioKey(w.title)
 	hasTitle := titleKey != "" && strings.Contains(words, " "+titleKey+" ")
-	studio := compact(w.studio)
 	if info, dated := parseadult.ParseRelease(name); dated {
 		if w.date == "" || info.Date != w.date || titlekey.OtherPart(name, w.title) || titlekey.LaterPart(name, w.title) {
 			return false
@@ -165,17 +175,33 @@ func (w wanted) isTheScene(name string) bool {
 		if strings.HasPrefix(name, "[") {
 			return hasTitle
 		}
-		if studio != "" && compact(info.Studio) == studio || hasTitle {
+		if hasTitle || slices.ContainsFunc(w.studios(), func(other string) bool { return compact(info.Studio) == other }) {
 			return true
 		}
-		for _, performer := range w.performers {
+		for _, performer := range slices.Concat(w.performers, w.performerAliases) {
 			if key := studioKey(performer); key != "" && strings.Contains(words, " "+key+" ") {
 				return true
 			}
 		}
 		return false
 	}
-	return hasTitle && (studio == "" || strings.Contains(compact(name), studio))
+	return hasTitle && (w.studio == "" || slices.ContainsFunc(w.studios(), func(other string) bool {
+		// Without a day a very short other name is found in too many release names.
+		return (other == compact(w.studio) || len(other) >= minUndatedAlias) && strings.Contains(compact(name), other)
+	}))
+}
+
+const minUndatedAlias = 4
+
+// studios are the compact forms of the studio's names.
+func (w wanted) studios() []string {
+	var names []string
+	for _, name := range append([]string{w.studio}, w.studioAliases...) {
+		if key := compact(name); key != "" {
+			names = append(names, key)
+		}
+	}
+	return names
 }
 
 // compact is a name with no spaces: how scene groups write a studio.

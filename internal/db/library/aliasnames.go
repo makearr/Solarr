@@ -55,6 +55,18 @@ func (r SeriesReader) StudioAlsoKnownAs(ctx context.Context, name string) (strin
 	return names[0], nil
 }
 
+// SceneOtherNames are the other names of a work's studio and of the people credited on it in the role.
+func (r SeriesReader) SceneOtherNames(ctx context.Context, workID int64, studio, role string) (studios, people []string, err error) {
+	queries := librarydb.New(r.store.Read())
+	if studios, err = queries.ListAliasesOfOrganisation(ctx, librarydb.ListAliasesOfOrganisationParams{Name: studio, Kind: "studio"}); err != nil {
+		return nil, nil, fmt.Errorf("library: other names of the studio of work %d: %w", workID, err)
+	}
+	if people, err = queries.ListAliasesOfWorkCredits(ctx, librarydb.ListAliasesOfWorkCreditsParams{WorkID: workID, Role: role}); err != nil {
+		return nil, nil, fmt.Errorf("library: other names of the people of work %d: %w", workID, err)
+	}
+	return studios, people, nil
+}
+
 // SetAliases replaces what source says a collection is also called.
 func (f Franchises) SetAliases(ctx context.Context, id int64, name, source string, aliases []FranchiseAlias) error {
 	err := f.store.Write(ctx, store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {

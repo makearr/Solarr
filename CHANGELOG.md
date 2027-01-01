@@ -4,6 +4,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- A scene release is recognised by another name of its studio or of a performer.
 - Titles with accents or umlauts are also searched for without them, and a series named "The …" also without its article.
 - A scene's own code ("ABC-123", "FC2-PPV-123456") in a file or release name now finds the scene, in searches, feeds and imports; a similar-looking picture match of a scene of another length says so in Review and ranks lower.
 - Adult releases that write their date in other ways ("Studio - Performer - Title (June 24, 2025)", "[Studio] 18.02.01 - ...", day first, month in words) are now matched by date.

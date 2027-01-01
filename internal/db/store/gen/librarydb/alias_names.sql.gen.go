@@ -203,6 +203,76 @@ func (q *Queries) ListAliasBacklog(ctx context.Context, arg ListAliasBacklogPara
 	return items, nil
 }
 
+const listAliasesOfOrganisation = `-- name: ListAliasesOfOrganisation :many
+SELECT DISTINCT a.alias FROM organisation o
+JOIN organisation_alias a ON a.organisation_id = o.id
+WHERE o.name = ?1 COLLATE NOCASE AND o.kind = ?2
+ORDER BY a.alias
+`
+
+type ListAliasesOfOrganisationParams struct {
+	Name string
+	Kind string
+}
+
+func (q *Queries) ListAliasesOfOrganisation(ctx context.Context, arg ListAliasesOfOrganisationParams) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, listAliasesOfOrganisation, arg.Name, arg.Kind)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var alias string
+		if err := rows.Scan(&alias); err != nil {
+			return nil, err
+		}
+		items = append(items, alias)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listAliasesOfWorkCredits = `-- name: ListAliasesOfWorkCredits :many
+SELECT DISTINCT a.alias FROM credit c
+JOIN person_alias a ON a.person_id = c.person_id
+WHERE c.work_id = ?1 AND c.role = ?2
+ORDER BY a.alias
+`
+
+type ListAliasesOfWorkCreditsParams struct {
+	WorkID int64
+	Role   string
+}
+
+func (q *Queries) ListAliasesOfWorkCredits(ctx context.Context, arg ListAliasesOfWorkCreditsParams) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, listAliasesOfWorkCredits, arg.WorkID, arg.Role)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var alias string
+		if err := rows.Scan(&alias); err != nil {
+			return nil, err
+		}
+		items = append(items, alias)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listCollectionAliases = `-- name: ListCollectionAliases :many
 SELECT collection_id, alias, language, source FROM collection_alias
 WHERE collection_id IN (SELECT value FROM json_each(?1))

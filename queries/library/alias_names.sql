@@ -40,3 +40,15 @@ DELETE FROM alias_backlog WHERE entity = ? AND entity_id = ?;
 
 -- name: PutOffAliasBacklog :exec
 UPDATE alias_backlog SET not_before = ? WHERE entity = ? AND entity_id = ?;
+
+-- name: ListAliasesOfOrganisation :many
+SELECT DISTINCT a.alias FROM organisation o
+JOIN organisation_alias a ON a.organisation_id = o.id
+WHERE o.name = sqlc.arg(name) COLLATE NOCASE AND o.kind = sqlc.arg(kind)
+ORDER BY a.alias;
+
+-- name: ListAliasesOfWorkCredits :many
+SELECT DISTINCT a.alias FROM credit c
+JOIN person_alias a ON a.person_id = c.person_id
+WHERE c.work_id = sqlc.arg(work_id) AND c.role = sqlc.arg(role)
+ORDER BY a.alias;
