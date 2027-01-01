@@ -49,7 +49,8 @@ var AudioFormats = []string{"m4b", "m4a", "mp3", "aac", "flac", "ogg", "opus", "
 var (
 	yearPattern    = regexp.MustCompile(`(?:^|[^0-9])((?:1[5-9]|20)[0-9]{2})(?:[^0-9]|$)`)
 	bitratePattern = regexp.MustCompile(`(?i)\b([0-9]{2,3})\s?k(?:bps|b/s|bit)?\b`)
-	isbnPattern    = regexp.MustCompile(`\b(97[89][0-9]{10})\b`)
+	// postedFileEnd is the volume and extension a posted file adds to the release's name.
+	postedFileEnd  = regexp.MustCompile(`(?i)(?:\.(?:part\d+|vol\d+\+\d+))?\.(?:rar|par2|nfo|sfv|r\d\d|zip|nzb)$`)
 	asinPattern    = regexp.MustCompile(`\b(B0[0-9A-Z]{8})\b`)
 	// bracketedASIN is an older book's ASIN, which is its ISBN-10, named in brackets as an audiobook folder does.
 	bracketedASIN    = regexp.MustCompile(`\[([0-9]{9}[0-9X])\]`)
@@ -80,10 +81,15 @@ func Parse(name string) (Info, bool) {
 		info.Formats = append(info.Formats, extension)
 		name = strings.TrimSuffix(name, path.Ext(name))
 	}
+	if posted := postedFile.FindStringSubmatch(name); posted != nil {
+		name = postedFileEnd.ReplaceAllString(posted[1], "")
+	}
 	if releasename.Hashed(name) {
 		return info, false
 	}
-	if !strings.Contains(name, " ") && strings.Count(name, ".")+strings.Count(name, "_") >= 2 {
+	if spaced, group, ok := hyphenScene(name); ok {
+		info.ReleaseGroup, name = group, spaced
+	} else if !strings.Contains(name, " ") && strings.Count(name, ".")+strings.Count(name, "_") >= 2 {
 		if group := groupPattern.FindStringSubmatch(name); group != nil {
 			info.ReleaseGroup = group[1]
 			name = strings.TrimSuffix(name, group[0])
@@ -93,6 +99,9 @@ func Parse(name string) (Info, bool) {
 	info.read(name)
 	clean := exportDate.ReplaceAllString(bracketPattern.ReplaceAllString(name, " "), " ")
 	clean = noiseWords.ReplaceAllString(clean, " ")
+	if _, written := readISBN(clean); written != "" {
+		clean = strings.ReplaceAll(clean, written, " ")
+	}
 	for _, id := range []string{info.ISBN, info.ASIN} {
 		if id != "" {
 			clean = strings.ReplaceAll(clean, id, " ")
@@ -121,9 +130,7 @@ func (info *Info) read(name string) {
 	if found := bitratePattern.FindStringSubmatch(name); found != nil {
 		info.BitrateKbps, _ = strconv.Atoi(found[1])
 	}
-	if found := isbnPattern.FindStringSubmatch(name); found != nil {
-		info.ISBN = found[1]
-	}
+	info.ISBN, _ = readISBN(name)
 	if found := asinPattern.FindStringSubmatch(name); found != nil {
 		info.ASIN = found[1]
 	} else if found := bracketedASIN.FindStringSubmatch(name); found != nil {

@@ -262,3 +262,24 @@ func TestNames_ATitleWrittenAnotherWay(t *testing.T) {
 		}
 	}
 }
+
+func TestParse_SceneHyphensISBNAndPostedFiles(t *testing.T) {
+	cases := []struct{ name, author, title, isbn string }{
+		{"Mara_Quell-Ember_Roads-AUDIOBOOK-WEB-DE-2020-GRP", "Mara Quell", "Ember Roads", ""},
+		{"Mara.Quell-Ember.Roads-Iron-Tide-WEB-2016-WALKMAN", "Mara Quell", "Ember Roads Iron Tide", ""},
+		{"Mara Quell - Ember Roads 978-0-306-40615-7 (epub)", "Mara Quell", "Ember Roads", "9780306406157"},
+		{"Mara Quell - Ember Roads ISBN 0-306-40615-2", "Mara Quell", "Ember Roads", "9780306406157"},
+		{"Mara Quell - Ember Roads 0-306-40615-2", "Mara Quell", "Ember Roads", "9780306406157"},
+		{`[01/45] - "Mara Quell - Ember Roads.part01.rar" yEnc (1/200)`, "Mara Quell", "Ember Roads", ""},
+	}
+	for _, c := range cases {
+		got, ok := parsebook.Parse(c.name)
+		if !ok || got.Author != c.author || got.Title != c.title || got.ISBN != c.isbn {
+			t.Errorf("Parse(%q) = %q by %q isbn %q, want %q by %q %q", c.name, got.Title, got.Author, got.ISBN, c.title, c.author, c.isbn)
+		}
+	}
+	// A wrong check digit is a number, not an ISBN.
+	if got, _ := parsebook.Parse("Mara Quell - Ember Roads 9780306406158"); got.ISBN != "" {
+		t.Errorf("read %q as an ISBN", got.ISBN)
+	}
+}
