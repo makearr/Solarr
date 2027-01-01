@@ -50,7 +50,7 @@ func (m Matcher) MatchUnits(ctx context.Context, request batch.MatchRequest) []b
 			continue
 		}
 		hashes[index] = m.oshashOf(request, *files[index])
-		if info, ok := parseadult.ParsePath(files[index].RelPath); ok && info.Date != "" {
+		if info, ok := parseadult.ParsePath(request.NameOf(files[index].RelPath)); ok && info.Date != "" {
 			days = append(days, Hint{Title: info.Title, Date: info.Date})
 		}
 	}
@@ -64,7 +64,7 @@ func (m Matcher) MatchUnits(ctx context.Context, request batch.MatchRequest) []b
 			return nil
 		}
 		file := *files[index]
-		info, parsed := parseadult.ParsePath(file.RelPath)
+		info, parsed := parseadult.ParsePath(request.NameOf(file.RelPath))
 		phash, hashed := phashes[file.RelPath]
 		var workID int64
 		var external *model.ExternalID

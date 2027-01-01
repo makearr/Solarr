@@ -133,7 +133,7 @@ func (m Matcher) matchInPlace(ctx context.Context, resolver Resolver, request ba
 	}
 	relPaths := make([]string, len(unit.Media))
 	for n, file := range unit.Media {
-		relPaths[n] = file.RelPath
+		relPaths[n] = request.NameOf(file.RelPath)
 	}
 	var named FolderGuess
 	if folder != "" {
@@ -156,7 +156,12 @@ func (m Matcher) matchInPlace(ctx context.Context, resolver Resolver, request ba
 		}
 	}
 	if series == 0 {
-		series, external, candidates = resolver.ResolveFolder(ctx, request.CategoryID, folder, relPaths, named)
+		// Files named by their own titles stand in no folder that names anything.
+		asked := folder
+		if relPaths[0] != unit.Media[0].RelPath {
+			asked = ""
+		}
+		series, external, candidates = resolver.ResolveFolder(ctx, request.CategoryID, asked, relPaths, named)
 	}
 	match := m.Recall.Apply(ctx, request, unit, batch.UnitMatchOfResolved(series, external, candidates).Lead(
 		works.LeadRule(resolver.Categories, request.CategoryID, m.Resolver.Threshold, request)))
@@ -200,7 +205,8 @@ func (m Matcher) matchFiles(ctx context.Context, resolver Resolver, request batc
 	}
 	for _, file := range unit.Media {
 		probe := request.Scanned[file.RelPath].Probe
-		info, ok := parsetv.ParsePath(file.RelPath, now)
+		name := request.NameOf(file.RelPath)
+		info, ok := parsetv.ParsePath(name, now)
 		keys := partKeys(info)
 		moved, taught := []library.PartKey(nil), false
 		if series != 0 && ok {
@@ -209,9 +215,9 @@ func (m Matcher) matchFiles(ctx context.Context, resolver Resolver, request batc
 		if taught {
 			keys = moved
 		} else if series != 0 && ok {
-			read, rivals := numbers.read(info, file.RelPath, probe.Measured.Duration)
+			read, rivals := numbers.read(info, name, probe.Measured.Duration)
 			// A number that names no season is what the unit's files say together, or a person's to say.
-			if reading, others, applies := numbers.bare(together, info, file.RelPath); applies {
+			if reading, others, applies := numbers.bare(together, info, name); applies {
 				read, rivals = refKeys(reading), others
 				if tagged := look.byTags(ctx, probe.Tags); len(tagged) > 0 {
 					read, rivals = tagged, nil

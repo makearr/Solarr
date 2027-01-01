@@ -56,6 +56,12 @@ a unit a person has since decided, or whose session was dismissed or reverted, i
 and `batch.Listening` gives each unit its own. A type that answers a search from memory calls `httpx.Heed` with the
 kept error. Files brought for a known item are not matched again.
 
+## A file whose names say nothing
+
+When neither the file nor any folder above it names anything (a made-up post name, `00001`, `title_t03`), a library scan
+reads the video's own title from the container instead, for films, series and scenes. A title without any number is not
+used, being as often an advert, and ids from an nfo still come first.
+
 ## Which folder names a correction learns
 
 A file's own name, and a folder name only when that folder is the release: not the source folder of an import unless it

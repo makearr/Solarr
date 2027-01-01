@@ -47,7 +47,7 @@ func (m Matcher) matchUnit(ctx context.Context, resolver Resolver, request batch
 		return 0, nil, nil
 	}
 	year := m.Clock.Now().Year()
-	info, ok := parsemovie.ParsePathAt(file.RelPath, year)
+	info, ok := parsemovie.ParsePathAt(request.NameOf(file.RelPath), year)
 	if !ok {
 		return 0, nil, nil
 	}
