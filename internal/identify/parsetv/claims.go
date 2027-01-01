@@ -31,11 +31,11 @@ func (c Claims) HasQuality() bool { return c.Resolution != 0 || c.Source != "" }
 
 var (
 	sourceRe = compile(`\b(?:
-		(?<bluray>BluRay|Blu-Ray|HD-?DVD|BDMux|BD(?!$))|
-		(?<webdl>WEB[-_. ]DL(?:mux)?|WEBDL|AmazonHD|AmazonSD|iTunesHD|MaxdomeHD|NetflixU?HD|WebHD|HBOMaxHD|DisneyHD|[. ]WEB[. ](?:[xh][ .]?26[45]|AVC|HEVC|DDP?5[. ]1)|[. ](?-i:WEB)$|(?:720|1080|2160)p[-. ]WEB[-. ]|[-. ]WEB[-. ](?:720|1080|2160)p|\b\s\/\sWEB\s\/\s\b|(?:AMZN|NF|DP)[. -]WEB[. -](?!Rip))|
+		(?<bluray>M?Blu-?Ray|HD-?DVD|UHD2?BD|BDMux|BD(?!$))|
+		(?<webdl>WEB[-_. ]DL(?:mux)?|WEBDL|AmazonHD|AmazonSD|iTunesHD|MaxdomeHD|NetflixU?HD|WebHD|HBOMaxHD|DisneyHD|[. ]WEB[. ](?:[xh][ .]?26[456]|AVC|HEVC|EAC3|DDP?[ .]?5[. ]1)|[. ](?-i:WEB)$|(?:720|1080|2160)p[-. ](?:Hybrid[-_. ]?)?WEB[-. ]|[-. ]WEB[-. ](?:720|1080|2160)p|\b\s\/\sWEB\s\/\s\b|(?:AMZN|ATVP|NF|DP)[. -]WEB[. -](?!Rip))|
 		(?<webrip>WebRip|Web-Rip|WEBMux)|
 		(?<hdtv>HDTV)|
-		(?<bdrip>BDRip|BDLight)|
+		(?<bdrip>BDRip|BDLight|HD-?DVDRip|UHDBDRip)|
 		(?<brrip>BRRip)|
 		(?<dvd>DVD|DVDRip|NTSC|PAL|xvidvd)|
 		(?<dsr>WS[-_. ]DSR|DSR)|
@@ -43,19 +43,21 @@ var (
 		(?<sdtv>SDTV)|
 		(?<tvrip>TVRip)
 		)(?:\b|$|[ .])`, regexp2.IgnoreCase|regexp2.IgnorePatternWhitespace)
-	sourceNames     = []string{"bluray", "webdl", "webrip", "hdtv", "bdrip", "brrip", "dvd", "dsr", "pdtv", "sdtv", "tvrip"}
-	rawHDRe         = compile(`\b(?<rawhd>RawHD|Raw[-_. ]HD)\b`, regexp2.IgnoreCase)
-	mpeg2Re         = compile(`\b(?<mpeg2>MPEG[-_. ]?2)\b`, 0)
-	resolutionRe    = compile(`\b(?:(?<R360p>360p)|(?<R480p>480p|480i|640x480|848x480)|(?<R540p>540p)|(?<R576p>576p|576i)|(?<R720p>720p|1280x720|960p)|(?<R1080p>1080p|1920x1080|1440p|FHD|1080i|4kto1080p)|(?<R2160p>2160p|3840x2160|4k[-_. ](?:UHD|HEVC|BD|H265)|(?:UHD|HEVC|BD|H265)[-_. ]4k))\b`, regexp2.IgnoreCase)
-	altResolutionRe = compile(`\b(?<R2160p>UHD)\b|(?<R2160p>\[4K\])`, regexp2.IgnoreCase)
-	resolutionNames = []struct {
+	sourceNames  = []string{"bluray", "webdl", "webrip", "hdtv", "bdrip", "brrip", "dvd", "dsr", "pdtv", "sdtv", "tvrip"}
+	rawHDRe      = compile(`\b(?<rawhd>RawHD|Raw[-_. ]HD)\b`, regexp2.IgnoreCase)
+	mpeg2Re      = compile(`\b(?<mpeg2>MPEG[-_. ]?2)\b`, 0)
+	resolutionRe = compile(`\b(?:(?<R360p>360p)|(?<R480p>480p|480i|640x480|848x480)|(?<R540p>540p)|(?<R576p>576p|576i)|(?<R720p>720p|1280x720|960p)|(?<R1080p>1080p|1920x1080|1440p|FHD|1080i|4kto1080p)|(?<R2160p>2160p|3840x2160|4k[-_. ](?:UHD|HEVC|BD|H265)|(?:UHD|HEVC|BD|H265|WEB-?DL|BluRay)[-_. ]4k|4k[-_. ]H266))\b`, regexp2.IgnoreCase)
+	// gluedResolutionRe reads lines written onto the source ("[Bluray1080p]", "BD720p").
+	gluedResolutionRe = compile(`\b(?:Blu-?ray|BD|WEB-?DL|WEBRip|HDTV|Remux)(?:(?<R2160p>2160p)|(?<R1080p>1080p)|(?<R720p>720p)|(?<R576p>576p)|(?<R480p>480p))\b`, regexp2.IgnoreCase)
+	altResolutionRe   = compile(`\b(?<R2160p>UHD)\b|(?<R2160p>\[4K\])`, regexp2.IgnoreCase)
+	resolutionNames   = []struct {
 		group string
 		lines int
 	}{{"R360p", 360}, {"R480p", 480}, {"R540p", 540}, {"R576p", 576}, {"R720p", 720}, {"R1080p", 1080}, {"R2160p", 2160}}
 	otherSourceRe = compile(`(?<hdtv>HD[-_. ]TV)|(?<sdtv>SD[-_. ]TV)`, regexp2.IgnoreCase)
 	animeBlurayRe = compile(`bd(?:720|1080|2160)|bluray(?:480|576|720|1080|2160)p|(?<=[-_. (\[])bd(?=[-_. )\]])`, regexp2.IgnoreCase)
 	animeWebDLRe  = compile(`\[WEB\]|[\[\(]WEB[ .]`, regexp2.IgnoreCase)
-	remuxRe       = compile(`(?:[_. ]|\d{4}p-|\bHybrid-)(?<remux>(?:(BD|UHD)[-_. ]?)?Remux)\b|(?<remux>(?:(BD|UHD)[-_. ]?)?Remux[_. ]\d{4}p)`, regexp2.IgnoreCase)
+	remuxRe       = compile(`(?:[_. ]|\d{4}p-|\bHybrid-)(?<remux>(?:(BD|UHD)[-_. ]?)?Remux)\b|(?<remux>(?:(BD|UHD)[-_. ]?)?Remux[-_. ]\d{4}p)`, regexp2.IgnoreCase)
 	highDefPdtvRe = compile(`hr[-_. ]ws`, regexp2.IgnoreCase)
 	// A name with one of these says high definition even where it states no lines.
 	highDefCodecRe      = compile(`\b(?:x265|h[-_. ]?265|hevc|av1|vp9|hdr(?:10(?:\+|Plus)?)?|dv|DoVi|Dolby[-_. ]?Vision)\b`, regexp2.IgnoreCase)
@@ -105,6 +107,9 @@ func parseResolution(normalized string) int {
 		m = firstMatch(altResolutionRe, normalized)
 	}
 	if m == nil {
+		m = firstMatch(gluedResolutionRe, normalized)
+	}
+	if m == nil {
 		return 0
 	}
 	for _, entry := range resolutionNames {
@@ -149,6 +154,10 @@ func parseSource(normalized string) string {
 // sources released that way for two decades, nothing for a Blu-ray rip that is more often 720p than SD.
 func impliedResolution(source, normalized string) int {
 	lower := strings.ToLower(normalized)
+	// Amazon's standard-definition tag says what no lines do.
+	if strings.Contains(lower, "amazonsd") {
+		return 480
+	}
 	switch source {
 	case "dvd":
 		// Sonarr's and Radarr's DVD quality is 480p: a DVD names no lines because it is standard definition.

@@ -32,3 +32,26 @@ func TestPrereleaseSources(t *testing.T) {
 		}
 	}
 }
+
+func TestQualitySpellings(t *testing.T) {
+	for name, want := range map[string]struct {
+		source string
+		lines  int
+	}{
+		"Copper.Lantern.2019.1080p.MBluRay.x264-GRP":     {"bluray", 1080},
+		"Copper.Lantern.2019.German.DL.1080p.UHD2BD-GRP": {"bluray", 1080},
+		"Copper.Lantern.2019.1080p.UHDBDRip.AV1-GRP":     {"bdrip", 1080},
+		"Copper.Lantern.S01E02.[Bluray1080p].mkv":        {"bluray", 1080},
+		"[grp] Copper Lantern v3 [BD720p][03192D4C]":     {"bluray", 720},
+		"Copper.Lantern.2019.2160p.Hybrid.WEB.DV-GRP":    {"webdl", 2160},
+		"Copper.Lantern.2019.2160p.HDR.WEB.EAC3.5.1-GRP": {"webdl", 2160},
+		"Copper Lantern 2026 WEB-DL 4k H266 AAC-GRP":     {"webdl", 2160},
+		"Copper Lantern (2021) [Remux-2160p x265]-GRP":   {"bluray", 2160},
+		"Copper.Lantern.S13E11.German.AmazonSD.h264-GRP": {"webdl", 480},
+	} {
+		got := ParseClaims(name)
+		if got.Source != want.source || got.Resolution != want.lines {
+			t.Errorf("%q: %s %d, want %s %d", name, got.Source, got.Resolution, want.source, want.lines)
+		}
+	}
+}
