@@ -204,6 +204,15 @@ When code is incorporated, record it as:
 - Files: `internal/media/music/exact_id.go`, `internal/identify/match/recording.go`, `internal/identify/match/derivative.go`,
   `internal/identify/match/chinese.go`, `internal/identify/match/script.go`.
 
+### Comic release shapes — from Comicarr (GPL-3.0)
+
+- Source: `github.com/frankieramirez/comicarr`, commit 9d855a6, `comicarr/app/search/_release_title.py`.
+- Taken: the comic eBook closing of a Usenet release name, the publisher words written before a series, the
+  reading-order number and cover month before a series, and "No 08".
+- Changed: written as Go regexps in the parser; upstream anchors them on the series searched for, here each needs its
+  own shape (the closing words, a zero-padded number, "Comics -").
+- Files: `internal/identify/parsecomic/`.
+
 ---
 
 ## Corpus data (not code)

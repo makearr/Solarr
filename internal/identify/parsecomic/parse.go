@@ -56,9 +56,21 @@ var (
 	downloadTail = regexp.MustCompile(`(?i)\s(?:[a-z0-9-]+\.(?:info|com|org|net)|cbr|cbz)\s*$`)
 )
 
+// The release and reading-order shapes are ported from Comicarr's _release_title.py (ATTRIBUTION.md).
+var (
+	// comicEbook is how a Usenet group closes a comic's name; a novel says neither "comic" nor "manga" there.
+	comicEbook = regexp.MustCompile(`(?i)^(.*?)((?:\s(?:(?:19|20)\d{2}|german|french|spanish|italian|dutch|english|japanese|hybrid|digital|retail))*)\s(?:comics?|manga)((?:\s(?:hybrid|digital|retail))*)\sebook(?:-(\S+))?$`)
+	// publisherDash is a publisher glued before the series in a release name, publisherComics one written out before it.
+	publisherDash   = regexp.MustCompile(`(?i)^(marvel|dc|image|idw|dark horse|boom|dynamite|valiant|oni press|titan|vertigo)-`)
+	publisherComics = regexp.MustCompile(`(?i)^(marvel|dc|image|idw|dark horse)\s+comics\s+-\s+`)
+	// readingOrder is a zero-padded number or a cover month before the series.
+	readingOrder = regexp.MustCompile(`^(0\d{1,3}|(?:19|20)\d{2}(?:0[1-9]|1[0-2]))\s?-\s+`)
+	noIssue      = regexp.MustCompile(`(?i)^(.*\S)\s(?:((?:19|20)\d{2})\s)?no\.?\s?(\d{1,3})(?:\s((?:19|20)\d{2}))?$`)
+)
+
 var publishers = map[string]string{"marvel": "Marvel", "dc": "DC", "image": "Image", "dark horse": "Dark Horse", "idw": "IDW", "boom": "Boom", "viz": "Viz", "kodansha": "Kodansha", "yen press": "Yen Press", "seven seas": "Seven Seas", "dynamite": "Dynamite", "oni press": "Oni Press"}
 
-var languages = map[string]string{"english": "en", "eng": "en", "en": "en", "japanese": "ja", "jp": "ja", "jpn": "ja", "french": "fr", "german": "de", "spanish": "es", "italian": "it", "korean": "ko", "chinese": "zh"}
+var languages = map[string]string{"english": "en", "eng": "en", "en": "en", "japanese": "ja", "jp": "ja", "jpn": "ja", "french": "fr", "german": "de", "spanish": "es", "italian": "it", "korean": "ko", "chinese": "zh", "dutch": "nl"}
 
 // Parse reads a file name (with or without directories), a folder name or a release name.
 func Parse(name string) Claim {
@@ -77,9 +89,53 @@ func Parse(name string) Claim {
 	}
 	rest = markerDot.ReplaceAllString(rest, "$1 $2")
 	rest = strings.Join(strings.Fields(strings.ReplaceAll(rest, "_", " ")), " ")
+	rest, order, tailYear := c.takeShape(rest)
 	rest = c.takeTitleMarkers(rest)
 	c.Series = strings.Trim(rest, " -:–—")
+	if c.Year == 0 {
+		c.Year = tailYear
+	}
+	if order != "" && c.IssueNumber == "" && c.Volume == 0 && c.Chapter == "" {
+		c.IssueNumber = trimZeros(order)
+	}
 	return c
+}
+
+// takeShape takes off what stands around the series and issue: a release group's closing words, a publisher or a
+// reading-order number in front, "No 08". It returns the rest, the reading-order number and the closing words' year.
+func (c *Claim) takeShape(rest string) (_ string, order string, tailYear int) {
+	if m := comicEbook.FindStringSubmatch(rest); m != nil {
+		rest, c.Group = m[1], m[4]
+		for _, word := range strings.Fields(strings.ToLower(m[2] + m[3])) {
+			switch {
+			case yearBracket.MatchString(word):
+				tailYear, _ = strconv.Atoi(word)
+			case languages[word] != "":
+				c.Language = languages[word]
+			case word != "retail":
+				c.Source = word
+			}
+		}
+		if p := publisherDash.FindStringSubmatch(rest); p != nil {
+			rest, c.Publisher = rest[len(p[0]):], publishers[strings.ToLower(p[1])]
+		}
+	}
+	if p := publisherComics.FindStringSubmatch(rest); p != nil {
+		rest, c.Publisher = rest[len(p[0]):], publishers[strings.ToLower(p[1])]
+	}
+	if m := readingOrder.FindStringSubmatch(rest); m != nil {
+		rest = rest[len(m[0]):]
+		if len(m[1]) <= 4 {
+			order = m[1]
+		}
+	}
+	if m := noIssue.FindStringSubmatch(rest); m != nil && (m[3][0] == '0' || tailYear > 0 || m[2]+m[4] != "") {
+		rest = strings.TrimSpace(m[1] + " " + m[2] + " #" + m[3])
+		if tailYear == 0 {
+			tailYear, _ = strconv.Atoi(m[4])
+		}
+	}
+	return rest, order, tailYear
 }
 
 // dotsToSpaces turns the dots of a dotted release name into spaces, keeping a decimal such as "1.5".

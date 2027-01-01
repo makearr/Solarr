@@ -111,3 +111,14 @@ Night Harbor 252 Facsimile Edition.cbz => series=Night Harbor; issue=252; editio
 The Night Harbor 252 Facsimile Edition (2019) (Digital).cbz => series=The Night Harbor; year=2019; issue=252; source=digital; edition=facsimile; ext=cbz
 Night.Harbor.005.(2016).cbz => series=Night Harbor; year=2016; issue=5; ext=cbz
 Night.Harbor.002.(2015).(Digital).cbz => series=Night Harbor; year=2015; issue=2; source=digital; ext=cbz
+Night.Harbor.008.2025.HYBRID.COMIC.eBook-GRP => series=Night Harbor; year=2025; issue=8; source=hybrid; group=GRP
+Night.Harbor.008.GERMAN.2025.COMiC.eBook-GRP => series=Night Harbor; year=2025; issue=8; group=GRP; lang=de
+Night.Harbor.2024.012.2025.Digital.Comic.eBook-GRP => series=Night Harbor; year=2024; issue=12; source=digital; group=GRP
+Night.Harbor.2025.HYBRID.COMIC.eBook-GRP => series=Night Harbor; year=2025; source=hybrid; group=GRP
+Night.Harbor.v02.2025.Retail.MANGA.eBook-GRP => series=Night Harbor; year=2025; vol=2; group=GRP
+Marvel-Night.Harbor.003.2025.Digital.Comic.eBook-GRP => series=Night Harbor; year=2025; issue=3; publisher=Marvel; source=digital; group=GRP
+DC Comics - Night Harbor 003 (2025).cbz => series=Night Harbor; year=2025; issue=3; publisher=DC; ext=cbz
+059 - Night Harbor 008 (2025).cbz => series=Night Harbor; year=2025; issue=8; ext=cbz
+04 - Night Harbor (1964).cbz => series=Night Harbor; year=1964; issue=4; ext=cbz
+Night Harbor 2024 No 08 2025 => series=Night Harbor; year=2024; issue=8
+Night Harbor No 08 (2025).cbz => series=Night Harbor; year=2025; issue=8; ext=cbz
