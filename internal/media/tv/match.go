@@ -11,6 +11,7 @@ import (
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/identify/model"
 	"github.com/makearr/Solarr/internal/identify/parsetv"
+	"github.com/makearr/Solarr/internal/identify/releasename"
 	"github.com/makearr/Solarr/internal/importing/batch"
 	"github.com/makearr/Solarr/internal/importing/inspect"
 	"github.com/makearr/Solarr/internal/media/works"
@@ -245,6 +246,17 @@ func hasPartChoice(candidate model.Identification) bool {
 // folder, and the file's own name when the unit lies loose in a folder that is no release name (a download folder
 // holding several shows).
 func (m Matcher) unitFolder(sourcePath string, unit inspect.Unit) string {
+	folder := m.namingFolder(sourcePath, unit)
+	// A folder that only sorts files never outranks a file that names its series.
+	if folder != "" && releasename.FolderSaysNothing(folder) {
+		if info, ok := parsetv.Parse(path.Base(firstMedia(unit)), m.Clock.Now()); ok && info.SeriesTitle != "" {
+			return ""
+		}
+	}
+	return folder
+}
+
+func (m Matcher) namingFolder(sourcePath string, unit inspect.Unit) string {
 	folder := path.Base(sourcePath)
 	if unit.Directory != "" {
 		folder = path.Base(unit.Directory)

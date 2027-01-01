@@ -7,6 +7,7 @@ import (
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/identify/model"
 	"github.com/makearr/Solarr/internal/identify/parseadult"
+	"github.com/makearr/Solarr/internal/identify/releasename"
 	"github.com/makearr/Solarr/internal/importing/batch"
 	"github.com/makearr/Solarr/internal/importing/inspect"
 	"github.com/makearr/Solarr/internal/media/works"
@@ -78,7 +79,7 @@ func (m Matcher) MatchUnits(ctx context.Context, request batch.MatchRequest) []b
 		}
 		// A download's own name is the weakest evidence an import has; a library folder names no scene.
 		if workID == 0 && external == nil && !request.InPlace {
-			if release, ok := parseadult.ParseName(path.Base(path.Join(request.SourcePath, request.Units[index].Directory))); ok {
+			if release, ok := parseadult.ParseName(path.Base(path.Join(request.SourcePath, request.Units[index].Directory))); ok && (release.Date != "" || !releasename.FolderSaysNothing(release.Title)) {
 				if found, foundExternal, more := resolver.Resolve(ctx, request.CategoryID, release, ""); found != 0 || foundExternal != nil || len(candidates) == 0 {
 					workID, external, candidates = found, foundExternal, more
 				}

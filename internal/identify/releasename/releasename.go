@@ -6,6 +6,7 @@ package releasename
 import (
 	"regexp"
 	"strings"
+	"unicode"
 )
 
 // Convention is the naming habit a release follows; empty when the name shows none.
@@ -111,3 +112,25 @@ var (
 func hasResolution(name string) bool { return resolutionRe.MatchString(name) }
 
 func trimExtension(name string) string { return extensionRe.ReplaceAllString(name, "") }
+
+// bareFolders are folder names that sort files and say nothing of what is in them.
+var bareFolders = map[string]bool{
+	"downloads": true, "download": true, "incoming": true, "complete": true, "completed": true, "temp": true, "tmp": true, "new": true,
+	"movies": true, "films": true, "film": true, "series": true, "shows": true, "video": true, "videos": true,
+	"media": true, "unsorted": true, "misc": true, "other": true,
+}
+
+// FolderSaysNothing reports a folder name that is no title by itself: one that only sorts files, one or two letters,
+// or a single digit. Two digits and more can be a title.
+func FolderSaysNothing(name string) bool {
+	letters, digits := 0, 0
+	for _, r := range name {
+		switch {
+		case unicode.IsLetter(r):
+			letters++
+		case unicode.IsDigit(r):
+			digits++
+		}
+	}
+	return digits < 2 && letters < 3 || bareFolders[strings.ToLower(strings.TrimSpace(name))]
+}

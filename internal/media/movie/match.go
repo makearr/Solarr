@@ -4,9 +4,11 @@ import (
 	"context"
 	"path"
 	"strconv"
+	"strings"
 
 	"github.com/makearr/Solarr/internal/identify/model"
 	"github.com/makearr/Solarr/internal/identify/parsemovie"
+	"github.com/makearr/Solarr/internal/identify/releasename"
 	"github.com/makearr/Solarr/internal/importing/batch"
 	"github.com/makearr/Solarr/internal/importing/inspect"
 	"github.com/makearr/Solarr/internal/media/works"
@@ -60,7 +62,7 @@ func (m Matcher) matchUnit(ctx context.Context, resolver Resolver, request batch
 		}
 	}
 	workID, external, candidates := resolver.Resolve(ctx, request.CategoryID, info, named)
-	if folderInfo, found := parsemovie.ParseFolderAt(file.RelPath, year); workID == 0 && external == nil && found && folderInfo.Title != "" && (folderInfo.Year != info.Year || folderInfo.Title != info.Title) {
+	if folderInfo, found := parsemovie.ParseFolderAt(file.RelPath, year); workID == 0 && external == nil && found && folderMayName(folderInfo, info) {
 		// A file named after another year or spelling than its folder ("The Xbsebbxog Zxkuketjaz (2025)" in "... (2018)").
 		folderInfo.DurationSec = info.DurationSec
 		if foundID, foundExternal, more := resolver.Resolve(ctx, request.CategoryID, folderInfo, named); foundID != 0 || foundExternal != nil {
@@ -70,6 +72,15 @@ func (m Matcher) matchUnit(ctx context.Context, resolver Resolver, request batch
 		}
 	}
 	return workID, external, candidates
+}
+
+// folderMayName says a film's folder is worth asking after its file found nothing: a dated folder always, an undated
+// one only for a file whose own name is not a title and a year, and never a name that only sorts files.
+func folderMayName(folder, file parsemovie.Info) bool {
+	if folder.Title == "" || folder.Year == file.Year && folder.Title == file.Title {
+		return false
+	}
+	return folder.Year != 0 || !releasename.FolderSaysNothing(folder.Title) && (file.Year == 0 || len(strings.Fields(file.Title)) < 2)
 }
 
 var _ works.TargetChecker = Matcher{}

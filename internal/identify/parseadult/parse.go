@@ -57,6 +57,8 @@ var (
 	bracketed   = regexp.MustCompile(`\(([^()]*)\)|\[([^\[\]]*)\]`)
 	groupSuffix = regexp.MustCompile(`-([A-Za-z0-9]{2,12})$`)
 	spaces      = regexp.MustCompile(`\s+`)
+	// trailingYear is the release year a plain name ends in.
+	trailingYear = regexp.MustCompile(` \(?((?:19|20)\d\d)\)?$`)
 )
 
 // ParsePath reads a library file's path below its root: the file's name, and the studio from the folder above the
@@ -97,8 +99,28 @@ func ParseName(name string) (Info, bool) {
 	if info, ok := ParseRelease(name); ok {
 		return info, true
 	}
-	title := tidy(name)
-	return Info{Title: title}, title != ""
+	info := plainName(name)
+	return info, info.Title != ""
+}
+
+// plainName is a name with no studio and date: a scene-style one, which has no spaces, loses its technical half, year
+// and group; in a name a person typed those words can be the title's.
+func plainName(name string) Info {
+	typed := tidy(name)
+	cut := qualityStart.FindStringIndex(name)
+	if cut == nil || strings.Contains(name, " ") {
+		return Info{Title: typed}
+	}
+	info := Info{Title: tidy(name[:cut[0]])}
+	if found := trailingYear.FindStringSubmatch(info.Title); found != nil {
+		info.Year, _ = strconv.Atoi(found[1])
+		info.Title = strings.TrimSuffix(info.Title, found[0])
+	}
+	if info.Title == "" {
+		return Info{Title: typed}
+	}
+	info.Raw = typed
+	return info
 }
 
 // parseDayFirst reads a name whose date is written day first in parentheses; a first part above 12 can only be the day,

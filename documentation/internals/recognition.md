@@ -45,6 +45,9 @@ them, every name the type's works go by (library titles and alias lists) is comp
 held name has, then the leading half. Answers to words picked out of the term must resemble it, and the whole attempt
 shares a six second budget with the first answer.
 
+A folder name replaces a file's reading only when it says something: one of under three letters, or one that only
+sorts files (`releasename.FolderSaysNothing`), never outranks a file that names its title.
+
 ## How a release was named
 
 `internal/identify/releasename` reads what every media type shares, and the parsers keep their own title and numbering.
