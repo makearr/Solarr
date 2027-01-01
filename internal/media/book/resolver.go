@@ -300,8 +300,13 @@ func (r Resolver) listed(ctx context.Context, categoryID int64, info parsebook.I
 	for _, author := range authors.Names() {
 		search(info.Title, author)
 	}
-	titles.Mark(len(found), func(i int) works.Candidate {
-		return works.Candidate{IDs: r.listedIDs(found[i].IDs), Titles: []string{found[i].Title, trailingEdition.ReplaceAllString(found[i].Title, "")}}
+	var preferred []string
+	if r.Languages != nil {
+		preferred = r.Languages(categoryID)
+	}
+	beaten := titles.Mark(len(found), func(i int) works.Candidate {
+		return works.Candidate{IDs: r.listedIDs(found[i].IDs), Titles: []string{found[i].Title, trailingEdition.ReplaceAllString(found[i].Title, "")},
+			Foreign: len(preferred) > 0 && edition.Foreign(found[i].Traits.OriginalLanguage, info.Language, preferred)}
 	}, func(i int, said string) {
 		found[i].Known = append(slices.Clone(found[i].Known), said)
 	})
@@ -311,7 +316,13 @@ func (r Resolver) listed(ctx context.Context, categoryID int64, info parsebook.I
 	}, func(i int, said string) {
 		found[i].CoAuthors = append(slices.Clone(found[i].CoAuthors), said)
 	})
-	return found
+	kept := found[:0]
+	for i, candidate := range found {
+		if !slices.Contains(beaten, i) {
+			kept = append(kept, candidate)
+		}
+	}
+	return kept
 }
 
 // listedIDs are a book's ids by the names a list gives its sources.

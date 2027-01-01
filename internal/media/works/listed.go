@@ -76,17 +76,20 @@ func (s Standing) Names() []string {
 type Candidate struct {
 	IDs    map[string]string
 	Titles []string
+	// Foreign says its titles are in a language the library does not want; a source that names no language never is.
+	Foreign bool
 }
 
 // Mark hands known each candidate a list says goes by one of the names. A name the lists give several things decides
-// nothing, and neither does one another candidate is called itself.
-func (s Standing) Mark(candidates int, candidate func(int) Candidate, known func(int, string)) {
+// nothing, and neither does one another candidate is called itself, unless that one is foreign: those the listed ones
+// beat are returned, to be left out of the choice.
+func (s Standing) Mark(candidates int, candidate func(int) Candidate, known func(int, string)) (beaten []int) {
 	for _, claim := range s.claims {
 		if severalStand(claim.rows) {
 			continue
 		}
 		said := library.AliasKey(claim.said)
-		var named []int
+		var named, foreign []int
 		own := false
 		for i := range candidates {
 			one := candidate(i)
@@ -94,16 +97,22 @@ func (s Standing) Mark(candidates int, candidate func(int) Candidate, known func
 			case stands(claim.rows, one):
 				named = append(named, i)
 			case slices.ContainsFunc(one.Titles, func(title string) bool { return library.AliasKey(title) == said }):
-				own = true
+				if one.Foreign {
+					foreign = append(foreign, i)
+				} else {
+					own = true
+				}
 			}
 		}
-		if own {
+		if own || len(named) == 0 {
 			continue
 		}
 		for _, i := range named {
 			known(i, claim.said)
 		}
+		beaten = append(beaten, foreign...)
 	}
+	return beaten
 }
 
 // severalStand says the rows name more than one thing: rows of two names, or of none and two ids.

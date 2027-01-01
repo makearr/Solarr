@@ -109,6 +109,10 @@ A release with a part that is exactly another title of the author ("Author - Oth
 stand beside the book is not counted: its series, its subtitle, its alternative titles and parts of them, a year, the
 author's name, and a part followed by a series position ("Series - 02 - Title").
 
+When an alias list says a file's title stands for another book, that book is also taken over one literally so called
+whose language is neither the file's nor one the library prefers (`works.Standing.Mark`). Only book and audiobook hits
+state the language of their titles, so the other types behave as before.
+
 ## Narrators
 
 An audiobook's page has **Narrators**: the recordings Audible lists under its title with who reads each, and a field for

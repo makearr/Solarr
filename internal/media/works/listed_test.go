@@ -73,3 +73,25 @@ func TestATailCutOffANameStandsLikeAListedName(t *testing.T) {
 		t.Errorf("named %v, searched %v", got, standing.Names())
 	}
 }
+
+func TestAForeignLiteralTitleGivesWayToTheListedOne(t *testing.T) {
+	rows := []library.Standing{{Name: "Song of the Beast", Provider: "ol", ExternalID: "1"}}
+	standing := works.ListsSay(t.Context(), listed{library.AliasKey("Das Lied"): rows}, "book", 1, works.ListedWork, "Das Lied")
+	listedOne := works.Candidate{IDs: map[string]string{"ol": "1"}, Titles: []string{"Song of the Beast"}}
+	for name, c := range map[string]struct {
+		hits          []works.Candidate
+		known, beaten []int
+	}{
+		"foreign literal":              {[]works.Candidate{listedOne, {Titles: []string{"Das Lied"}, Foreign: true}}, []int{0}, []int{1}},
+		"wanted or unknown literal":    {[]works.Candidate{listedOne, {Titles: []string{"Das Lied"}}}, nil, nil},
+		"one wanted among two literal": {[]works.Candidate{listedOne, {Titles: []string{"Das Lied"}, Foreign: true}, {Titles: []string{"Das Lied"}}}, nil, nil},
+		"nothing listed to win":        {[]works.Candidate{{Titles: []string{"Das Lied"}, Foreign: true}}, nil, nil},
+		"the listed one is foreign":    {[]works.Candidate{{IDs: listedOne.IDs, Titles: []string{"Das Lied"}, Foreign: true}}, []int{0}, nil},
+	} {
+		var known []int
+		beaten := standing.Mark(len(c.hits), func(i int) works.Candidate { return c.hits[i] }, func(i int, _ string) { known = append(known, i) })
+		if !reflect.DeepEqual(known, c.known) || !reflect.DeepEqual(beaten, c.beaten) {
+			t.Errorf("%s: known %v beaten %v", name, known, beaten)
+		}
+	}
+}
