@@ -116,7 +116,7 @@ func (e configExtras) applyNameLists(ctx context.Context, document settings.Docu
 	if err != nil {
 		return err
 	}
-	admin := nameListAdmin{p: e.p}
+	admin := nameListAdmin(e)
 	for _, entry := range document.NameLists {
 		var categoryID int64
 		if ids, _ := libraryIDs([]string{entry.Library}, categories); len(ids) > 0 {
