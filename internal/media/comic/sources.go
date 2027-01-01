@@ -48,7 +48,7 @@ type MetronSource interface {
 type GCDSource interface {
 	SearchSeries(ctx context.Context, name string, page int) ([]gcd.Series, bool, error)
 	Series(ctx context.Context, id int) (gcd.Series, error)
-	Issue(ctx context.Context, id int) (gcd.Issue, error)
+	Issues(ctx context.Context, seriesID, page int) ([]gcd.Issue, bool, error)
 }
 
 // AniListSource is the manga part of AniList's client.
@@ -70,9 +70,11 @@ type MangaDexSource interface {
 	Aggregate(ctx context.Context, id, language string) ([]mangadex.Volume, error)
 }
 
-// WikidataSource is Wikidata as a fetch asks it: what its item says of a series, found by a provider's id for it.
+// WikidataSource is Wikidata as a fetch asks it: what its item says of a series, found by a provider's id for it,
+// and what the items known by a spelling are called.
 type WikidataSource interface {
 	FactsOf(ctx context.Context, kind wikidata.FactKind, ids []string) (map[string]wikidata.WorkFacts, error)
+	NamesSpelt(ctx context.Context, term string) ([]string, error)
 }
 
 // Hint is what a caller already knows of the series, used to find it where an id is missing.
@@ -314,10 +316,10 @@ func (s Sources) askGCD(ctx context.Context, series *Series, hint Hint) {
 		return
 	}
 	series.IDs[ProviderGCD] = strconv.Itoa(held.ID)
-	series.fill(held.Name, "", "", "", held.YearBegan, held.YearEnded)
+	series.fill(held.Name, held.Publisher, "", "", held.YearBegan, held.YearEnded)
 	series.Sources = append(series.Sources, settings.ComicSourceGCD)
 	if len(series.Parts) == 0 {
-		series.mergeParts(s.gcdIssues(ctx, held.IssueIDs))
+		series.mergeParts(s.gcdIssues(ctx, held.ID))
 	}
 }
 
@@ -345,25 +347,30 @@ func (s Sources) searchGCD(ctx context.Context, name string, stop func(gcd.Serie
 	return all, nil
 }
 
-// maxGCDIssues bounds the issues read of one series per refresh: GCD lists a series' issues by address only, so each is a request on the paced bucket.
-const maxGCDIssues = 60
+// maxGCDIssuePages bounds the issues read of one series per refresh, variants included.
+const maxGCDIssuePages = 20
 
-// gcdIssues reads a GCD series' issues one by one, variants left out; a list longer than the bound is read from its start.
-func (s Sources) gcdIssues(ctx context.Context, ids []int) []Part {
+// gcdIssues reads a GCD series' issues, variants left out; a longer list than the bound is read from its start.
+func (s Sources) gcdIssues(ctx context.Context, seriesID int) []Part {
 	var parts []Part
-	for _, id := range ids[:min(len(ids), maxGCDIssues)] {
-		issue, err := s.GCD.Issue(ctx, id)
+	for page := 1; page <= maxGCDIssuePages; page++ {
+		issues, more, err := s.GCD.Issues(ctx, seriesID, page)
 		if err != nil {
-			s.warn(settings.ComicSourceGCD, strconv.Itoa(id), err)
-			continue
+			s.warn(settings.ComicSourceGCD, strconv.Itoa(seriesID), err)
+			break
 		}
-		if issue.VariantOfID > 0 || issue.Number == "" {
-			continue
+		for _, issue := range issues {
+			if issue.VariantOfID > 0 || issue.Number == "" {
+				continue
+			}
+			parts = append(parts, Part{
+				Kind: partKind(issue.Number), Number: issue.Number, Title: issue.Title, CoverDate: gcdDate(issue.KeyDate), Store: gcdDate(issue.OnSaleDate),
+				Pages: int(issue.Pages), Rating: issue.Rating, IDs: map[string]string{ProviderGCD: strconv.Itoa(issue.ID)},
+			})
 		}
-		parts = append(parts, Part{
-			Kind: partKind(issue.Number), Number: issue.Number, Title: issue.Title, CoverDate: gcdDate(issue.KeyDate), Store: gcdDate(issue.OnSaleDate),
-			Pages: int(issue.Pages), Rating: issue.Rating, IDs: map[string]string{ProviderGCD: strconv.Itoa(issue.ID)},
-		})
+		if !more {
+			break
+		}
 	}
 	return parts
 }

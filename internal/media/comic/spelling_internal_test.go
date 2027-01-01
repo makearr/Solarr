@@ -49,3 +49,20 @@ func TestSearch_AsksTheHyphenatedSpellingWhenNothingIsFound(t *testing.T) {
 		t.Errorf("%+v, %v, asked %q", found, err, asked)
 	}
 }
+
+type namedWikidata struct {
+	WikidataSource
+}
+
+func (namedWikidata) NamesSpelt(context.Context, string) ([]string, error) {
+	return []string{"Lamp-Man"}, nil
+}
+
+func TestSearch_AsksTheNameWikidataKnowsTheWordBy(t *testing.T) {
+	asked := []string{}
+	service := Service{Sources: Sources{GCD: spelledGCD{asked: &asked}, Wikidata: namedWikidata{}}, ProvidersOf: func(int64) []string { return []string{settings.ComicSourceGCD} }}
+	found, err := service.Search(t.Context(), 1, "Lmpmn", 5)
+	if err != nil || len(found) != 1 || !slices.Equal(asked, []string{"Lmpmn", "Lamp-Man"}) {
+		t.Errorf("%+v, %v, asked %q", found, err, asked)
+	}
+}

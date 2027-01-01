@@ -25,6 +25,8 @@ offered only to the two adult kinds and refused by the others.
   and the refresh sweep stops after twenty series a run so the budget is never exceeded.
 - **Grand Comics Database**: <https://www.comics.org>, data under CC BY-SA 4.0. A library that uses it credits
   comics.org. Solarr reads series facts only; it does not list a series' issues from it.
+- A search no source answers is repeated with a word split, joined or hyphenated the other way, and a single word
+  (`xmen`) also as Wikidata writes it.
 - **MangaDex** is metadata only: Solarr never downloads chapters from it. Its volume-to-chapter map decides which volume
   holds a chapter. Credit MangaDex and MangaUpdates where their data is shown.
 
@@ -111,8 +113,9 @@ The Kavita and Komga files setting has a **Preview** button beside it in File Ma
 
 ## Grand Comics Database issues
 
-GCD lists a series' issues by address only, so a refresh reads them one request each on the provider's pace (at most 60 a refresh, two minutes at 30 a minute,
-variant covers left out). It reads them only for a series no other source gave issues for; ComicVine's and Metron's lists win.
+GCD is read through its version 2 API: a title search answers the series of that very name first, with publisher and issue
+count, and a series' issues come a hundred a request (at most twenty requests a refresh, variant covers left out). It gives
+issues only to a series no other source listed; ComicVine's and Metron's lists win.
 Partial dates GCD writes with zeros ("1963-03-00") are kept as the part of the date it knows.
 
 ## Following a creator

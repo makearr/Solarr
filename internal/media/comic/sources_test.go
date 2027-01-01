@@ -11,7 +11,7 @@ import (
 
 type fakeGCD struct {
 	series gcd.Series
-	issues map[int]gcd.Issue
+	issues [][]gcd.Issue
 	asked  *[]int
 }
 
@@ -19,19 +19,18 @@ func (fakeGCD) SearchSeries(context.Context, string, int) ([]gcd.Series, bool, e
 	return nil, false, nil
 }
 func (f fakeGCD) Series(context.Context, int) (gcd.Series, error) { return f.series, nil }
-func (f fakeGCD) Issue(_ context.Context, id int) (gcd.Issue, error) {
-	*f.asked = append(*f.asked, id)
-	return f.issues[id], nil
+func (f fakeGCD) Issues(_ context.Context, _, page int) ([]gcd.Issue, bool, error) {
+	*f.asked = append(*f.asked, page)
+	return f.issues[page-1], page < len(f.issues), nil
 }
 
 func TestAGCDOnlySeriesGetsItsIssuesWithoutVariantsAndWithTidyDates(t *testing.T) {
 	var asked []int
 	source := Sources{GCD: fakeGCD{
-		series: gcd.Series{ID: 7, Name: "Lantern Wardens", YearBegan: 1963, IssueIDs: []int{1, 2, 3}},
-		issues: map[int]gcd.Issue{
-			1: {ID: 1, Number: "1", Title: "Pilot", KeyDate: "1963-03-00", OnSaleDate: "1963-02-14", Pages: 32},
-			2: {ID: 2, Number: "1", VariantOfID: 1},
-			3: {ID: 3, Number: "2 Annual", KeyDate: "1964-00-00"},
+		series: gcd.Series{ID: 7, Name: "Lantern Wardens", YearBegan: 1963},
+		issues: [][]gcd.Issue{
+			{{ID: 1, Number: "1", Title: "Pilot", KeyDate: "1963-03-00", OnSaleDate: "1963-02-14", Pages: 32}, {ID: 2, Number: "1", VariantOfID: 1}},
+			{{ID: 3, Number: "2 Annual", KeyDate: "1964-00-00"}},
 		},
 		asked: &asked,
 	}}
@@ -69,7 +68,9 @@ func (p pagedGCD) SearchSeries(_ context.Context, _ string, page int) ([]gcd.Ser
 func (p pagedGCD) Series(_ context.Context, id int) (gcd.Series, error) {
 	return gcd.Series{ID: id, Name: "Wanted Tales", YearBegan: 1990}, nil
 }
-func (p pagedGCD) Issue(context.Context, int) (gcd.Issue, error) { return gcd.Issue{}, nil }
+func (p pagedGCD) Issues(context.Context, int, int) ([]gcd.Issue, bool, error) {
+	return nil, false, nil
+}
 
 func TestAGCDNameSearchReadsLaterPagesUntilTheSeriesIsFound(t *testing.T) {
 	var read []int

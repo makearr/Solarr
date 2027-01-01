@@ -85,7 +85,9 @@ func (s Service) Search(ctx context.Context, categoryID int64, query string, lim
 	kind := s.kind(categoryID)
 	var found []Candidate
 	var failure error
-	for _, asked := range append([]string{query}, spellings(query)...) {
+	asks, widened := append([]string{query}, spellings(query)...), false
+	for i := 0; i < len(asks); i++ {
+		asked := asks[i]
 		for _, key := range s.order(categoryID) {
 			candidates, err := s.searchOne(ctx, key, kind, asked)
 			if err != nil {
@@ -99,6 +101,10 @@ func (s Service) Search(ctx context.Context, categoryID int64, query string, lim
 		// Another spelling is asked only when every source answered and none knows this one.
 		if len(found) > 0 || failure != nil {
 			break
+		}
+		if i == len(asks)-1 && !widened {
+			widened = true
+			asks = append(asks, s.knownSpellings(ctx, query)...)
 		}
 	}
 	if len(found) == 0 && failure != nil {
@@ -122,6 +128,20 @@ func (s Service) Search(ctx context.Context, categoryID int64, query string, lim
 		out = out[:limit]
 	}
 	return out, nil
+}
+
+// knownSpellings is how Wikidata writes a single word no source knows ("xmen"), which no rule can split.
+func (s Service) knownSpellings(ctx context.Context, query string) []string {
+	if s.Wikidata == nil || len([]rune(query)) < 4 || strings.ContainsAny(query, " -") {
+		return nil
+	}
+	names, err := s.Wikidata.NamesSpelt(ctx, query)
+	if err != nil {
+		s.warn(settings.SourceWikidata, query, err)
+		return nil
+	}
+	names = slices.DeleteFunc(names, func(name string) bool { return strings.EqualFold(name, query) })
+	return names[:min(len(names), 1)]
 }
 
 // compoundName ends a name such as "Spiderman" or "Spider Man", which the sources list hyphenated.
@@ -305,7 +325,7 @@ func (s Service) searchOne(ctx context.Context, key, kind, query string) ([]Cand
 		found, err := s.searchGCD(ctx, query, nil)
 		failure = err
 		for _, one := range found {
-			out = append(out, Candidate{Title: one.Name, Year: one.YearBegan, End: one.YearEnded, Entries: len(one.IssueIDs), Language: strings.ToLower(strings.TrimSpace(one.Language)), IDs: map[string]string{ProviderGCD: strconv.Itoa(one.ID)}})
+			out = append(out, Candidate{Title: one.Name, Publisher: one.Publisher, Year: one.YearBegan, End: one.YearEnded, Entries: one.IssueCount, Language: strings.ToLower(strings.TrimSpace(one.Language)), IDs: map[string]string{ProviderGCD: strconv.Itoa(one.ID)}})
 		}
 	case settings.TVSourceAniList:
 		if s.AniList == nil || !isMangaKind(kind) {

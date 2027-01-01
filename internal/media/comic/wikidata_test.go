@@ -20,6 +20,8 @@ func (f *fakeWikidata) FactsOf(_ context.Context, kind wikidata.FactKind, ids []
 	return f.facts, nil
 }
 
+func (*fakeWikidata) NamesSpelt(context.Context, string) ([]string, error) { return nil, nil }
+
 func TestWikidataFillsAComicSeriesFoundByItsComicVineVolumeAndKeepsWhatIsHeld(t *testing.T) {
 	source := &fakeWikidata{facts: map[string]wikidata.WorkFacts{"4050-7": {
 		Date: "1963-03-01", Summary: "A team of wardens.", Genres: []string{"Superhero"}, Languages: []string{"en"}, Makers: []string{"Ada Quill"}, OriginalTitle: "Lantern Wardens",

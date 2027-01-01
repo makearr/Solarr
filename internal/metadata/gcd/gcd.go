@@ -18,8 +18,9 @@ var ErrNotFound = errors.New("gcd: not found")
 const (
 	baseURL          = "https://www.comics.org/api/"
 	maxResponseBytes = 4 << 20
-	// PageSize is how many series one search page lists.
-	PageSize = 50
+	// PageSize is how many series one search page lists, issuePageSize how many issues one page of a series holds.
+	PageSize      = 50
+	issuePageSize = 100
 )
 
 // Getter is the one method of httpx.Client this package needs.
@@ -44,10 +45,9 @@ type Series struct {
 	Language  string
 	YearBegan int
 	YearEnded int
-	// IssueIDs are the series' active issues in GCD's order.
-	IssueIDs []int
-	// PublisherID is the publisher's id, 0 when none is given.
-	PublisherID int
+	Publisher string
+	// IssueCount counts the series' issues, variants left out.
+	IssueCount int
 	// Format is GCD's "publishing format" ("was ongoing series", "was limited series"...).
 	Format string
 }
@@ -55,97 +55,71 @@ type Series struct {
 // Issue is one GCD issue.
 type Issue struct {
 	ID          int
-	SeriesID    int
-	SeriesName  string
 	Number      string
 	Title       string
 	KeyDate     string
 	OnSaleDate  string
 	Pages       float64
-	Price       string
-	ISBN        string
-	Barcode     string
 	Rating      string
-	Notes       string
 	VariantOfID int
 }
 
-// Publisher is a GCD publisher.
-type Publisher struct {
-	ID      int
-	Name    string
-	Country string
-}
-
 type seriesJSON struct {
-	APIURL      string   `json:"api_url"`
-	Name        string   `json:"name"`
-	Country     string   `json:"country"`
-	Language    string   `json:"language"`
-	Active      []string `json:"active_issues"`
-	Format      string   `json:"publishing_format"`
-	YearBegan   int      `json:"year_began"`
-	YearEnded   int      `json:"year_ended"`
-	PublisherAt string   `json:"publisher"`
+	ID         int    `json:"id"`
+	Name       string `json:"name"`
+	Country    string `json:"country"`
+	Language   string `json:"language"`
+	Format     string `json:"publishing_format"`
+	YearBegan  int    `json:"year_began"`
+	YearEnded  int    `json:"year_ended"`
+	IssueCount int    `json:"issue_count"`
+	Publisher  struct {
+		Name string `json:"name"`
+	} `json:"publisher"`
 }
 
-type pageJSON struct {
-	Count   int          `json:"count"`
+type seriesPageJSON struct {
 	Next    *string      `json:"next"`
 	Results []seriesJSON `json:"results"`
 }
 
 type issueJSON struct {
-	APIURL     string  `json:"api_url"`
-	SeriesName string  `json:"series_name"`
-	Number     string  `json:"number"`
-	Title      string  `json:"title"`
-	KeyDate    string  `json:"key_date"`
-	OnSaleDate string  `json:"on_sale_date"`
-	PageCount  string  `json:"page_count"`
-	Price      string  `json:"price"`
-	ISBN       string  `json:"isbn"`
-	Barcode    string  `json:"barcode"`
-	Rating     string  `json:"rating"`
-	Notes      string  `json:"notes"`
-	VariantOf  *string `json:"variant_of"`
-	SeriesAt   string  `json:"series"`
+	ID         int    `json:"id"`
+	Number     string `json:"number"`
+	Title      string `json:"title"`
+	KeyDate    string `json:"key_date"`
+	OnSaleDate string `json:"on_sale_date"`
+	PageCount  string `json:"page_count"`
+	Rating     string `json:"rating"`
+	VariantOf  *int   `json:"variant_of"`
 }
 
-type publisherJSON struct {
-	APIURL  string `json:"api_url"`
-	Name    string `json:"name"`
-	Country string `json:"country"`
-}
-
-// idOf takes the numeric id out of an address like ".../api/series/10814/?format=json".
-func idOf(address string) int {
-	path := address
-	if u, err := url.Parse(address); err == nil {
-		path = u.Path
-	}
-	parts := strings.Split(strings.Trim(path, "/"), "/")
-	if len(parts) == 0 {
-		return 0
-	}
-	id, _ := strconv.Atoi(parts[len(parts)-1])
-	return id
+type issuePageJSON struct {
+	Next    *string     `json:"next"`
+	Results []issueJSON `json:"results"`
 }
 
 func (s seriesJSON) series() Series {
-	out := Series{ID: idOf(s.APIURL), Name: s.Name, Country: s.Country, Language: s.Language, YearBegan: s.YearBegan, YearEnded: s.YearEnded, Format: s.Format, PublisherID: idOf(s.PublisherAt)}
-	for _, a := range s.Active {
-		out.IssueIDs = append(out.IssueIDs, idOf(a))
-	}
-	return out
+	return Series{ID: s.ID, Name: s.Name, Country: s.Country, Language: s.Language, YearBegan: s.YearBegan, YearEnded: s.YearEnded,
+		Publisher: s.Publisher.Name, IssueCount: s.IssueCount, Format: s.Format}
 }
 
-// SearchSeries looks series up by name, one page at a time from page 1; more is true while another page follows.
+// get reads one address of the API's second version.
+func (c Client) get(ctx context.Context, path string, query url.Values, into any) error {
+	query.Set("format", "json")
+	if err := c.http.GetJSON(ctx, c.base+path+"?"+query.Encode(), maxResponseBytes, into); err != nil {
+		return httpx.ProviderError("gcd", err, ErrNotFound)
+	}
+	return nil
+}
+
+// SearchSeries looks series up by name, the very title first, one page at a time from page 1; more is true while
+// another page follows.
 func (c Client) SearchSeries(ctx context.Context, name string, page int) (series []Series, more bool, err error) {
-	var found pageJSON
-	address := c.base + "series/name/" + url.PathEscape(name) + "/?format=json&page=" + strconv.Itoa(max(page, 1))
-	if err := c.http.GetJSON(ctx, address, maxResponseBytes, &found); err != nil {
-		return nil, false, httpx.ProviderError("gcd", err, ErrNotFound)
+	var found seriesPageJSON
+	query := url.Values{"search": {name}, "page": {strconv.Itoa(max(page, 1))}, "page_size": {strconv.Itoa(PageSize)}}
+	if err := c.get(ctx, "v2/series/", query, &found); err != nil {
+		return nil, false, err
 	}
 	for _, s := range found.Results {
 		series = append(series, s.series())
@@ -153,44 +127,32 @@ func (c Client) SearchSeries(ctx context.Context, name string, page int) (series
 	return series, found.Next != nil, nil
 }
 
-// Series reads one series with the ids of its issues.
+// Series reads one series.
 func (c Client) Series(ctx context.Context, id int) (Series, error) {
 	var found seriesJSON
-	if err := c.http.GetJSON(ctx, c.base+"series/"+strconv.Itoa(id)+"/?format=json", maxResponseBytes, &found); err != nil {
-		return Series{}, httpx.ProviderError("gcd", err, ErrNotFound)
+	if err := c.get(ctx, "v2/series/"+strconv.Itoa(id)+"/", url.Values{}, &found); err != nil {
+		return Series{}, err
 	}
-	if found.APIURL == "" {
+	if found.ID == 0 {
 		return Series{}, ErrNotFound
 	}
 	return found.series(), nil
 }
 
-// Issue reads one issue.
-func (c Client) Issue(ctx context.Context, id int) (Issue, error) {
-	var found issueJSON
-	if err := c.http.GetJSON(ctx, c.base+"issue/"+strconv.Itoa(id)+"/?format=json", maxResponseBytes, &found); err != nil {
-		return Issue{}, httpx.ProviderError("gcd", err, ErrNotFound)
+// Issues reads one page of a series' issues, variants included; more is true while another page follows.
+func (c Client) Issues(ctx context.Context, seriesID, page int) (issues []Issue, more bool, err error) {
+	var found issuePageJSON
+	query := url.Values{"series": {strconv.Itoa(seriesID)}, "page": {strconv.Itoa(max(page, 1))}, "page_size": {strconv.Itoa(issuePageSize)}}
+	if err := c.get(ctx, "v2/issues/", query, &found); err != nil {
+		return nil, false, err
 	}
-	if found.APIURL == "" {
-		return Issue{}, ErrNotFound
+	for _, i := range found.Results {
+		issue := Issue{ID: i.ID, Number: strings.TrimSpace(i.Number), Title: i.Title, KeyDate: i.KeyDate, OnSaleDate: i.OnSaleDate, Rating: i.Rating}
+		issue.Pages, _ = strconv.ParseFloat(i.PageCount, 64)
+		if i.VariantOf != nil {
+			issue.VariantOfID = *i.VariantOf
+		}
+		issues = append(issues, issue)
 	}
-	out := Issue{ID: idOf(found.APIURL), SeriesID: idOf(found.SeriesAt), SeriesName: found.SeriesName, Number: strings.TrimSpace(found.Number), Title: found.Title,
-		KeyDate: found.KeyDate, OnSaleDate: found.OnSaleDate, Price: found.Price, ISBN: found.ISBN, Barcode: found.Barcode, Rating: found.Rating, Notes: found.Notes}
-	out.Pages, _ = strconv.ParseFloat(found.PageCount, 64)
-	if found.VariantOf != nil {
-		out.VariantOfID = idOf(*found.VariantOf)
-	}
-	return out, nil
-}
-
-// Publisher reads one publisher.
-func (c Client) Publisher(ctx context.Context, id int) (Publisher, error) {
-	var found publisherJSON
-	if err := c.http.GetJSON(ctx, c.base+"publisher/"+strconv.Itoa(id)+"/?format=json", maxResponseBytes, &found); err != nil {
-		return Publisher{}, httpx.ProviderError("gcd", err, ErrNotFound)
-	}
-	if found.APIURL == "" {
-		return Publisher{}, ErrNotFound
-	}
-	return Publisher{ID: idOf(found.APIURL), Name: found.Name, Country: found.Country}, nil
+	return issues, found.Next != nil, nil
 }
