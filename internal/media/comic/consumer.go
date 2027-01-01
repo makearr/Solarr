@@ -158,6 +158,11 @@ func (c Consumer) Observe(ctx context.Context, root settings.RootFolder, categor
 		var leftover []observedFile
 		for _, file := range group {
 			matched := match.Files[file.File.RelPath]
+			if series > 0 && len(matched.Parts) == 0 {
+				if parts := c.config.Service.collectedParts(ctx, categoryID, series, claimsOfPath(file.File.RelPath, file.facts)); len(parts) > 0 {
+					matched.Parts, matched.Unplaced = parts, false
+				}
+			}
 			if series > 0 && len(group) == 1 && len(matched.Parts) == 0 {
 				matched.Parts = c.config.Service.onlyPart(ctx, series)
 				matched.Unplaced = len(matched.Parts) == 0

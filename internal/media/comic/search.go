@@ -77,6 +77,8 @@ type wanted struct {
 	dated map[int]int64
 	// single says the series has one issue or volume and no other, so a release of it need not state a number.
 	single bool
+	// volumes says the series' issues are its volumes, which releases number "v02".
+	volumes bool
 }
 
 type comicSpec struct{ search Search }
@@ -130,6 +132,7 @@ func (c comicSpec) Wanted(ctx context.Context, item librarydb.DesiredItem, only 
 		}
 	}
 	w.single = listed == 1
+	w.volumes = !w.manga && volumeTitled(detail.Episodes)
 	return w, len(w.missing) > 0, nil
 }
 
@@ -163,6 +166,9 @@ func (comicSpec) Queries(w wanted) [][]judge.Query {
 			plain = append(plain, text(fmt.Sprintf("%s Annual %03d", title, number)))
 			marked = append(marked, text(fmt.Sprintf("%s Annual #%d", title, number)))
 		default:
+			if w.volumes {
+				plain = append(plain, text(fmt.Sprintf("%s v%02d", title, number)))
+			}
 			plain = append(plain, text(fmt.Sprintf("%s %03d", title, number)))
 			marked = append(marked, text(fmt.Sprintf("%s #%d", title, number)))
 			if w.year > 0 {
@@ -277,6 +283,8 @@ func wantedNumbers(w wanted) []int { return slices.Sorted(maps.Keys(w.missing)) 
 func heldNumbers(w wanted, claim parsecomic.Claim) []int {
 	var numbers []int
 	switch {
+	case w.kind == PartIssue && w.volumes && len(volumeOf(claim)) > 0:
+		return volumeOf(claim)
 	case w.kind == PartVolume && claim.Volume > 0 && claim.Chapter == "":
 		for n := claim.Volume; n <= max(claim.Volume, claim.VolumeEnd) && n-claim.Volume < maxRange; n++ {
 			numbers = append(numbers, n)

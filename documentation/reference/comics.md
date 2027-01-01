@@ -95,6 +95,9 @@ Names are read (`internal/identify/parsecomic`) in the shapes releases and colle
 
 ## Collected editions
 
+A comics series whose every issue is titled as the volume of its number ("Volume 2", "Book 2", "Tome 2") is read by
+volume too: `Title v02` is its issue 2, in a search, a scan and an import.
+
 `part_coverage(covering_part_id, covered_part_id, source)` says a held part stands for another: a trade paperback (its own work with a `whole` part) for the issues it collects. A row counts only while the covering part has a file on disk. With the library setting on, a covered issue is not searched for; the series page shows it as held in the edition (`in_edition` on a part). Rows are filled by a provider or by hand (`library.Coverage.Replace`; source `hand` is never replaced by a provider). The edition's page has a **Covers** dialog (`GET`/`PUT /works/{id}/coverage`, administrator): find a series, pick a range of its parts, save; provider rows show but are read only. A Format filter on the library list (trade paperback, omnibus, ...) is the Trades view. Not built: Metron's reprint data filling rows.
 
 ## Reading lists

@@ -143,6 +143,9 @@ func (p placing) Place(ctx context.Context, request batch.Request, unit inspect.
 		}
 		claims := append(claimsOfPath(file.RelPath, facts), downloadClaims(request.FolderName())...)
 		keys := taughtKeys(ctx, p.config.Recall, request.CategoryID, workID, file.RelPath, manga, PartKeys(claims, manga))
+		if len(keys) == 0 {
+			keys = p.config.Resolver.Service.collectedParts(ctx, request.CategoryID, workID, claims)
+		}
 		if len(keys) == 0 && len(files) == 1 {
 			keys = p.config.Resolver.Service.onlyPart(ctx, workID)
 		}

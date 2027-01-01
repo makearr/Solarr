@@ -93,6 +93,9 @@ func (m Matcher) matchUnit(ctx context.Context, resolver Resolver, request batch
 		keys := PartKeys(claimsOfPath(file.RelPath, factsOf(file.RelPath)), manga)
 		if match.WorkID > 0 {
 			keys = taughtKeys(ctx, m.Recall, request.CategoryID, match.WorkID, file.RelPath, manga, keys)
+			if len(keys) == 0 {
+				keys = m.Resolver.Service.collectedParts(ctx, request.CategoryID, match.WorkID, claimsOfPath(file.RelPath, factsOf(file.RelPath)))
+			}
 		}
 		if m.Recall.RefusesFile(ctx, request, file.RelPath, match.WorkID) {
 			keys = nil

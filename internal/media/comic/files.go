@@ -77,6 +77,9 @@ func (f Files) PlaceFile(ctx context.Context, categoryID, mediaObjectID int64, p
 		} else {
 			keys = taughtKeys(ctx, f.Recall, categoryID, workID, waiting.RelPath, manga, keys)
 		}
+		if len(keys) == 0 {
+			keys = f.Resolver.Service.collectedParts(ctx, categoryID, workID, claimsOfPath(waiting.RelPath, facts))
+		}
 		if len(keys) == 0 && len(files) == 1 {
 			keys = f.Resolver.Service.onlyPart(ctx, workID)
 		}
