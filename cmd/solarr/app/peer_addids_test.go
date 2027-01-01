@@ -14,10 +14,10 @@ func TestPeerSync_EveryTypeAddsByItsStoredIDs(t *testing.T) {
 		"music/artist": {"musicbrainz:artist"},
 		"movie/movie":  {"tmdb:movie", "imdb"},
 		"tv/series":    {"tvdb", "tmdb"},
-		"book/book":    {"openlibrary", "hardcover", "googlebooks", "goodreads", "fantlab", "bookbrainz", "isbn"},
+		"book/book":    {"openlibrary", "hardcover", "googlebooks", "goodreads", "fantlab", "bookbrainz", "dnb", "isbn"},
 		"audiobook/audiobook": {
 			"openlibrary:audiobook", "hardcover:audiobook", "googlebooks:audiobook", "goodreads:audiobook", "fantlab:audiobook",
-			"bookbrainz:audiobook", "audible", "itunes:audiobook", "musicbrainz:release-group:audiobook", "isbn:audiobook",
+			"bookbrainz:audiobook", "dnb:audiobook", "audible", "itunes:audiobook", "musicbrainz:release-group:audiobook", "isbn:audiobook",
 		},
 		"comic/series":    {"comicvine", "metron", "gcd", "anilist:manga", "mal:manga", "mangaupdates", "mangadex"},
 		"adult/adult":     {"stashdb", "theporndb", "fansdb"},

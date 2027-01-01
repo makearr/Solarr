@@ -389,6 +389,10 @@ License (ODbL-1.0)**. Downloaded at run time to link a TheTVDB series with its A
 and their season and episode offset; it is cached in memory and not redistributed. The episode mapping of
 `Anime-Lists/anime-lists` carries no licence and is not read.
 
+**Deutsche Nationalbibliothek** — the catalogue's SRU service at `services.dnb.de`, asked for German-language
+editions of books and audiobooks. Its records are released under CC0 1.0. No key; one search at a time, at most
+20 a minute. Covers are not read: they are not part of that release.
+
 ## Indexer specs — converted from Prowlarr's definitions
 
 - Source: `github.com/Prowlarr/Indexers`, `definitions/v11`, commit `7cb7f2659ca503b956ef154403960a81c395cf5a`, fetched

@@ -15345,7 +15345,7 @@ export interface components {
         };
         TVProvider: {
             /** @enum {string} */
-            id: "skyhook" | "tvmaze" | "tmdb" | "anilist" | "tvdb";
+            id: "skyhook" | "tvmaze" | "tmdb" | "anilist" | "tvdb" | "dnb";
             name: string;
             /** @description What this provider contributes to a series. */
             adds: string;
@@ -15357,7 +15357,7 @@ export interface components {
         };
         TVProviderTest: {
             /** @enum {string} */
-            id: "skyhook" | "tvmaze" | "tmdb" | "anilist" | "tvdb";
+            id: "skyhook" | "tvmaze" | "tmdb" | "anilist" | "tvdb" | "dnb";
             ok: boolean;
             message: string;
             /** Format: date-time */

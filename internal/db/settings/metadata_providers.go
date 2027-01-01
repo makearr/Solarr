@@ -33,6 +33,7 @@ const (
 	BookSourceITunes      = "itunes"
 	BookSourceFantLab     = "fantlab"
 	BookSourceBookBrainz  = "bookbrainz"
+	BookSourceDNB         = "dnb"
 	BookSourceHardcover   = "hardcover"
 	BookSourceArchive     = "internetarchive"
 )
@@ -240,6 +241,8 @@ var MetadataProviders = []MetadataProvider{
 		PerMinute: 60, Published: "none published"},
 	{Key: BookSourceBookBrainz, Label: "BookBrainz", Carries: []string{"works and their authors", "descriptions written by contributors", "language"},
 		PerMinute: 30, Published: "none published; asked at 30 a minute"},
+	{Key: BookSourceDNB, Label: "Deutsche Nationalbibliothek (CC0)", Carries: []string{"German-language editions", "ISBNs", "narrators of recordings", "publishers", "page counts"},
+		PerMinute: 20, Published: "none published; asked at 20 a minute"},
 	{Key: ComicSourceComicVine, Label: "ComicVine", Carries: []string{"series", "issues and their numbers", "cover and store dates", "credits", "story arcs", "covers"}, NeedsKey: true,
 		PerMinute: 3, MaxPerMinute: 3, Published: "200 requests an hour for each kind of request; faster gets the key blocked"},
 	{Key: ComicSourceMetron, Label: "Metron (account as user:password)", Carries: []string{"series and their type", "issues", "page counts", "age ratings", "credits", "reprints", "ComicVine and GCD ids"}, NeedsKey: true,

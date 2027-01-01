@@ -18,6 +18,7 @@ import (
 	"github.com/makearr/Solarr/internal/mediaserver"
 	"github.com/makearr/Solarr/internal/metadata/audible"
 	"github.com/makearr/Solarr/internal/metadata/bookbrainz"
+	"github.com/makearr/Solarr/internal/metadata/dnb"
 	"github.com/makearr/Solarr/internal/metadata/fantlab"
 	"github.com/makearr/Solarr/internal/metadata/googlebooks"
 	"github.com/makearr/Solarr/internal/metadata/hardcover"
@@ -67,6 +68,13 @@ type FantLabSource interface {
 	Work(ctx context.Context, id int64) (fantlab.Work, error)
 }
 
+// LibrarySource is the Deutsche Nationalbibliothek as the service needs it.
+type LibrarySource interface {
+	Search(ctx context.Context, title, author string, spoken bool, limit int) ([]dnb.Record, error)
+	ByISBN(ctx context.Context, isbn string) (dnb.Record, error)
+	ByID(ctx context.Context, id string) (dnb.Record, error)
+}
+
 // BrainzSource is the BookBrainz client as the service needs it.
 type BrainzSource interface {
 	Search(ctx context.Context, title string, limit int) ([]bookbrainz.Work, error)
@@ -100,6 +108,7 @@ type Service struct {
 	ITunes      ITunesSource
 	FantLab     FantLabSource
 	BookBrainz  BrainzSource
+	DNB         LibrarySource
 	// MusicBrainz lists the audio drama episodes the catalogues lack; nil asks none. MusicBrainzOn says the provider is switched on.
 	MusicBrainz   SpokenReleaseSource
 	MusicBrainzOn func() bool
@@ -309,6 +318,8 @@ func (s Service) ask(ctx context.Context, name string, ids IDs, hint Hint, faile
 		return s.askFantLab(ctx, ids, hint, report)
 	case settings.BookSourceBookBrainz:
 		return s.askBookBrainz(ctx, ids, hint, report)
+	case settings.BookSourceDNB:
+		return s.askDNB(ctx, ids, hint, report)
 	case settings.SourceMusicBrainz:
 		return s.askMusicBrainz(ctx, ids, hint, report)
 	case settings.BookSourceHardcover:
@@ -433,6 +444,40 @@ func (s Service) askFantLab(ctx context.Context, ids IDs, hint Hint, report func
 	}
 	work, err := s.FantLab.Work(ctx, id)
 	return FromFantLab(work), report(strconv.FormatInt(id, 10), err, fantlab.ErrNotFound)
+}
+
+// askDNB reads the stored record, else the edition of the ISBN, else one of exactly this title and author.
+func (s Service) askDNB(ctx context.Context, ids IDs, hint Hint, report func(string, error, error) bool) (Book, bool) {
+	if s.DNB == nil {
+		return Book{}, false
+	}
+	// A recording's ISBN is not a printed book's, so each format reads its own kind.
+	switch {
+	case ids.DNB != "":
+		found, err := s.DNB.ByID(ctx, ids.DNB)
+		return FromDNB(found), report(ids.DNB, err, dnb.ErrNotFound)
+	case ids.ISBN != "":
+		found, err := s.DNB.ByISBN(ctx, ids.ISBN)
+		if err == nil && found.Spoken == s.Format.ByFolder {
+			return FromDNB(found), true
+		}
+		if err != nil && !errors.Is(err, dnb.ErrNotFound) {
+			return Book{}, report(ids.ISBN, err, nil)
+		}
+	}
+	if hint.Title == "" || hint.Author == "" {
+		return Book{}, false
+	}
+	hits, err := s.DNB.Search(ctx, hint.Title, hint.Author, s.Format.ByFolder, dnb.SearchPageSize)
+	if !report(hint.Title, err, nil) {
+		return Book{}, false
+	}
+	hit, found := bestTitleHit(hits, hint.Title, func(hit dnb.Record) []string { return []string{hit.Title, hit.OriginalTitle} },
+		func(hit dnb.Record) bool { return sameAuthor(hit.Authors, hint.Author) })
+	if !found {
+		return Book{}, false
+	}
+	return FromDNB(hit), true
 }
 
 // askBookBrainz finds the work by its title (the service has no lookup by id): the stored one when it is among the hits,
@@ -746,6 +791,26 @@ func (s Service) searchOne(ctx context.Context, name, title, author string, limi
 			candidates = append(candidates, Candidate{IDs: found.IDs, Title: found.Title, Author: first(found.Authors()), CoAuthors: othersThanFirst(found.Authors()),
 				Overview: found.Overview, Traits: media.Traits{OriginalLanguage: found.Language}})
 		}
+	case settings.BookSourceDNB:
+		if s.DNB == nil {
+			return nil, nil
+		}
+		records, err := s.DNB.Search(ctx, title, author, s.Format.ByFolder, limit)
+		if err != nil {
+			return nil, err
+		}
+		// Every reprint has a record of its own: one of a title and writer is offered.
+		seen := map[string]bool{}
+		for _, record := range records {
+			found := FromDNB(record)
+			key := foldTitle(found.Title) + "|" + parsebook.AuthorKey(first(found.Authors()))
+			if seen[key] {
+				continue
+			}
+			seen[key] = true
+			candidates = append(candidates, Candidate{IDs: found.IDs, Title: found.Title, Author: first(found.Authors()), CoAuthors: othersThanFirst(found.Authors()), Year: found.Year,
+				Traits: media.Traits{OriginalLanguage: found.Language}})
+		}
 	case settings.BookSourceHardcover:
 		if s.Hardcover == nil || !s.Hardcover.Configured() {
 			return nil, nil
@@ -906,7 +971,7 @@ func (s Service) mergeSpellings(ctx context.Context, write library.SeriesWrite) 
 func failedSupplier(stored IDs, failed []string) (string, bool) {
 	holds := map[string]string{
 		settings.BookSourceOpenLibrary: stored.OpenLibrary, settings.BookSourceGoogleBooks: stored.GoogleBooks, settings.BookSourceAudible: stored.ASIN,
-		settings.BookSourceITunes: stored.ITunes, settings.BookSourceFantLab: stored.FantLab, settings.BookSourceBookBrainz: stored.BookBrainz, settings.BookSourceHardcover: stored.Hardcover, settings.SourceMusicBrainz: stored.MusicBrainz,
+		settings.BookSourceITunes: stored.ITunes, settings.BookSourceFantLab: stored.FantLab, settings.BookSourceBookBrainz: stored.BookBrainz, settings.BookSourceDNB: stored.DNB, settings.BookSourceHardcover: stored.Hardcover, settings.SourceMusicBrainz: stored.MusicBrainz,
 	}
 	for _, name := range failed {
 		if holds[name] != "" {
@@ -931,7 +996,7 @@ func refreshedAnotherBook(storedTitle, fetchedTitle string, stored, fetched IDs)
 func sharesAnID(a, b IDs) bool {
 	pairs := [][2]string{
 		{a.OpenLibrary, b.OpenLibrary}, {a.GoogleBooks, b.GoogleBooks}, {a.ASIN, b.ASIN}, {a.ISBN, b.ISBN},
-		{a.Goodreads, b.Goodreads}, {a.Hardcover, b.Hardcover}, {a.ITunes, b.ITunes}, {a.FantLab, b.FantLab}, {a.BookBrainz, b.BookBrainz}, {a.MusicBrainz, b.MusicBrainz},
+		{a.Goodreads, b.Goodreads}, {a.Hardcover, b.Hardcover}, {a.ITunes, b.ITunes}, {a.FantLab, b.FantLab}, {a.BookBrainz, b.BookBrainz}, {a.DNB, b.DNB}, {a.MusicBrainz, b.MusicBrainz},
 	}
 	return slices.ContainsFunc(pairs, func(pair [2]string) bool { return pair[0] != "" && pair[0] == pair[1] })
 }

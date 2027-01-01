@@ -11,7 +11,7 @@ import (
 func TestAddIDsAreStoredAndRead(t *testing.T) {
 	ids := IDs{
 		ASIN: "B000000001", OpenLibrary: "OL1W", GoogleBooks: "g1", ISBN: "9780000000002", Goodreads: "5", Hardcover: "6",
-		ITunes: "7", FantLab: "8", BookBrainz: "9", MusicBrainz: "00000000-0000-0000-0000-000000000001",
+		ITunes: "7", FantLab: "8", BookBrainz: "9", DNB: "10", MusicBrainz: "00000000-0000-0000-0000-000000000001",
 	}
 	for _, format := range Formats {
 		written := map[string]string{}

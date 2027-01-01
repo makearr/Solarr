@@ -160,7 +160,7 @@ func (f Format) Provider(base string) string {
 func (f Format) addIDs() []media.AddID {
 	bases := []struct{ source, base string }{
 		{ProviderOpenLibrary, ProviderOpenLibrary}, {ProviderHardcover, ProviderHardcover}, {ProviderGoogleBooks, ProviderGoogleBooks},
-		{ProviderGoodreads, ProviderGoodreads}, {ProviderFantLab, ProviderFantLab}, {ProviderBookBrainz, ProviderBookBrainz},
+		{ProviderGoodreads, ProviderGoodreads}, {ProviderFantLab, ProviderFantLab}, {ProviderBookBrainz, ProviderBookBrainz}, {ProviderDNB, ProviderDNB},
 	}
 	if f.ByFolder {
 		bases = append(bases, []struct{ source, base string }{
@@ -192,6 +192,7 @@ func (f Format) idWrites(ids IDs) []library.ExternalIDWrite {
 	add(ProviderITunes, ids.ITunes)
 	add(ProviderFantLab, ids.FantLab)
 	add(ProviderBookBrainz, ids.BookBrainz)
+	add(ProviderDNB, ids.DNB)
 	add(ProviderMusicBrainz, ids.MusicBrainz)
 	add(ProviderPodcast, ids.Podcast)
 	return writes
@@ -203,7 +204,7 @@ func (f Format) idsOf(provider map[string]string) IDs {
 		OpenLibrary: provider[f.Provider(ProviderOpenLibrary)], ASIN: provider[ProviderAudible], GoogleBooks: provider[f.Provider(ProviderGoogleBooks)],
 		ISBN: provider[f.Provider(ProviderISBN)], Goodreads: provider[f.Provider(ProviderGoodreads)],
 		Hardcover: provider[f.Provider(ProviderHardcover)], ITunes: provider[f.Provider(ProviderITunes)], FantLab: provider[f.Provider(ProviderFantLab)],
-		BookBrainz: provider[f.Provider(ProviderBookBrainz)], MusicBrainz: provider[f.Provider(ProviderMusicBrainz)], Podcast: provider[f.Provider(ProviderPodcast)],
+		BookBrainz: provider[f.Provider(ProviderBookBrainz)], DNB: provider[f.Provider(ProviderDNB)], MusicBrainz: provider[f.Provider(ProviderMusicBrainz)], Podcast: provider[f.Provider(ProviderPodcast)],
 	}
 }
 

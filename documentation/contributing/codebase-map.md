@@ -43,7 +43,7 @@ internal/
 │               + capacity  cachebudget  providerdef (definition files, catalog, stored state)
 ├── metadata/   musicbrainz  wikidata  acoustid  metacache  metaresolve
 │               skyhook  tvmaze  tmdb  tvdb  thexem  anilist  omdb  mdblist  fanart  radarrmeta  theaudiodb
-│               openlibrary  googlebooks  audible  itunes  fantlab  bookbrainz  lrclib  hardcover  specprovider (providers as YAML files)  stashbox  theporndb  whisparr
+│               openlibrary  googlebooks  audible  itunes  fantlab  bookbrainz  dnb  lrclib  hardcover  specprovider (providers as YAML files)  stashbox  theporndb  whisparr
 │               deezer  spotify  discogs  lastfm  listenbrainz  anidb  animeids  kitsu  myanimelist  comicvine  metron  gcd
 │               mangadex  mangaupdates  imdbdata  podcast  bazarr  subtitleprovider
 ├── identify/   model  releasename (convention, group, revision, edition: shared by the parsers)  listing (.cue, .m3u, .sfv)  parse  parsetv  parsemovie  parsebook  parsecomic  comicinfo  nfo  readinglist  bookmeta  parseadult  match  score  priority  edition  titlekey  spokenword  subtitlefile  subtitlesync

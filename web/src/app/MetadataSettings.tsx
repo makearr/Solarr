@@ -49,6 +49,7 @@ const NOTES: Record<string, string> = {
   hardcover: t("metadataSettings.theReadersCatalogueDescriptionsRatings"),
   itunes: "Apple's audiobook catalogue: titles, authors, descriptions and large covers. No key.",
   bookbrainz: t("metadataSettings.theOpenBookDatabaseInMusicbrainz"),
+  dnb: t("metadataSettings.germanNationalLibrary"),
   fantlab: t("metadataSettings.theRussianFantasyAndScience"),
   audible: "Audible's catalogue, read through Audnexus as Audiobookshelf does: narrators, length, series and covers of audiobooks. No key.",
   whisparr: "Whisparr's own metadata server, backed by ThePornDB: scenes with their performers, sites and genres. No key.",
@@ -213,7 +214,7 @@ const PROVIDER_GROUPS: readonly { group: string; keys: readonly string[] }[] = [
   { group: t("indexerCatalog.music"), keys: ["brainzmash", "musicbrainz", "theaudiodb", "coverartarchive", "acoustid"] },
   { group: t("discover.kind.movies"), keys: ["tmdb", "mdblist", "omdb", "fanart"] },
   { group: t("coverage.series"), keys: ["tvdb", "tvmaze", "anilist", "thexem"] },
-  { group: t("metadataSettings.booksAndAudiobooks"), keys: ["openlibrary", "googlebooks", "hardcover", "fantlab", "bookbrainz", "audible", "itunes"] },
+  { group: t("metadataSettings.booksAndAudiobooks"), keys: ["openlibrary", "googlebooks", "hardcover", "fantlab", "bookbrainz", "dnb", "audible", "itunes"] },
   { group: t("indexerCatalog.adult"), keys: ["stashdb", "theporndb", "fansdb"] },
 ];
 
@@ -458,6 +459,7 @@ function ProviderDetails({
     case "skyhook":
     case "tvmaze":
     case "anilist":
+    case "dnb":
       return <ProviderTest providerKey={providerKey} />;
   }
   return null;

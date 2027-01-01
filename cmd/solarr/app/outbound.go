@@ -59,6 +59,7 @@ const (
 	providerLRCLIB       = "lrclib"
 	providerFantLab      = "fantlab"
 	providerBookBrainz   = "bookbrainz"
+	providerDNB          = "dnb"
 	providerWhisparr     = "whisparr"
 	providerStashDB      = "stashdb"
 	providerThePornDB    = "theporndb"

@@ -111,6 +111,7 @@ const LINKS: Record<string, { label: string; url: (id: string) => string }> = {
   "hardcover:audiobook": { label: t("workFormat.hardcover"), url: (id) => `https://hardcover.app/search?q=${id}` },
   itunes: { label: t("workFormat.itunes"), url: (id) => `https://books.apple.com/audiobook/id${id}` },
   "itunes:audiobook": { label: t("workFormat.itunes"), url: (id) => `https://books.apple.com/audiobook/id${id}` },
+  dnb: { label: t("workFormat.dnb"), url: (id) => `https://d-nb.info/${id}` },
   bookbrainz: { label: t("workFormat.bookbrainz"), url: (id) => `https://bookbrainz.org/work/${id}` },
   fantlab: { label: t("workFormat.fantlab"), url: (id) => `https://fantlab.ru/work${id}` },
   "fantlab:audiobook": { label: t("workFormat.fantlab"), url: (id) => `https://fantlab.ru/work${id}` },

@@ -10,6 +10,7 @@ import (
 
 	"github.com/makearr/Solarr/internal/metadata/audible"
 	"github.com/makearr/Solarr/internal/metadata/bookbrainz"
+	"github.com/makearr/Solarr/internal/metadata/dnb"
 	"github.com/makearr/Solarr/internal/metadata/fantlab"
 	"github.com/makearr/Solarr/internal/metadata/googlebooks"
 	"github.com/makearr/Solarr/internal/metadata/hardcover"
@@ -30,6 +31,7 @@ const (
 	sourceITunes      = "itunes"
 	sourceFantLab     = "fantlab"
 	sourceBookBrainz  = "bookbrainz"
+	sourceDNB         = "dnb"
 	sourceHardcover   = "hardcover"
 )
 
@@ -225,6 +227,26 @@ func FromBookBrainz(in bookbrainz.Work) Book {
 	return book
 }
 
+// FromDNB turns the Deutsche Nationalbibliothek's record of an edition into a book. Its year is the edition's, so an
+// earlier first publication from another source wins.
+func FromDNB(in dnb.Record) Book {
+	book := Book{
+		IDs:   IDs{DNB: in.ID, ISBN: firstISBN13(in.ISBNs)},
+		Title: in.Title, Subtitle: in.Subtitle, Year: in.Year, Language: languageCode(in.Language), Publisher: in.Publisher, Pages: in.Pages,
+		RuntimeMin: in.Minutes, Sources: []string{sourceDNB},
+	}
+	if in.OriginalTitle != "" {
+		book.Aliases = []string{in.OriginalTitle}
+	}
+	for role, names := range map[string][]string{RoleAuthor: in.Authors, RoleTranslator: in.Translators, RoleNarrator: in.Narrators} {
+		for index, name := range names {
+			book.Credits = append(book.Credits, Credit{Name: name, Role: role, Order: index})
+		}
+	}
+	slices.SortStableFunc(book.Credits, func(a, b Credit) int { return cmp.Compare(a.Role, b.Role) })
+	return book
+}
+
 // FromHardcover turns a Hardcover book into a book.
 func FromHardcover(in hardcover.Book) Book {
 	book := Book{
@@ -275,7 +297,7 @@ func Merge(first, second Book) Book {
 	merged.IDs = IDs{
 		OpenLibrary: cmp.Or(first.IDs.OpenLibrary, second.IDs.OpenLibrary), GoogleBooks: cmp.Or(first.IDs.GoogleBooks, second.IDs.GoogleBooks),
 		ASIN: cmp.Or(first.IDs.ASIN, second.IDs.ASIN), ISBN: cmp.Or(first.IDs.ISBN, second.IDs.ISBN), Goodreads: cmp.Or(first.IDs.Goodreads, second.IDs.Goodreads),
-		Wikidata: cmp.Or(first.IDs.Wikidata, second.IDs.Wikidata), Hardcover: cmp.Or(first.IDs.Hardcover, second.IDs.Hardcover), ITunes: cmp.Or(first.IDs.ITunes, second.IDs.ITunes), FantLab: cmp.Or(first.IDs.FantLab, second.IDs.FantLab), MusicBrainz: cmp.Or(first.IDs.MusicBrainz, second.IDs.MusicBrainz), BookBrainz: cmp.Or(first.IDs.BookBrainz, second.IDs.BookBrainz), Archive: cmp.Or(first.IDs.Archive, second.IDs.Archive),
+		Wikidata: cmp.Or(first.IDs.Wikidata, second.IDs.Wikidata), Hardcover: cmp.Or(first.IDs.Hardcover, second.IDs.Hardcover), ITunes: cmp.Or(first.IDs.ITunes, second.IDs.ITunes), FantLab: cmp.Or(first.IDs.FantLab, second.IDs.FantLab), MusicBrainz: cmp.Or(first.IDs.MusicBrainz, second.IDs.MusicBrainz), BookBrainz: cmp.Or(first.IDs.BookBrainz, second.IDs.BookBrainz), DNB: cmp.Or(first.IDs.DNB, second.IDs.DNB), Archive: cmp.Or(first.IDs.Archive, second.IDs.Archive),
 	}
 	merged.Title = cmp.Or(first.Title, second.Title)
 	merged.Subtitle = cmp.Or(first.Subtitle, second.Subtitle)

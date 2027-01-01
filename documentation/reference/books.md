@@ -62,6 +62,11 @@ Metadata settings. BookBrainz (keyless, books only) is a fourth: works found by 
 annotation a contributor wrote; it has no lookup by id, so the stored work is found again among a title search's hits, and a title
 without an author chooses nothing. Coverage is thin. Not built: Amazon, Douban, Lubimyczytac and Google Scholar (HTML scraping).
 
+The Deutsche Nationalbibliothek (`services.dnb.de`, CC0, keyless) is a fifth, for books and audiobooks, off until it is ticked.
+Its records are one per edition and format: a lookup by ISBN takes the record only when it is of the wanted format, and a
+search by title and author takes only an exact one. The original title of a translation becomes an alternative title. It has
+no descriptions or covers, and the series its records name is the publisher's, so neither is read.
+
 ## Adding
 
 The add search asks the library's sources in order. A result that is about a book (a summary, study guide, analysis or

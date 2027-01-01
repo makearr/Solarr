@@ -183,6 +183,7 @@ Hardcover. Solarr asks the keyless ones in each library's order, Wikidata first.
 | Hardcover | works, editions, series, ratings | yes | a key; what Bookshelf's service reads |
 | Internet Archive | description, subjects, language, page count, cover | yes | no key; found by ISBN; last in the order |
 | BookBrainz | works, authors, a contributor-written description, language | yes | thin coverage; no key |
+| Deutsche Nationalbibliothek | German-language editions: authors, translators, narrators, ISBN, publisher, pages or playing time | yes | CC0, no key; no descriptions or covers |
 | iTunes, FantLab | covers, descriptions | yes | Audiobookshelf's further sources |
 
 **Wikidata leads what it holds** for books as for films: the overview and the year of first publication, and the

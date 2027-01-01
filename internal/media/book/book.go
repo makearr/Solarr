@@ -16,6 +16,7 @@ const (
 	ProviderITunes            = "itunes"
 	ProviderFantLab           = "fantlab"
 	ProviderBookBrainz        = "bookbrainz"
+	ProviderDNB               = "dnb"
 	// ProviderMusicBrainz is the release group an audio drama episode is, under the name the music library knows it by.
 	ProviderMusicBrainz = "musicbrainz:release-group"
 	ProviderWikidata    = "wikidata"
@@ -57,6 +58,8 @@ type IDs struct {
 	ITunes      string
 	FantLab     string
 	BookBrainz  string
+	// DNB is the Deutsche Nationalbibliothek's record of one edition.
+	DNB string
 	// MusicBrainz is a release group (audio drama episodes are listed only there); only an audiobook library writes it.
 	MusicBrainz string
 	// Podcast names an episode by its show and its feed guid or title; only a podcast library writes it.

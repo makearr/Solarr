@@ -179,10 +179,10 @@ func (m Module) Descriptor() media.Descriptor {
 		vocabulary.Part, vocabulary.Group = media.Term{One: "Episode", Many: "Episodes"}, media.Term{One: "Season", Many: "Seasons"}
 	}
 	family, sources := "book", settings.DefaultBookSources
-	providers := []string{settings.SourceWikidata, settings.BookSourceOpenLibrary, settings.BookSourceGoogleBooks, settings.BookSourceHardcover, settings.BookSourceArchive, settings.BookSourceFantLab, settings.BookSourceBookBrainz, settings.LocalSource("audiobookshelf"), settings.LocalSource("kavita"), settings.LocalSource("calibre")}
+	providers := []string{settings.SourceWikidata, settings.BookSourceOpenLibrary, settings.BookSourceGoogleBooks, settings.BookSourceHardcover, settings.BookSourceArchive, settings.BookSourceFantLab, settings.BookSourceBookBrainz, settings.BookSourceDNB, settings.LocalSource("audiobookshelf"), settings.LocalSource("kavita"), settings.LocalSource("calibre")}
 	if format.ByFolder {
 		family, sources = "spoken", settings.DefaultAudiobookSources
-		providers = []string{settings.SourceWikidata, settings.SourceMusicBrainz, settings.BookSourceOpenLibrary, settings.BookSourceGoogleBooks, settings.BookSourceAudible, settings.BookSourceHardcover, settings.BookSourceITunes, settings.BookSourceFantLab, settings.LocalSource("audiobookshelf")}
+		providers = []string{settings.SourceWikidata, settings.SourceMusicBrainz, settings.BookSourceOpenLibrary, settings.BookSourceGoogleBooks, settings.BookSourceAudible, settings.BookSourceHardcover, settings.BookSourceITunes, settings.BookSourceFantLab, settings.BookSourceDNB, settings.LocalSource("audiobookshelf")}
 	}
 	return media.Descriptor{
 		// An e-book may carry scripts and old phone editions, so only what a desktop runs is refused.

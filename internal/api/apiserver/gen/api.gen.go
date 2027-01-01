@@ -4834,6 +4834,7 @@ func (e SubtitleTrackSource) Valid() bool {
 // Defines values for TVProviderId.
 const (
 	TVProviderIdAnilist TVProviderId = "anilist"
+	TVProviderIdDnb     TVProviderId = "dnb"
 	TVProviderIdSkyhook TVProviderId = "skyhook"
 	TVProviderIdTmdb    TVProviderId = "tmdb"
 	TVProviderIdTvdb    TVProviderId = "tvdb"
@@ -4844,6 +4845,8 @@ const (
 func (e TVProviderId) Valid() bool {
 	switch e {
 	case TVProviderIdAnilist:
+		return true
+	case TVProviderIdDnb:
 		return true
 	case TVProviderIdSkyhook:
 		return true
@@ -4885,6 +4888,7 @@ func (e TVProviderKey) Valid() bool {
 // Defines values for TVProviderTestId.
 const (
 	TVProviderTestIdAnilist TVProviderTestId = "anilist"
+	TVProviderTestIdDnb     TVProviderTestId = "dnb"
 	TVProviderTestIdSkyhook TVProviderTestId = "skyhook"
 	TVProviderTestIdTmdb    TVProviderTestId = "tmdb"
 	TVProviderTestIdTvdb    TVProviderTestId = "tvdb"
@@ -4895,6 +4899,8 @@ const (
 func (e TVProviderTestId) Valid() bool {
 	switch e {
 	case TVProviderTestIdAnilist:
+		return true
+	case TVProviderTestIdDnb:
 		return true
 	case TVProviderTestIdSkyhook:
 		return true

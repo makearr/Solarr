@@ -23,6 +23,7 @@ import (
 	"github.com/makearr/Solarr/internal/metadata/anilist"
 	"github.com/makearr/Solarr/internal/metadata/audible"
 	"github.com/makearr/Solarr/internal/metadata/bookbrainz"
+	"github.com/makearr/Solarr/internal/metadata/dnb"
 	"github.com/makearr/Solarr/internal/metadata/fanart"
 	"github.com/makearr/Solarr/internal/metadata/fantlab"
 	"github.com/makearr/Solarr/internal/metadata/googlebooks"
@@ -179,7 +180,7 @@ func (p *process) bookService(format book.Format) book.Service {
 		p.bookShared = map[string]book.Service{}
 		for _, each := range book.Formats {
 			p.bookShared[each.MediaType] = book.Service{
-				Format: each, OpenLibrary: openLibrary, GoogleBooks: googleBooks, Audible: catalog, ITunes: appleBooks, FantLab: fantLab, BookBrainz: bookBrainz, MusicBrainz: musicBrainz, MusicBrainzOn: func() bool { return p.cache.Snapshot().ProviderEnabled(settings.SourceMusicBrainz) }, Hardcover: hardcoverClient, Archive: internetarchive.New(p.providerClient(providerInternetArchive, nil, httpx.ClientConfig{})), Wikidata: p.wikidataFacts(), SeriesTitles: p.wikidataFetcher(), Local: p.localMetadata(), Records: p.bookRecords, Shows: shows,
+				Format: each, OpenLibrary: openLibrary, GoogleBooks: googleBooks, Audible: catalog, ITunes: appleBooks, FantLab: fantLab, BookBrainz: bookBrainz, DNB: dnb.New(p.providerClient(providerDNB, nil, httpx.ClientConfig{})), MusicBrainz: musicBrainz, MusicBrainzOn: func() bool { return p.cache.Snapshot().ProviderEnabled(settings.SourceMusicBrainz) }, Hardcover: hardcoverClient, Archive: internetarchive.New(p.providerClient(providerInternetArchive, nil, httpx.ClientConfig{})), Wikidata: p.wikidataFacts(), SeriesTitles: p.wikidataFetcher(), Local: p.localMetadata(), Records: p.bookRecords, Shows: shows,
 				PriorityFor: p.metadataSourcesOf,
 				Series:      library.NewSeries(p.library), Reader: library.NewSeriesReader(p.library), Desired: library.NewDesired(p.library),
 				Franchises: library.NewFranchises(p.library), Identity: library.NewIdentity(p.library), Spellings: library.NewPeople(p.library), Translations: &book.TranslationFolds{Format: each, Identity: library.NewIdentity(p.library), Source: openLibrary, Editions: p.hardcoverClient(), Languages: func() []string { return p.bookLanguages(0) }, Patience: jobs.NewPatience(jobs.NewItemRetries(p.jobs), clock.NewSystem()), Logger: p.logger}, Exclusions: library.NewExclusions(p.library), Clock: clock.NewSystem(), Logger: p.logger,
@@ -235,6 +236,17 @@ func (p *process) tvProviders() workcatalog.TVProviders {
 			Info: apiserver.TVProviderInfo{ID: "skyhook", Name: "Skyhook (Sonarr's TheTVDB proxy)", Key: "not_needed",
 				Adds: "Series, episodes in TheTVDB's aired order, cast and artwork. The numbering basis."},
 			Ping: func(ctx context.Context) error { _, err := p.skyhookShared.Search(ctx, "test"); return err },
+		},
+		{
+			Info: apiserver.TVProviderInfo{ID: "dnb", Name: "Deutsche Nationalbibliothek", Key: "not_needed",
+				Adds: "German-language editions of books and audiobooks."},
+			Ping: func(ctx context.Context) error {
+				_, err := dnb.New(p.providerClient(providerDNB, nil, httpx.ClientConfig{})).ByID(ctx, "118559230")
+				if errors.Is(err, dnb.ErrNotFound) {
+					return nil
+				}
+				return err
+			},
 		},
 		{
 			Info: apiserver.TVProviderInfo{ID: "tvmaze", Name: "TVmaze", Key: "not_needed",

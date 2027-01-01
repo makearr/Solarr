@@ -405,7 +405,7 @@ func (f Format) primaryID(ids IDs) (model.ExternalID, bool) {
 	for _, id := range []struct{ provider, value string }{
 		{ProviderOpenLibrary, ids.OpenLibrary}, {ProviderHardcover, ids.Hardcover}, {ProviderGoogleBooks, ids.GoogleBooks},
 		{ProviderGoodreads, ids.Goodreads}, {ProviderAudible, ids.ASIN}, {ProviderITunes, ids.ITunes}, {ProviderFantLab, ids.FantLab},
-		{ProviderBookBrainz, ids.BookBrainz}, {ProviderMusicBrainz, ids.MusicBrainz}, {ProviderISBN, ids.ISBN},
+		{ProviderBookBrainz, ids.BookBrainz}, {ProviderDNB, ids.DNB}, {ProviderMusicBrainz, ids.MusicBrainz}, {ProviderISBN, ids.ISBN},
 	} {
 		if id.value != "" {
 			return model.ExternalID{Provider: id.provider, ExternalID: id.value}, true
@@ -688,6 +688,8 @@ func (f Format) CandidateID(ids IDs) (provider, externalID string) {
 		return f.Provider(ProviderITunes), ids.ITunes
 	case ids.FantLab != "":
 		return f.Provider(ProviderFantLab), ids.FantLab
+	case ids.DNB != "":
+		return f.Provider(ProviderDNB), ids.DNB
 	case ids.BookBrainz != "":
 		return f.Provider(ProviderBookBrainz), ids.BookBrainz
 	case ids.MusicBrainz != "" && f.ByFolder:
@@ -715,6 +717,8 @@ func (f Format) NamedIDs(provider, externalID string) (IDs, bool) {
 		return IDs{ITunes: externalID}, externalID != "" && f.ByFolder
 	case ProviderFantLab:
 		return IDs{FantLab: externalID}, externalID != ""
+	case ProviderDNB:
+		return IDs{DNB: externalID}, externalID != ""
 	case ProviderBookBrainz:
 		return IDs{BookBrainz: externalID}, externalID != ""
 	case ProviderMusicBrainz:
