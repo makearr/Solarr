@@ -247,11 +247,8 @@ func hasPartChoice(candidate model.Identification) bool {
 // holding several shows).
 func (m Matcher) unitFolder(sourcePath string, unit inspect.Unit) string {
 	folder := m.namingFolder(sourcePath, unit)
-	// A folder that only sorts files never outranks a file that names its series.
-	if folder != "" && releasename.FolderSaysNothing(folder) {
-		if info, ok := parsetv.Parse(path.Base(firstMedia(unit)), m.Clock.Now()); ok && info.SeriesTitle != "" {
-			return ""
-		}
+	if releasename.FolderSaysNothing(folder) {
+		return ""
 	}
 	return folder
 }

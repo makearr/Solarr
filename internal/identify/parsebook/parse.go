@@ -233,6 +233,10 @@ func ParsePath(relPath string, byFolder bool) (Info, bool) {
 	folder := path.Dir(relPath)
 	var info Info
 	var ok bool
+	// A folder with none above it that only sorts files names neither the book nor its author.
+	if path.Dir(folder) == "." && folder != "." && releasename.FolderSaysNothing(folder) {
+		folder, byFolder = ".", false
+	}
 	// A lone "01.epub" under "Author/Title/" says nothing itself; a higher number there may be a series's other book.
 	byFolder = byFolder || (firstNumber.MatchString(strings.TrimSuffix(base, path.Ext(base))) && path.Dir(folder) != ".")
 	if byFolder && folder != "." {

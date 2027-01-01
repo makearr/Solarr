@@ -12,6 +12,7 @@ import (
 
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/identify/model"
+	"github.com/makearr/Solarr/internal/identify/releasename"
 	"github.com/makearr/Solarr/internal/importing/inspect"
 	"github.com/makearr/Solarr/internal/platform/mediatool"
 )
@@ -165,7 +166,8 @@ func (r HeldRequest) FolderName() string { return folderName(r.SourcePath, r.Loo
 func (r MatchRequest) FolderName() string { return folderName(r.SourcePath, r.Loose) }
 
 func folderName(sourcePath string, loose bool) string {
-	if loose || sourcePath == "" {
+	// A folder that only sorts files is no name to any type.
+	if loose || sourcePath == "" || releasename.FolderSaysNothing(path.Base(sourcePath)) {
 		return ""
 	}
 	return path.Base(sourcePath)

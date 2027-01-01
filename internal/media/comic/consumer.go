@@ -15,6 +15,7 @@ import (
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/identify/comicinfo"
 	"github.com/makearr/Solarr/internal/identify/parsecomic"
+	"github.com/makearr/Solarr/internal/identify/releasename"
 	"github.com/makearr/Solarr/internal/importing/batch"
 	"github.com/makearr/Solarr/internal/importing/inspect"
 	"github.com/makearr/Solarr/internal/media/works"
@@ -273,7 +274,8 @@ func claimsOfPath(rel string, facts Facts) []parsecomic.Claim {
 		claims = append(claims, claimOfInfo(*info))
 	}
 	claims = append(claims, claimOfFile(path.Base(rel)))
-	if folder := path.Dir(rel); folder != "." {
+	// A folder with none above it that only sorts files names no series.
+	if folder := path.Dir(rel); folder != "." && (path.Dir(folder) != "." || !releasename.FolderSaysNothing(folder)) {
 		claims = append(claims, parsecomic.Parse(path.Base(folder)))
 		if parent := path.Dir(folder); parent != "." {
 			claims = append(claims, parsecomic.Parse(path.Base(parent)))
@@ -300,7 +302,7 @@ func evidenceOf(file observedFile) Evidence { return evidenceOfPath(file.File.Re
 func evidenceOfPath(rel string, facts Facts) Evidence {
 	// The file's own name first: a folder named after the series only fills what the file's name lacks.
 	ev := EvidenceOf(embedded(facts), claimsOfPath(rel, facts)...)
-	if ev.Series == "" && namesASeries(path.Base(path.Dir(rel))) {
+	if folder := path.Dir(rel); ev.Series == "" && namesASeries(path.Base(folder)) && (path.Dir(folder) != "." || !releasename.FolderSaysNothing(folder)) {
 		ev.Series = path.Base(path.Dir(rel))
 	}
 	return ev

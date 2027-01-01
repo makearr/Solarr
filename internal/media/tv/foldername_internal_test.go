@@ -16,4 +16,11 @@ func TestUnitFolder_ABareFolderNeverOutranksTheFile(t *testing.T) {
 			t.Errorf("unitFolder(%q) = %q, want %q", directory, got, want)
 		}
 	}
+	// A file that names no series leaves such a folder just as empty of one, as the download's own folder does.
+	film := []inspect.File{{RelPath: "Zorblat.Quest.2021.1080p.WEB-DL.mkv"}}
+	for _, source := range []string{"/downloads/own/a", "/downloads/own/b"} {
+		if got := m.unitFolder(source, inspect.Unit{Media: film}); got != "" {
+			t.Errorf("unitFolder(%q) = %q, want none", source, got)
+		}
+	}
 }

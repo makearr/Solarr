@@ -8,6 +8,7 @@ import (
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/identify/model"
 	"github.com/makearr/Solarr/internal/identify/parsebook"
+	"github.com/makearr/Solarr/internal/identify/releasename"
 	"github.com/makearr/Solarr/internal/importing/batch"
 	"github.com/makearr/Solarr/internal/importing/inspect"
 	"github.com/makearr/Solarr/internal/media/works"
@@ -122,7 +123,8 @@ func (m Matcher) identifyBook(ctx context.Context, resolver Resolver, request ba
 	}
 	// A download's own name is the weakest evidence an import has; a library folder is the book's own, read above.
 	if !request.InPlace {
-		if info, ok := parsebook.Parse(path.Base(path.Join(request.SourcePath, unit.Directory))); ok {
+		folder := path.Base(path.Join(request.SourcePath, unit.Directory))
+		if info, ok := parsebook.Parse(folder); ok && !releasename.FolderSaysNothing(folder) {
 			if workID, external, found, answered := resolver.Resolve(ctx, request.CategoryID, info); workID != 0 || external != nil || len(candidates) == 0 {
 				return workID, external, found, read, answered && !unanswered
 			}
