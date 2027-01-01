@@ -81,7 +81,7 @@ type heldScene struct {
 
 // matcher names the scenes released on the day a release is dated; the search then holds it to the studio or title.
 func (f Feed) matcher(ctx context.Context) (works.Matcher, error) {
-	byDay := map[string][]heldScene{}
+	byDay, byCode := map[string][]heldScene{}, map[string][]int64{}
 	if f.Libraries != nil {
 		for _, categoryID := range f.Libraries() {
 			dated, err := f.Reader.DatedOf(ctx, MediaType, categoryID, FieldStudio)
@@ -91,9 +91,21 @@ func (f Feed) matcher(ctx context.Context) (works.Matcher, error) {
 			for _, one := range dated {
 				byDay[one.Date] = append(byDay[one.Date], heldScene{workID: one.WorkID, title: NameKey(one.Title), studio: compact(one.Field)})
 			}
+			coded, err := f.Reader.DatedOf(ctx, MediaType, categoryID, FieldCode)
+			if err != nil {
+				return nil, err
+			}
+			for _, one := range coded {
+				if key := parseadult.CodeKey(one.Field); key != "" {
+					byCode[key] = append(byCode[key], one.WorkID)
+				}
+			}
 		}
 	}
 	return func(raw indexer.RawItem, _ time.Time) []int64 {
+		if named := byCode[parseadult.Code(raw.Title)]; len(named) > 0 {
+			return named
+		}
 		info, ok := parseadult.ParseRelease(raw.Title)
 		if !ok {
 			return nil

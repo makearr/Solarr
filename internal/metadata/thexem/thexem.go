@@ -4,6 +4,7 @@ package thexem
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -56,6 +57,12 @@ type Number struct{ Season, Episode, Absolute int }
 // Mapping pairs an episode's TheTVDB number with the scene's.
 type Mapping struct{ TVDB, Scene Number }
 
+// SeasonName is a name releases give one season, -1 for every season.
+type SeasonName struct {
+	Name   string
+	Season int
+}
+
 // Client asks TheXEM.
 type Client struct {
 	http  Doer
@@ -71,7 +78,7 @@ type siteDocs struct {
 	mu        sync.Mutex
 	haveMap   map[int64]bool
 	haveMapAt time.Time
-	names     map[int64][]string
+	names     map[int64][]SeasonName
 	namesAt   time.Time
 }
 
@@ -107,27 +114,34 @@ func (c Client) Mappings(ctx context.Context, tvdbID int64) ([]Mapping, error) {
 	return decodeMappings(data)
 }
 
-// Names are the scene names of a TheTVDB series that hold for every season.
-func (c Client) Names(ctx context.Context, tvdbID int64) ([]string, error) {
+// Names are the scene names of a TheTVDB series: those for every season, and those that name one season alone.
+func (c Client) Names(ctx context.Context, tvdbID int64) (all []string, bySeason []SeasonName, err error) {
 	c.docs.mu.Lock()
 	defer c.docs.mu.Unlock()
 	if c.docs.names == nil || c.clock.Since(c.docs.namesAt) >= FreshFor {
 		data, fetchedAt, err := c.cached(ctx, kindNames, "tvdb", "/map/allNames?origin=tvdb&seasonNumbers=1")
 		if errors.Is(err, ErrRefused) {
-			return nil, nil
+			return nil, nil, nil
 		}
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
-		all, err := decodeNames(data)
+		decoded, err := decodeNames(data)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
-		c.docs.names, c.docs.namesAt = all, fetchedAt
+		c.docs.names, c.docs.namesAt = decoded, fetchedAt
 	}
-	names := slices.Clone(c.docs.names[tvdbID])
-	slices.Sort(names)
-	return slices.Compact(names), nil
+	for _, name := range c.docs.names[tvdbID] {
+		if name.Season < 0 {
+			all = append(all, name.Name)
+		} else if name.Season > 0 {
+			bySeason = append(bySeason, name)
+		}
+	}
+	slices.Sort(all)
+	slices.SortFunc(bySeason, func(a, b SeasonName) int { return cmp.Or(cmp.Compare(a.Name, b.Name), cmp.Compare(a.Season, b.Season)) })
+	return slices.Compact(all), slices.Compact(bySeason), nil
 }
 
 // Ping asks for the list of mapped series past the cache, for the connection test.
@@ -269,12 +283,12 @@ func decodeMappings(data json.RawMessage) ([]Mapping, error) {
 }
 
 // decodeNames reads /map/allNames: per TheTVDB id, each name either bare or as {name: season}, season -1 for all.
-func decodeNames(data json.RawMessage) (map[int64][]string, error) {
+func decodeNames(data json.RawMessage) (map[int64][]SeasonName, error) {
 	var raw map[string][]json.RawMessage
 	if err := json.Unmarshal(data, &raw); err != nil {
 		return nil, fmt.Errorf("thexem: names: %w", err)
 	}
-	names := make(map[int64][]string, len(raw))
+	names := make(map[int64][]SeasonName, len(raw))
 	for key, entries := range raw {
 		id, err := strconv.ParseInt(key, 10, 64)
 		if err != nil {
@@ -283,7 +297,7 @@ func decodeNames(data json.RawMessage) (map[int64][]string, error) {
 		for _, entry := range entries {
 			var bare string
 			if json.Unmarshal(entry, &bare) == nil {
-				names[id] = appendName(names[id], bare)
+				names[id] = appendName(names[id], bare, -1)
 				continue
 			}
 			var seasons map[string]json.RawMessage
@@ -291,8 +305,8 @@ func decodeNames(data json.RawMessage) (map[int64][]string, error) {
 				continue
 			}
 			for name, season := range seasons {
-				if number, ok := looseInt(season); ok && number == -1 {
-					names[id] = appendName(names[id], name)
+				if number, ok := looseInt(season); ok {
+					names[id] = appendName(names[id], name, int(number))
 				}
 			}
 		}
@@ -300,11 +314,11 @@ func decodeNames(data json.RawMessage) (map[int64][]string, error) {
 	return names, nil
 }
 
-func appendName(names []string, name string) []string {
+func appendName(names []SeasonName, name string, season int) []SeasonName {
 	if name = strings.TrimSpace(name); name == "" {
 		return names
 	}
-	return append(names, name)
+	return append(names, SeasonName{Name: name, Season: season})
 }
 
 // looseInt reads a number TheXEM may write either bare or quoted.

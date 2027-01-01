@@ -34,6 +34,8 @@ type UnidentifiedCandidate struct {
 	Date       string
 	Studio     string
 	Picture    string
+	// LengthDiffers marks a picture match of another length.
+	LengthDiffers bool
 }
 
 // UnidentifiedRow is one queued file.
@@ -385,6 +387,9 @@ func toCandidateViews(from []UnidentifiedCandidate) []gen.UnidentifiedCandidate 
 		}
 		if candidate.Picture != "" {
 			view.PictureUrl = &candidate.Picture
+		}
+		if candidate.LengthDiffers {
+			view.LengthDiffers = &candidate.LengthDiffers
 		}
 		views[index] = view
 	}

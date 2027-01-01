@@ -77,6 +77,9 @@ func Parse(name string) (Info, bool) {
 		info.Formats = append(info.Formats, extension)
 		name = strings.TrimSuffix(name, path.Ext(name))
 	}
+	if releasename.Hashed(name) {
+		return info, false
+	}
 	if !strings.Contains(name, " ") && strings.Count(name, ".")+strings.Count(name, "_") >= 2 {
 		if group := groupPattern.FindStringSubmatch(name); group != nil {
 			info.ReleaseGroup = group[1]

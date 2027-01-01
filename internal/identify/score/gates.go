@@ -2,6 +2,7 @@ package score
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/makearr/Solarr/internal/identify/model"
@@ -30,6 +31,12 @@ const unmeasuredFact = "unmeasured"
 // failure, so a rejected candidate's UI can show everything wrong at once (ADR-40).
 func evaluateGates(require Requirements, tiers map[string][][]string, target Target, hasTarget bool, size targetResult, facts Facts) (gates []model.GateResult, rejections []model.Rejection, deferrals []model.Deferral, outcome model.Outcome) {
 	var outcomes []gateOutcome
+
+	// Only a release somebody offers is refused; a file that is already here keeps its place.
+	if source := facts.File.Source; facts.Release.Protocol != "" && slices.Contains(RefusedSources, source) &&
+		!slices.Contains(require.AllowSources, source) && !ranksSource(tiers["source"], source) {
+		outcomes = append(outcomes, gateOutcome{model.GateResult{Gate: "source", Wanted: "a web, disc or broadcast copy", Got: source}, gateFailed})
+	}
 
 	if require.Resolution != nil {
 		outcomes = append(outcomes, resolutionGate(*require.Resolution, tiers["resolution"], facts.File.Resolution))
@@ -71,6 +78,12 @@ func evaluateGates(require Requirements, tiers map[string][][]string, target Tar
 		outcome = model.OutcomeAccept
 	}
 	return gates, rejections, deferrals, outcome
+}
+
+// ranksSource says a profile lists the source among the ones it ranks, which accepts it.
+func ranksSource(groups [][]string, source string) bool {
+	_, found := rankInGroups(groups, source)
+	return found
 }
 
 func resolutionGate(want ResolutionRange, groups [][]string, actual string) gateOutcome {

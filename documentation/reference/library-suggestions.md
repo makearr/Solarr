@@ -46,7 +46,8 @@ one ordinary word, so the studio alone is a weak sign:
 
 - It is no claim against a file of a work a provider id already names in its own library.
 - A one-word name counts only where a release puts a studio: a folder of exactly that name, or a folder or file name
-  starting "Studio - ...", "[Studio] ..." or "Studio.YY.MM.DD...". A name of several words counts wherever it stands.
+  starting "Studio - ...", "[Studio] ..." or "Studio.YY.MM.DD...". A name of several words counts wherever it stands, except
+  in a name that reads as a film or an episode (a year that starts no date, S01E02, 1x03), where it too needs such a place.
 - Names shorter than five letters never count.
 
 ## Into a library of another type

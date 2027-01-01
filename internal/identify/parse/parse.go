@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/makearr/Solarr/internal/identify/model"
+	"github.com/makearr/Solarr/internal/identify/releasename"
 )
 
 // Identity is the release's identity claim, never polluted by technical attributes (ADR-18's central rule); music only, TV numbering is stage 8's problem.
@@ -194,6 +195,9 @@ func parseTitle(title, knownArtist string) Result {
 	extension := strings.ToLower(strings.TrimPrefix(title[len(releaseTitle):], "."))
 	releaseTitle = bitDepthSpelledRe.ReplaceAllString(releaseTitle, "${1}bit")
 	releaseTitle = hiResWordRe.ReplaceAllString(releaseTitle, "hires")
+	if releasename.Hashed(releaseTitle) {
+		return Result{}
+	}
 	dotted := false
 	if spaced := dotsToSpaces(releaseTitle); spaced != releaseTitle {
 		releaseTitle, dotted = spaced, true

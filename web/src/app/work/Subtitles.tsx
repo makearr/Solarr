@@ -161,7 +161,7 @@ export function SubtitleSearchDialog({ workId, mediaObjectId, onClose }: { workI
             {candidate.release && <span className="break-all font-mono text-xs text-ink-muted">{candidate.release}</span>}
             {!candidate.rejected && (
               <span className="text-xs text-ink-muted">
-                {candidate.components.map((part) => `${t(`subtitleSearch.component.${part.name}` as MessageKey)} +${part.points}`).join(" · ")}
+                {candidate.components.map((part) => `${t(`subtitleSearch.component.${part.name}` as MessageKey)} ${part.points > 0 ? "+" : ""}${part.points}`).join(" · ")}
               </span>
             )}
           </li>

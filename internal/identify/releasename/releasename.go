@@ -23,7 +23,7 @@ const (
 )
 
 // JunkSuffixes matches the tags posters and indexers append after the group, which are never one.
-const JunkSuffixes = `(-(RP|1|NZBGeek|Obfuscated|Scrambled|sample|Pre|postbot|xpost|Rakuv[a-z0-9]*|WhiteRev|BUYMORE|AsRequested|AlternativeToRequested|GEROV|Z0iDS3N|Chamele0n|4P|4Planet|AlteZachen|RePACKPOST))+$`
+const JunkSuffixes = `(-(RP|1|\[N-Z-B\]|NZBGeek|Obfuscated|Obfuscation|Scrambled|sample|Pre|postbot|xpost|Rakuv[a-z0-9]*|WhiteRev|BUYMORE|AsRequested|AlternativeToRequested|GEROV|Z0iDS3N|Chamele0n|4P|4Planet|AlteZachen|RePACKPOST))+$`
 
 // Release is what one name says of how it was released.
 type Release struct {

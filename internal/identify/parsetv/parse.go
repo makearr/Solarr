@@ -39,28 +39,23 @@ var (
 		compile(`\.S\d+\.Special\.(?<episodetitle>.+?)(?:\.(?:720p|1080p|2160p|HDTV|WEB|WEBRip|WEB-DL)\.|$)`, regexp2.IgnoreCase),
 	}
 
-	rejectHashedRes = compileAllOptions(0,
-		`^[0-9a-zA-Z]{32}`, `^[a-z0-9]{24}$`, `^[A-Z]{11}\d{3}$`, `^[a-z]{12}\d{3}$`, `^Backup_\d{5,}S\d{2}-\d{2}$`,
-		`^123$`, `^\d{6}_\d{2}$`, `^[0-9a-zA-Z]{30}`, `^[0-9a-zA-Z]{26}`, `^[0-9a-zA-Z]{39}`, `^[0-9a-zA-Z]{24}`)
-	rejectHashedInsensitiveRes = compileAllOptions(regexp2.IgnoreCase, `^abc$`, `^abc[-_. ]xyz`, `^b00bs$`)
-
 	seasonFolderReject  = compile(`^(Season[ ._-]*\d+|Specials)$`, 0)
 	reversedTitleRe     = compile(`(?:^|[-._ ])(p027|p0801|\d{2,3}E\d{2}S)[-._ ]`, 0)
 	normalizeRe         = compile(`((?:\b|_)(?<!^)([aà](?!$)|an|the|and|or|of)(?!$)(?:\b|_))|\W|_`, regexp2.IgnoreCase)
 	percentRe           = compile(`(?<=\b\d+)%`, 0)
 	fileExtensionRe     = compile(`\.[a-z0-9]{2,4}$`, regexp2.IgnoreCase)
-	simpleTitleRe       = compile(`(?:(480|540|576|720|1080|2160)[ip]|[xh][\W_]?26[45]|DD\W?5\W1|[<>?*]|848x480|1280x720|1920x1080|3840x2160|4096x2160|(?<![a-f0-9])(8|10)(b(?![a-z0-9])|bit)|10-bit)\s*?`, regexp2.IgnoreCase)
+	simpleTitleRe       = compile(`(?:(480|540|576|720|1080|1440|2160)[ip]|[xh][\W_]?26[45]|DD\W?5\W1|[<>?*]|848x480|1280x720|1920x1080|3840x2160|4096x2160|(?<![a-f0-9])(8|10)(b(?![a-z0-9])|bit)|10-bit)\s*?`, regexp2.IgnoreCase)
 	websitePrefixRe     = compile(`^(?:(?:\[|\()\s*)?(?:www\.)?[-a-z0-9-]{1,256}\.(?<!Risube-Kun\.)(?:[a-z]{2,6}\.[a-z]{2,6}|xn--[a-z0-9-]{4,}|[a-z]{2,})\b(?:\s*(?:\]|\))|[ -]{2,})[ -]*`, regexp2.IgnoreCase)
 	websitePostfixRe    = compile(`(?:\[\s*)?(?:www\.)?[-a-z0-9-]{1,256}\.(?:xn--[a-z0-9-]{4,}|[a-z]{2,6})\b(?:\s*\])$`, regexp2.IgnoreCase)
 	sixDigitAirDateRe   = compile(`(?<=[_.-])(?<airdate>(?<!\d)(?<airyear>[1-9]\d{1})(?<airmonth>[0-1][0-9])(?<airday>[0-3][0-9]))(?=[_.-])`, regexp2.IgnoreCase)
 	cleanGroupRe        = compile(`^(.*?[-._ ](S\d+E\d+)[-._ ])|`+releasename.JunkSuffixes, regexp2.IgnoreCase)
 	cleanTorrentSuffix  = compile(`\[(?:ettv|rartv|rarbg|cttv|publichd)\]$`, regexp2.IgnoreCase)
 	cleanQualityBracket = compile(`\[[a-z0-9 ._-]+\]$`, regexp2.IgnoreCase)
-	releaseGroupRe      = compile(`-(?<releasegroup>[a-z0-9]+(?<part2>-[a-z0-9]+)?(?!.+?(?:480p|576p|720p|1080p|2160p)))(?<!(?:WEB-DL|Blu-Ray|480p|576p|720p|1080p|2160p|DTS-HD|DTS-X|DTS-MA|DTS-ES|-ES|-EN|-CAT|[ ._]\d{4}-\d{2}|-\d{2})(?:\k<part2>)?)(?:\b|[-._ ]|$)|[-._ ]\[(?<releasegroup>[a-z0-9]+)\]$`, regexp2.IgnoreCase)
+	releaseGroupRe      = compile(`-(?<releasegroup>(?:[\p{L}\p{N}]+$|[a-z0-9]+)(?<part2>-[a-z0-9]+)?(?!.+?(?:480p|576p|720p|1080p|2160p)))(?<!(?:WEB-(?:DL|Rip)|-HDRip|-ENG|-JAP|-GER|-FRA|-FRE|-ITA|\d{1,2}-bit|Blu-Ray|480p|576p|720p|1080p|2160p|DTS-HD|DTS-X|DTS-MA|DTS-ES|-ES|-EN|-CAT|[ ._]\d{4}-\d{2}|-\d{2})(?:\k<part2>)?)(?:\b|[-._ ]|$)|[-._ ]\[(?<releasegroup>[a-z0-9]+)\]$`, regexp2.IgnoreCase)
 	invalidGroupRe      = compile(`^([se]\d+|[0-9a-f]{8})$`, regexp2.IgnoreCase)
 	animeGroupRe        = compile(`^(?:\[(?<subgroup>(?!\s).+?(?<!\s))\](?:_|-|\s|\.)?)`, regexp2.IgnoreCase)
-	exceptionExactRe    = compile(`(?<releasegroup>(?:D\-Z0N3|Fight-BB|VARYG|E\.N\.D|KRaLiMaRKo|BluDragon|DarQ|KCRT|BEN[_. ]THE[_. ]MEN)\b)`, regexp2.IgnoreCase)
-	exceptionGroupRe    = compile(`(?<=[._ \[])(?<releasegroup>(Silence|afm72|Panda|Ghost|MONOLITH|Tigole|Joy|ImE|UTR|t3nzin|Anime Time|Project Angel|Hakata Ramen|HONE|Vyndros|SEV|Garshasp|Kappa|Natty|RCVR|SAMPA|YOGI|r00t|EDGE2020|RZeroX)(?=\]|\)))`, regexp2.IgnoreCase)
+	exceptionExactRe    = compile(`\b(?<releasegroup>(?:D\-Z0N3|Fight-BB|VARYG|E\.N\.D|KRaLiMaRKo|BluDragon|DarQ|KCRT|BEN[_. ]THE[_. ]MEN|Koten_Gars|ZØNEHD|HQMUX|YIFY|YTS(?:\.(?:MX|LT|AG))?|TMd|Eml HDTeam|LMain|TAoE|QxR|126811)\b)`, regexp2.IgnoreCase)
+	exceptionGroupRe    = compile(`(?<=[._ \[])(?<releasegroup>(Silence|afm72|Panda|Ghost|MONOLITH|Tigole|Joy|ImE|UTR|t3nzin|Anime Time|Project Angel|Hakata Ramen|HONE|Vyndros|SEV|Garshasp|Kappa|Natty|RCVR|SAMPA|YOGI|r00t|EDGE2020|RZeroX|GiLG|FreetheFish|Anna|Bandi|Qman|theincognito|HDO|DusIctv|DHD|CtrlHD|-ZR-|ADC|XZVN|RH|Kametsu|Celdra)(?=\]|\)))`, regexp2.IgnoreCase)
 	yearInTitleRe       = compile(`^(?<title>.+?)[-_. ]+?[\(\[]?(?<year>\d{4})[\]\)]?`, regexp2.IgnoreCase)
 	titleComponentsRe   = compile(`^(?:(?<title>.+?) \((?<title>.+?)\)|(?<title>.+?) \| (?<title>.+?)|(?<title>.+?) AKA (?<title>.+?))$`, regexp2.IgnoreCase)
 	partRe              = compile(`\(\d+\)$`, 0)
@@ -330,23 +325,12 @@ func reverseTitle(title string) string {
 }
 
 func validBeforeParsing(title string) bool {
-	lower := strings.ToLower(title)
-	if strings.Contains(lower, "password") && strings.Contains(lower, "yenc") {
-		return false
-	}
 	if !strings.ContainsFunc(title, func(r rune) bool { return unicode.IsLetter(r) || unicode.IsDigit(r) }) {
 		return false
 	}
 	withoutExtension := removeFileExtension(title)
-	for _, re := range rejectHashedRes {
-		if isMatch(re, withoutExtension) {
-			return false
-		}
-	}
-	for _, re := range rejectHashedInsensitiveRes {
-		if isMatch(re, withoutExtension) {
-			return false
-		}
+	if releasename.Hashed(withoutExtension) || releasename.Hashed(title) {
+		return false
 	}
 	return !isMatch(seasonFolderReject, withoutExtension)
 }
@@ -705,9 +689,10 @@ func ParseReleaseGroup(title string) string {
 		value, _ := groupValue(m, "subgroup")
 		return value
 	}
-	title = replace(cleanGroupRe, title, "")
+	// A suffix an indexer appends can stand behind the file's extension.
+	title = removeFileExtension(replace(cleanGroupRe, title, ""))
 
-	for _, re := range []*regexp2.Regexp{exceptionGroupRe, exceptionExactRe} {
+	for _, re := range []*regexp2.Regexp{exceptionExactRe, exceptionGroupRe} {
 		if matches := allMatches(re, title); len(matches) > 0 {
 			value, _ := groupValue(matches[len(matches)-1], "releasegroup")
 			return value

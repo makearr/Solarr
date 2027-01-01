@@ -3,6 +3,7 @@ package adult
 import (
 	"context"
 	"fmt"
+	"regexp"
 
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/identify/parsetv"
@@ -131,9 +132,12 @@ func fileSettings() []media.FileSetting {
 	}
 }
 
+// leadingStudio is the "[Studio]" a scene release starts with, which is no anime group.
+var leadingStudio = regexp.MustCompile(`^\s*\[[^\]]*\]\s*`)
+
 // RecogniseRelease implements media.RecognisingReleases.
 func (Module) RecogniseRelease(title string) []media.ReleaseClaim {
-	return works.RecogniseVideoRelease(title, releasename.Read(title, parsetv.ParseReleaseGroup(title)))
+	return works.RecogniseVideoRelease(title, releasename.Read(title, parsetv.ParseReleaseGroup(leadingStudio.ReplaceAllString(title, ""))))
 }
 
 // PlacementKey implements media.AffinityKeyer.

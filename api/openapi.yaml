@@ -21839,6 +21839,7 @@ components:
         date: { type: string, description: The date the candidate was released, when known (a searched scene). }
         studio: { type: string, description: The studio that released the candidate, when known. }
         picture_url: { type: string, description: The provider's image of the candidate (a poster or cover), when it gave one. }
+        length_differs: { type: boolean, description: "A picture match of a scene whose length is not the file's." }
         confidence: { type: number }
 
     UnidentifiedFile:

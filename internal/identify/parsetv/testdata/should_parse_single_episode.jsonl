@@ -160,3 +160,5 @@
 {"f": "SingleEpisodeParserFixture", "a": ["Series [HDTV 1080p][Cap. 101](wolfmax4k.com).mkv", "Series", 1, 1]}
 {"f": "SingleEpisodeParserFixture", "a": ["Amazing Title (2024/S01E07/DSNP/WEB-DL/1080p/ESP/EAC3 5.1/ING/EAC3 5.1 Atmos/SUBS) SPWEB", "Amazing Title (2024)", 1, 7]}
 {"f": "SingleEpisodeParserFixture", "a": ["Mini Title (Miniserie) (2024/S01E07/DSNP/WEB-DL/1080p/ESP/EAC3 5.1/ING/EAC3 5.1 Atmos/SUBS) SPWEB", "Mini Title (2024)", 1, 7]}
+{"f": "SingleEpisodeParserFixture", "a": ["Night Shift S093E081 1080p WEB-DL H 264-GRP", "Night Shift", 93, 81]}
+{"f": "SingleEpisodeParserFixture", "a": ["Night Shift - S03E10 - Episode #3.10 - 720p WEBDL", "Night Shift", 3, 10]}

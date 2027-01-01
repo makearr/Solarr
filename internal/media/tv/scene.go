@@ -13,7 +13,7 @@ import (
 // SceneSource is TheXEM as the service needs it: a series' scene numbering and the scene names it is released under.
 type SceneSource interface {
 	Mappings(ctx context.Context, tvdbID int64) ([]thexem.Mapping, error)
-	Names(ctx context.Context, tvdbID int64) ([]string, error)
+	Names(ctx context.Context, tvdbID int64) ([]string, []thexem.SeasonName, error)
 }
 
 // addSceneNumbers gives each episode the number scene releases carry for it. TheXEM maps TheTVDB's aired order only, so a
@@ -39,17 +39,54 @@ func (s Service) addSceneNumbers(ctx context.Context, series *Series) {
 			episode.Scene = &SceneNumber{Season: scene.Season, Number: scene.Episode, Absolute: scene.Absolute}
 		}
 	}
-	if len(mappings) == 0 {
-		return
-	}
-	names, err := s.Scene.Names(ctx, series.IDs.TVDB)
+	names, seasonNames, err := s.Scene.Names(ctx, series.IDs.TVDB)
 	if err != nil {
 		s.warn(ProviderXEM, series.IDs.TVDB, err)
+		return
+	}
+	numberSeasonNames(series, seasonNames)
+	if len(mappings) == 0 {
 		return
 	}
 	for _, name := range names {
 		if name != series.Title && !slices.Contains(series.Aliases, name) {
 			series.Aliases = append(series.Aliases, name)
+		}
+	}
+}
+
+// numberSeasonNames makes a name of one scene season an order of its own, counted from that season's first episode.
+func numberSeasonNames(series *Series, names []thexem.SeasonName) {
+	seasons := map[string][]int{}
+	for _, name := range names {
+		if key := episodeKey(name.Name); key != "" && key != episodeKey(series.Title) && !slices.Contains(seasons[key], name.Season) {
+			seasons[key] = append(seasons[key], name.Season)
+		}
+	}
+	for _, name := range names {
+		key := episodeKey(name.Name)
+		// A name two seasons answer to names neither.
+		if len(seasons[key]) != 1 {
+			continue
+		}
+		numbered := false
+		for index := range series.Episodes {
+			episode := &series.Episodes[index]
+			season, number := episode.Season, episode.Number
+			if episode.Scene != nil {
+				season, number = episode.Scene.Season, episode.Scene.Number
+			}
+			if season != name.Season {
+				continue
+			}
+			if episode.Orders == nil {
+				episode.Orders = map[string]Key{}
+			}
+			episode.Orders[entryOrderPrefix+key] = Key{1, number}
+			numbered = true
+		}
+		if numbered && !slices.Contains(series.Aliases, name.Name) {
+			series.Aliases = append(series.Aliases, name.Name)
 		}
 	}
 }

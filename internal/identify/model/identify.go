@@ -32,6 +32,9 @@ func (id ExternalID) Described(fallback, date, creator string) ExternalID {
 	return id
 }
 
+// EvidenceLength marks a picture match of another length than the file; its detail is the match's seconds.
+const EvidenceLength = "length"
+
 // WithPicture adds the provider's image of a candidate to its evidence, when it gave one.
 func WithPicture(evidence []MatchEvidence, url string) []MatchEvidence {
 	if url == "" {

@@ -348,6 +348,10 @@ func (w wanted) queries() [][]judge.Query {
 	if len(names) > 3 {
 		names = names[:3]
 	}
+	// A release often leaves the leading article out, and an indexer wants every word asked for.
+	if bare, cut := strings.CutPrefix(w.title, "The "); cut && !slices.Contains(names, bare) {
+		names = append(slices.Clip(names), bare)
+	}
 	tiers := w.dailyQueries(names)
 	tiers = append(tiers, w.numberedQueries(names)...)
 	if broadcast := w.broadcastQueries(); len(broadcast) > 0 {

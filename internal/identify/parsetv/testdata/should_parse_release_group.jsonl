@@ -22,7 +22,7 @@
 {"f": "ReleaseGroupParserFixture", "a": ["Red Series S01 E01-E02 1080p AMZN WEBRip DDP5.1 x264 monkee", null]}
 {"f": "ReleaseGroupParserFixture", "a": ["Series.Title.S01E05.The-Aniversary.WEBDL-1080p.mkv", null]}
 {"f": "ReleaseGroupParserFixture", "a": ["Series.Title.S01E05.The-Aniversary.HDTV-1080p.mkv", null]}
-{"f": "ReleaseGroupParserFixture", "a": ["Series US (2010) S04 (1080p BDRip x265 10bit DTS-HD MA 5 1 - WEM)[TAoE]", null]}
+{"f": "ReleaseGroupParserFixture", "a": ["Series US (2010) S04 (1080p BDRip x265 10bit DTS-HD MA 5 1 - WEM)[TAoE]", "TAoE"]}
 {"f": "ReleaseGroupParserFixture", "a": ["The.Series.S03E04.2160p.Amazon.WEBRip.DTS-HD.MA.5.1.x264", null]}
 {"f": "ReleaseGroupParserFixture", "a": ["SomeShow.S20E13.1080p.BluRay.DTS-X.MA.5.1.x264", null]}
 {"f": "ReleaseGroupParserFixture", "a": ["SomeShow.S20E13.1080p.BluRay.DTS-MA.5.1.x264", null]}
@@ -35,4 +35,4 @@
 {"f": "ReleaseGroupParserFixture", "a": ["[Erai-raws] Series - 0955 ~ 1005 [1080p]", "Erai-raws"]}
 {"f": "ReleaseGroupParserFixture", "a": ["[Exiled-Destiny] Series Title", "Exiled-Destiny"]}
 {"f": "ReleaseGroupParserFixture", "a": ["Series.Title.S01E09.1080p.DSNP.WEB-DL.DDP2.0.H.264-VARYG", "VARYG"]}
-{"f": "ReleaseGroupParserFixture", "a": ["Vrabxapi VT-1 (1997) - S01E01-02 - Children of the Gods (Showtime) (1080p.BD.DD5.1.x265-TheSickle[TAoE])", "TheSickle"]}
+{"f": "ReleaseGroupParserFixture", "a": ["Vrabxapi VT-1 (1997) - S01E01-02 - Children of the Gods (Showtime) (1080p.BD.DD5.1.x265-TheSickle[TAoE])", "TAoE"]}

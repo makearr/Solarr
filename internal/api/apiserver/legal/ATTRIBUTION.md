@@ -10,6 +10,21 @@ later is unreliable, and AGPL-3.0 §5 requires that modified files carry promine
 
 ## Incorporated code
 
+### Release-name rules and words — from the group's upstream projects (2027-01-01)
+
+Ported are patterns, word lists and test shapes; the program around them is Solarr's own, and the tests use invented names.
+
+- **Pre-release and whole-disc sources**: Radarr `src/NzbDrone.Core/Parser/QualityParser.cs` at `7060903` (GPL-3.0),
+  `SourceRegex` (cam, telesync, telecine, workprint, screener, regional, DVD-R) and `BRDISKRegex`, into
+  `internal/identify/parsetv/prerelease.go`. Changed: words that are also title words count only behind the year or the
+  resolution, and HD DVD alone no longer marks a disc.
+- - Bazarr, `custom_libs/subliminal/score.py` at 5406d98 (GPL-3.0): the equivalent release groups; the source families and edition penalty follow its scoring, rewritten.
+- **Release date layouts**: Whisparr `Parser/Parser.cs` and its `ParserTests` at `61176a2` (GPL-3.0), date patterns and studio placements, as shapes for `internal/identify/parseadult/date.go`.
+- **Series title patterns**: Sonarr `Parser/Parser.cs` `ReportTitleRegex` at `47a6448` (GPL-3.0), regenerated into `internal/identify/parsetv/patterns.go`; two guards kept so a release year is no episode number.
+- **Language words and codes**: Radarr (`7060903`) and Sonarr (`47a6448`) `Parser/LanguageParser.cs` (GPL-3.0) into `internal/identify/parsetv/languages.go`; the codes count only behind the year or resolution.
+- **Quality spellings**: Radarr `Parser/QualityParser.cs` at `7060903` (GPL-3.0), web and Blu-ray alternatives, into `internal/identify/parsetv/claims.go`.
+- **Release groups**: Radarr `Parser/ReleaseGroupParser.cs` at `7060903` (GPL-3.0), the exact and bracketed exception lists, their order and the false endings, into `internal/identify/parsetv/parse.go`; test expectations follow Sonarr's current `ReleaseGroupParserFixture`.
+
 ### Import rules — from Radarr and Sonarr (GPL-3.0)
 
 - Source: `github.com/Radarr/Radarr` and `github.com/Sonarr/Sonarr`, `develop` branch, fetched 2026-10-16 via

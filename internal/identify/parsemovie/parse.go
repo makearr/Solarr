@@ -3,6 +3,7 @@
 package parsemovie
 
 import (
+	"cmp"
 	"html"
 	"path"
 	"regexp"
@@ -10,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"unicode"
 
 	"github.com/makearr/Solarr/internal/identify/parsetv"
 	"github.com/makearr/Solarr/internal/identify/releasename"
@@ -50,9 +52,14 @@ var (
 	parenRe = regexp.MustCompile(`\([^)]*\)`)
 	yearRe  = regexp.MustCompile(`(?:^|[\s.\[({_-])((?:19|20)\d{2})`)
 	// qualityStart is where the technical half of a name begins; titles end before it.
-	qualityStart = regexp.MustCompile(`(?i)(?:^|[\s.\[({_-])(?:2160p|1080p|1080i|720p|576p|480p|4k|uhd|bluray|blu-ray|bdrip|brrip|dvdrip|dvd|web[-. ]?dl|webrip|web[-. ](?:x26[45]|h[ .]?26[45]|av1|hevc|avc|ddp?5)|hdtv|hdrip|remux|x26[45]|h[ .]?26[45]|hevc|avc|xvid|divx|proper|repack|multi|truefrench|subbed|dubbed)(?:$|[\s.\])}_-])`)
-	akaRe        = regexp.MustCompile(`(?i)\s+(?:aka|a\.k\.a\.?|/)\s+`)
-	extensions   = map[string]bool{
+	qualityStart = regexp.MustCompile(`(?i)(?:^|[\s.\[({_-])(?:2160p|1080p|1080i|720p|576p|480p|4k|uhd|bluray|blu-ray|bdrip|brrip|dvdrip|dvd|web[-. ]?dl|webrip|web[-. ](?:x26[45]|h[ .]?26[45]|av1|hevc|avc|ddp?5)|hdtv|hdrip|remux|x26[45]|h[ .]?26[45]|hevc|avc|xvid|divx|proper|repack|multi|truefrench|subbed|dubbed|hd-?cam(?:rip)?|camrip|hd-?ts(?:rip)?|telesync|dvdscr)(?:$|[\s.\])}_-])`)
+	// leadingGroupRe is a fansub group's tag before the title; openTailRe what is left of a tag the cut split;
+	// versionTailRe a fansub's revision.
+	leadingGroupRe = regexp.MustCompile(`^\s*\[[^\]]*\][\s._-]*`)
+	openTailRe     = regexp.MustCompile(`\s*[\[({][^\])}]*$`)
+	versionTailRe  = regexp.MustCompile(`(?i)\s+v[2-9]$`)
+	akaRe          = regexp.MustCompile(`(?i)\s+(?:aka|a\.k\.a\.?|/)\s+`)
+	extensions     = map[string]bool{
 		".mkv": true, ".mp4": true, ".avi": true, ".m4v": true, ".mov": true, ".wmv": true, ".ts": true, ".m2ts": true,
 		".iso": true, ".mpg": true, ".mpeg": true, ".webm": true, ".flv": true, ".vob": true, ".nzb": true,
 	}
@@ -114,14 +121,21 @@ func parse(name string, thisYear int) (Info, bool) {
 	if extensions[strings.ToLower(path.Ext(work))] {
 		work = strings.TrimSuffix(work, path.Ext(work))
 	}
+	if releasename.Hashed(work) {
+		return info, false
+	}
 	work = readIDs(&info, work)
+	work, fansub := withoutLeadingGroup(work, thisYear)
 	work = readEdition(&info, work, thisYear)
 	info.Claims = parsetv.ParseClaims(work)
-	info.ReleaseGroup = parsetv.ParseReleaseGroup(work)
+	info.ReleaseGroup = parsetv.ParseReleaseGroup(cmp.Or(fansub.name, work))
 
 	titlePart, year := splitTitle(work, thisYear)
 	info.Year = year
-	title := cleanSeparators(titlePart)
+	title := openTailRe.ReplaceAllString(cleanSeparators(titlePart), "")
+	if fansub.name != "" {
+		title = versionTailRe.ReplaceAllString(title, "")
+	}
 	if year == 0 {
 		title = withoutTrailingLanguageTags(title)
 	}
@@ -129,6 +143,7 @@ func parse(name string, thisYear int) (Info, bool) {
 		return info, false
 	}
 	info.Title, info.AllTitles = splitAlternatives(title)
+	info.addCutTitles()
 	return info, true
 }
 
@@ -293,6 +308,65 @@ func splitTitle(work string, thisYear int) (title string, year int) {
 	return strings.TrimSpace(scan), 0
 }
 
+// fansubName is the name a leading group tag was taken from; empty when it had none.
+type fansubName struct{ name string }
+
+// withoutLeadingGroup takes off a "[group]" that stands before a title. One followed by no letter ("[REC] 2") is the title.
+func withoutLeadingGroup(work string, thisYear int) (string, fansubName) {
+	rest := leadingGroupRe.ReplaceAllString(work, "")
+	if rest == work {
+		return work, fansubName{}
+	}
+	title, _ := splitTitle(rest, thisYear)
+	if !strings.ContainsFunc(title, unicode.IsLetter) {
+		return work, fansubName{}
+	}
+	return rest, fansubName{name: work}
+}
+
+// addCutTitles keeps the title as typed and adds it without the edition words it ends in: "Film EXTENDED 2013" names
+// either a film called so or the extended cut of "Film", and matching decides.
+func (info *Info) addCutTitles() {
+	titles := info.AllTitles
+	if len(titles) == 0 {
+		titles = []string{info.Title}
+	}
+	var cut []string
+	for _, title := range titles {
+		bare, edition := withoutEditionTail(title)
+		if bare == title || leftOver[strings.ToLower(bare)] {
+			continue
+		}
+		cut = append(cut, bare)
+		info.Edition = cmp.Or(info.Edition, edition)
+	}
+	if len(cut) > 0 {
+		titles = append(titles, cut...)
+		info.AllTitles = titles
+	}
+}
+
+// leftOver are what remains of a title that is only edition words behind an article.
+var leftOver = map[string]bool{"": true, "a": true, "an": true, "the": true, "der": true, "die": true, "das": true, "le": true, "la": true}
+
+func withoutEditionTail(title string) (string, string) {
+	edition := ""
+	for {
+		before := title
+		for _, word := range releasename.Words {
+			found := word.Match.FindAllStringIndex(title, -1)
+			if len(found) == 0 || found[len(found)-1][1] != len(title) || found[len(found)-1][0] == 0 {
+				continue
+			}
+			title, edition = strings.TrimRight(title[:found[len(found)-1][0]], " -._([{"), word.Name
+			break
+		}
+		if title == before {
+			return title, edition
+		}
+	}
+}
+
 // languageTags are the words a release adds after a yearless title to say which language it carries.
 var languageTags = map[string]bool{
 	"french": true, "truefrench": true, "vof": true, "vff": true, "vfq": true, "vfi": true, "vostfr": true, "german": true, "nordic": true,
@@ -300,13 +374,22 @@ var languageTags = map[string]bool{
 	"latino": true, "castellano": true, "portuguese": true, "dual": true, "multi": true, "russian": true, "polish": true, "turkish": true,
 }
 
+// soundTags follow a language word in a name's technical tail ("German DL AC3"); alone they may be a title's word.
+var soundTags = map[string]bool{"dl": true, "ml": true, "ac3": true, "ac3d": true, "eac3": true, "dts": true, "md": true, "ld": true, "dubbed": true}
+
 // withoutTrailingLanguageTags cuts the language words a name ends its title with when no year ends it ("Title FRENCH").
 func withoutTrailingLanguageTags(title string) string {
 	words := strings.Fields(title)
-	for len(words) > 1 && languageTags[strings.ToLower(strings.Trim(words[len(words)-1], ".-_()[]"))] {
-		words = words[:len(words)-1]
+	cut := len(words)
+	for at := len(words) - 1; at > 0; at-- {
+		word := strings.ToLower(strings.Trim(words[at], ".-_()[]"))
+		if languageTags[word] {
+			cut = at
+		} else if !soundTags[word] {
+			break
+		}
 	}
-	return strings.Join(words, " ")
+	return strings.Join(words[:cut], " ")
 }
 
 // yearTokens are the spans of the four-digit years in text that stand alone, so "2049.2017" holds two.

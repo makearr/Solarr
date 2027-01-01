@@ -4,6 +4,19 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- A film or episode whose title happens to hold a studio's name is no longer suggested for the adult library.
+- A video whose file and folder names say nothing is identified by the title stored inside it.
+- Subtitle scoring treats web download and web rip (and Blu-ray encodes) alike, knows sister release groups, marks down another cut and distrusts a hash match of another source.
+- A name TheXEM gives one season of a series ("Title Sequel - 03") is read as that season's episodes, from the next refresh on.
+- A scene release is recognised by another name of its studio or of a performer.
+- Titles with accents or umlauts are also searched for without them, and a series named "The …" also without its article.
+- A scene's own code ("ABC-123", "FC2-PPV-123456") in a file or release name now finds the scene, in searches, feeds and imports; a similar-looking picture match of a scene of another length says so in Review and ranks lower.
+- Adult releases that write their date in other ways ("Studio - Performer - Title (June 24, 2025)", "[Studio] 18.02.01 - ...", day first, month in words) are now matched by date.
+- Series releases numbered as current Sonarr reads them are recognised: three-digit seasons (S101E01-E02, S093E081), "(S05E06-08 of 24)", "S01-S04" and Temporada packs, four-digit anime batches, "31st Jan 2025" dailies and "EP171".
+- More audio languages are read from release names (FRA, GER-DE, JPN, KOR, a trailing VFF, Tamil, Telugu, Persian and others), and a list of subtitle languages no longer counts as audio.
+- More quality spellings are read: MBluRay, UHDBD, UHD2BD, UHDBDRip, "[Bluray1080p]", "Hybrid.WEB.DV", "WEB-DL 4k".
+- Many more release groups are read as Sonarr and Radarr read them (QxR, TAoE, YTS, YIFY, groups with accented names), and words such as "bit" or "Rip" are no longer taken for one.
+- Obfuscated release and file names (hashes, "abc.xyz") are no longer read as titles by the film, book and music readers, as the series reader already did; a film file named so takes its folder's name.
 - Comic and manga names written with dots and a bracket (`Title.005.(2016).cbz`) are read: the issue was lost.
 - Usenet comic releases (`Title.008.2025.HYBRID.COMIC.eBook-GRP`), a publisher or reading-order number before the series (`Marvel-Title.003...`, `059 - Title 008`) and "No 08" are read; such releases matched nothing before.
 - Many more comic and manga names are read: a story title after the issue number, "03 of 06", "Issue 3", "Ep. 014", "Tome 3", cover dates, a run named by its year, names joined by `_` or `-`.
@@ -16,6 +29,8 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 - A watched download folder no longer imports a download that still holds a file being written (`.part`, `.!qB`, `.crdownload`, aria2 control files), however long ago it changed; the folder's contents say which file holds it.
 - A series whose name ends in a year-like number ("Title 2077") is no longer read as "Title" of that year, so its releases and files are found.
 - A multiplication sign in a title (`×`) matches the "x" releases write, for every media type.
+- Film names with the edition before the year ("Title EXTENDED 2013", "Title IMAX 2018"), German release tails ("German DL AC3") and fansub names with a group tag, "v2" or a cut-off "[BD" are read as the film.
+- **Camera recordings, telesyncs, screeners and whole discs are no longer downloaded**: a release named CAM, TS, TC, Screener, Workprint, R5, BR-DISK or DVD-R is refused with the reason, unless the quality profile lists it under "Also accept these sources". Files already in a library are not touched.
 - The Import page's "Place all identified" also takes entries matched to something the library already holds, a Best match import offers "Commit all held" once every waiting entry has a library, a matched entry shows its file name under File and its linked title under Item, and files left behind are named without their folders (the full paths on hover).
 - An import refused by the import rules says why in words, each rule once, instead of "tv: refused by the import rules: sample, sample"; confirming a single such entry says the same instead of "internal error".
 - An add search lists the series, film or artist of the very name first, then names beginning with it; comic searches no longer bury "Spider-Man" under other titles.

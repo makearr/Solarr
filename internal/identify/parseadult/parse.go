@@ -31,8 +31,12 @@ type Info struct {
 	// Season and Episode are the numbering a site gives its own scenes ("Title - S36E29"), kept out of Title because
 	// providers carry the bare title; zero when the name has none.
 	Season, Episode int
+	// Code is the scene code the name carries (CodeKey form).
+	Code string
 	// DurationSec is the file's own length when it was probed; it tells apart scenes that share a title, studio and day.
 	DurationSec int
+	// guessedStudio says the studio was read from the name's first part, not from a tag.
+	guessedStudio bool
 }
 
 var (
@@ -58,7 +62,9 @@ var (
 	// bracketed is a (...) or [...] group of a title.
 	bracketed   = regexp.MustCompile(`\(([^()]*)\)|\[([^\[\]]*)\]`)
 	groupSuffix = regexp.MustCompile(`-([A-Za-z0-9]{2,12})$`)
-	spaces      = regexp.MustCompile(`\s+`)
+	// dashlessGroup is a group a scene release joins with a dot instead of a dash.
+	dashlessGroup = regexp.MustCompile(`[. ](PRT)(?:\[XvX\])?$`)
+	spaces        = regexp.MustCompile(`\s+`)
 	// trailingYear is the release year a plain name ends in.
 	trailingYear = regexp.MustCompile(` \(?((?:19|20)\d\d)\)?$`)
 )
@@ -81,7 +87,12 @@ func ParsePath(relPath string) (Info, bool) {
 
 // ParseName reads a name without its extension, in either layout.
 func ParseName(name string) (Info, bool) {
-	name = strings.TrimSpace(name)
+	info, ok := parseName(strings.TrimSpace(name))
+	info.Code = Code(name)
+	return info, ok
+}
+
+func parseName(name string) (Info, bool) {
 	if match := libraryName.FindStringSubmatch(name); match != nil {
 		raw := tidy(match[2])
 		title, season, episode := withoutSiteNumbering(withoutQualityWords(raw))
@@ -98,7 +109,8 @@ func ParseName(name string) (Info, bool) {
 	if info, ok := parseDayFirst(name); ok {
 		return info, true
 	}
-	if info, ok := ParseRelease(name); ok {
+	// A file a person named keeps its whole name where its studio would only be a guess from the first part.
+	if info, ok := ParseRelease(name); ok && !info.guessedStudio {
 		return info, true
 	}
 	info := plainName(name)
@@ -164,7 +176,7 @@ func ParseRelease(name string) (Info, bool) {
 		match = indexedName.FindStringSubmatch(name)
 	}
 	if match == nil {
-		return Info{}, false
+		return datedName(name)
 	}
 	year, _ := strconv.Atoi(match[2])
 	if len(match[2]) == 2 {
@@ -175,11 +187,15 @@ func ParseRelease(name string) (Info, bool) {
 	}
 	date := strconv.Itoa(year) + "-" + match[3] + "-" + match[4]
 	if !isDate(date) {
-		return Info{}, false
+		return datedName(name)
 	}
 	info := Info{Studio: match[1], Year: year, Date: date}
 	rest := match[5]
-	if group := groupSuffix.FindStringSubmatch(rest); group != nil {
+	group := groupSuffix.FindStringSubmatch(rest)
+	if group == nil {
+		group = dashlessGroup.FindStringSubmatch(rest)
+	}
+	if group != nil {
 		info.Group = group[1]
 		rest = strings.TrimSuffix(rest, group[0])
 	}

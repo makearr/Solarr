@@ -136,3 +136,10 @@ func TestParseRelease_ReadsTheBracketedStudioAndDate(t *testing.T) {
 		t.Errorf("ParseRelease = %+v, %v; want %+v", got, ok, want)
 	}
 }
+
+func TestGroupWithoutADash(t *testing.T) {
+	info, _ := parseadult.ParseRelease("Studio.26.01.01.Ada.Vale.Scene.Title.XXX.1080p.HEVC.x265.PRT[XvX]")
+	if info.Group != "PRT" {
+		t.Errorf("group %q", info.Group)
+	}
+}

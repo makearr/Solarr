@@ -151,16 +151,19 @@ func TestAnOutageWithNothingCachedIsAnError(t *testing.T) {
 	}
 }
 
-func TestNamesKeepOnlyTheNamesForEverySeason(t *testing.T) {
+func TestNamesSplitByTheSeasonTheyName(t *testing.T) {
 	client := newClient(t, standard(), clock.NewFakeAtEpoch(), memoryCache{})
-	got, err := client.Names(t.Context(), 70001)
+	got, seasons, err := client.Names(t.Context(), 70001)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if want := []string{"Example Show", "Example Show US"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("names = %q, want %q", got, want)
 	}
-	if got, err := client.Names(t.Context(), 70002); err != nil || len(got) != 0 {
+	if want := []thexem.SeasonName{{Name: "Example Show Second", Season: 2}}; !reflect.DeepEqual(seasons, want) {
+		t.Errorf("season names = %+v, want %+v", seasons, want)
+	}
+	if got, _, err := client.Names(t.Context(), 70002); err != nil || len(got) != 0 {
 		t.Errorf("unnamed series = %q, %v; want none", got, err)
 	}
 }
@@ -196,7 +199,7 @@ func TestWholeSiteDocumentsAreReadOncePerFreshness(t *testing.T) {
 	var names []string
 	for range 100 {
 		var err error
-		if names, err = client.Names(t.Context(), 70001); err != nil {
+		if names, _, err = client.Names(t.Context(), 70001); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := client.Mappings(t.Context(), 70002); err != nil {
@@ -210,7 +213,7 @@ func TestWholeSiteDocumentsAreReadOncePerFreshness(t *testing.T) {
 		t.Errorf("names after 100 reads = %q, want %q: a read must not alter the shared document", names, want)
 	}
 	fake.Advance(thexem.FreshFor + time.Minute)
-	if _, err := client.Names(t.Context(), 70001); err != nil {
+	if _, _, err := client.Names(t.Context(), 70001); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := client.Mappings(t.Context(), 70002); err != nil {

@@ -54,6 +54,11 @@ type Candidate struct {
 	Facts []model.MatchEvidence `json:"facts,omitempty"`
 }
 
+// LengthDiffers says the candidate is a picture match of another length than the file.
+func (c Candidate) LengthDiffers() bool {
+	return slices.ContainsFunc(c.Facts, func(fact model.MatchEvidence) bool { return fact.Kind == model.EvidenceLength })
+}
+
 // Row is one page entry.
 type Row struct {
 	MediaObjectID int64

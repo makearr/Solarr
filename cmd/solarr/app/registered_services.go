@@ -295,9 +295,9 @@ func (s sceneSource) Mappings(ctx context.Context, tvdbID int64) ([]thexem.Mappi
 	return s.client.Mappings(ctx, tvdbID)
 }
 
-func (s sceneSource) Names(ctx context.Context, tvdbID int64) ([]string, error) {
+func (s sceneSource) Names(ctx context.Context, tvdbID int64) ([]string, []thexem.SeasonName, error) {
 	if !s.enabled() {
-		return nil, nil
+		return nil, nil, nil
 	}
 	return s.client.Names(ctx, tvdbID)
 }

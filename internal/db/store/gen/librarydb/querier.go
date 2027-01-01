@@ -890,9 +890,11 @@ type Querier interface {
 	ListAliasesForPeople(ctx context.Context, personIds []int64) ([]ListAliasesForPeopleRow, error)
 	// The person detail page's own need: every alias this person is known by.
 	ListAliasesForPerson(ctx context.Context, personID int64) ([]string, error)
+	ListAliasesOfOrganisation(ctx context.Context, arg ListAliasesOfOrganisationParams) ([]string, error)
 	ListAliasesOfTag(ctx context.Context, tagID int64) ([]string, error)
 	// The other names of those artists: a release may carry one of them.
 	ListAliasesOfWantedAlbumArtists(ctx context.Context) ([]ListAliasesOfWantedAlbumArtistsRow, error)
+	ListAliasesOfWorkCredits(ctx context.Context, arg ListAliasesOfWorkCreditsParams) ([]string, error)
 	// Every credit anywhere under a work, at any scope. Coverage counts use this;
 	// the work-level listing above deliberately does not.
 	ListAllCreditsUnderWork(ctx context.Context, workID int64) ([]Credit, error)
