@@ -5,8 +5,8 @@ import (
 	"path"
 	"slices"
 	"strconv"
-	"strings"
 
+	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/media"
 	"github.com/makearr/Solarr/internal/moving/naming"
@@ -187,7 +187,7 @@ func (b FileNaming) Context() naming.Context {
 		set(TokenAuthorName, b.Author)
 		set(TokenAuthorCleanName, naming.CleanTitle(b.Author))
 		set(TokenAuthorNameThe, naming.TitleThe(b.Author))
-		set(TokenAuthorSortName, sortName(b.Author))
+		set(TokenAuthorSortName, library.AuthorSort(b.Author))
 		set(TokenAuthorFirst, naming.FirstCharacter(naming.TitleThe(b.Author)))
 	}
 	if b.Title != "" {
@@ -217,15 +217,6 @@ func (b FileNaming) Context() naming.Context {
 	set(TokenISBN, b.ISBN)
 	set(TokenASIN, b.ASIN)
 	return ctx
-}
-
-// sortName is "Surname, Given names", Readarr's NameLastFirst.
-func sortName(name string) string {
-	words := strings.Fields(name)
-	if len(words) < 2 {
-		return name
-	}
-	return words[len(words)-1] + ", " + strings.Join(words[:len(words)-1], " ")
 }
 
 // NamingExamples renders the samples the naming screen shows under its formats.

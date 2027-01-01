@@ -71,7 +71,7 @@ func ToWrite(movie Movie, options WriteOptions) library.SeriesWrite {
 	}
 	write := library.SeriesWrite{
 		Mark:                library.MarkOf(settings.OnlyProvisional(movie.Sources)),
-		Work:                library.WorkIdentity{MediaType: MediaType, CanonicalTitle: movie.Title, SortTitle: library.SortTitle(movie.Title)},
+		Work:                library.WorkIdentity{MediaType: MediaType, CanonicalTitle: movie.Title, SortTitle: movieSortTitle(movie)},
 		Year:                yearPtr,
 		OriginalLanguage:    movie.OriginalLanguage,
 		RuntimeMs:           runtimePtr,
@@ -180,4 +180,12 @@ func fieldWrites(movie Movie, source string, now time.Time) []library.SeriesFiel
 		}
 	}
 	return fields
+}
+
+// movieSortTitle files a film by its language's articles only where the title is the original one, else it is English.
+func movieSortTitle(movie Movie) string {
+	if strings.EqualFold(movie.Title, movie.OriginalTitle) {
+		return library.SortTitleIn(movie.Title, movie.OriginalLanguage)
+	}
+	return library.SortTitle(movie.Title)
 }

@@ -595,6 +595,8 @@ type Querier interface {
 	// The library's own aliases, a page at a time, for the export.
 	ExportWorkAliases(ctx context.Context, arg ExportWorkAliasesParams) ([]ExportWorkAliasesRow, error)
 	FailPeerFetch(ctx context.Context, arg FailPeerFetchParams) error
+	// Files a person still filed under their plain name; a music artist keeps MusicBrainz's.
+	FileUnfiledPerson(ctx context.Context, arg FileUnfiledPersonParams) error
 	FillCategoryTagCounts(ctx context.Context) error
 	FillOrganisationDetails(ctx context.Context, arg FillOrganisationDetailsParams) error
 	FillOrganisationLibrary(ctx context.Context, organisationIds []int64) error

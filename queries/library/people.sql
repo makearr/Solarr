@@ -405,3 +405,9 @@ FROM person_external_id x
 JOIN person p ON p.id = x.person_id
 WHERE x.provider = sqlc.arg(provider) AND x.external_id LIKE sqlc.arg(pattern)
 GROUP BY p.id ORDER BY p.id;
+
+-- Files a person still filed under their plain name; a music artist keeps MusicBrainz's.
+-- name: FileUnfiledPerson :exec
+UPDATE person SET sort_name = sqlc.arg(sort_name)
+WHERE person.id = sqlc.arg(id) AND sort_name = name
+  AND NOT EXISTS (SELECT 1 FROM person_external_id x WHERE x.person_id = person.id AND x.provider = 'musicbrainz:artist');

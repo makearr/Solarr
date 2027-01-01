@@ -49,6 +49,11 @@ func (s Series) writeCredits(ctx context.Context, at time.Time, workID int64, pa
 						return fmt.Errorf("person image: %w", err)
 					}
 				}
+				if credit.SortName != "" && credit.SortName != credit.Name {
+					if err := queries.FileUnfiledPerson(ctx, librarydb.FileUnfiledPersonParams{SortName: credit.SortName, ID: personID}); err != nil {
+						return fmt.Errorf("person sort name: %w", err)
+					}
+				}
 				if err := queries.AddCredit(ctx, librarydb.AddCreditParams{
 					PersonID: personID, WorkID: workID, EditionID: 0, PartID: partID, Role: credit.Role,
 					Character: credit.Character, Ord: sql.NullInt64{Int64: int64(credit.Ord), Valid: true},

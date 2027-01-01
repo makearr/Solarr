@@ -4,6 +4,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- Authors are sorted by surname, with "Jr." and "III" kept last and "van", "von", "de" or "Le" kept with the surname (at each book's next refresh), and titles sort without the article of their own language ("Die", "Le", "El").
 - Two spellings of one author ("J. K. Marrow", "JK Marrow") become one person at a refresh; the merge can be undone.
 - The add search for books and audiobooks lists summaries, study guides, analyses and companions below the books, unless you ask for one.
 - An audiobook found in several readings of one title and author takes the known one (a person's voice, unabridged, far more ratings), and files that play far longer or shorter than the found reading wait in Review.

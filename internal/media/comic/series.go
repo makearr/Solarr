@@ -269,7 +269,7 @@ func ToWrite(series Series, options WriteOptions) library.SeriesWrite {
 	}
 	write := library.SeriesWrite{
 		Mark:             library.MarkOf(settings.OnlyProvisional(series.Sources)),
-		Work:             library.WorkIdentity{MediaType: MediaType, CanonicalTitle: series.Title, SortTitle: library.SortTitle(series.Title)},
+		Work:             library.WorkIdentity{MediaType: MediaType, CanonicalTitle: series.Title, SortTitle: library.SortTitleIn(series.Title, series.OriginalLanguage)},
 		Year:             yearPtr,
 		OriginalLanguage: series.OriginalLanguage,
 		Description:      series.Overview,

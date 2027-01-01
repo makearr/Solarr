@@ -66,6 +66,11 @@ The add search asks the library's sources in order. A result that is about a boo
 companion, by its title or by a publisher of nothing else) goes below the books unless the query asks for one
 (`match.AboutBook`); none is dropped, and a source that has only such results does not hide the next.
 
+## Sorting
+
+A book's authors are filed by surname (`library.AuthorSort`, calibre's rules), a sort name from MusicBrainz or one
+already given stays; titles drop the leading article of their language (`library.SortTitleIn`, English "The" always).
+
 ## Files
 
 The scan (`consumer.go`) and import (`import.go`) read a book from its path (`internal/identify/parsebook`):

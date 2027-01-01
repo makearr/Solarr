@@ -87,6 +87,8 @@ type SeriesCreditWrite struct {
 	Ord                                  int
 	PartRef                              string
 	ExternalIDs                          []ExternalIDWrite
+	// SortName is how the person is filed, empty to keep what they have; one a source or a person gave them wins.
+	SortName string
 }
 
 // SeriesNetworkWrite is a further network or streamer the series airs on.

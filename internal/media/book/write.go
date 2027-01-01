@@ -59,7 +59,7 @@ func ToWrite(format Format, book Book, now time.Time) library.SeriesWrite {
 	}
 	write := library.SeriesWrite{
 		Mark:             library.MarkOf(settings.OnlyProvisional(book.Sources)),
-		Work:             library.WorkIdentity{MediaType: format.MediaType, CanonicalTitle: book.Title, SortTitle: library.SortTitle(book.Title), Subtype: showSubtypeOf(book)},
+		Work:             library.WorkIdentity{MediaType: format.MediaType, CanonicalTitle: book.Title, SortTitle: library.SortTitleIn(book.Title, book.Language), Subtype: showSubtypeOf(book)},
 		Year:             yearPtr,
 		OriginalLanguage: book.Language,
 		RuntimeMs:        runtimePtr,
@@ -97,6 +97,7 @@ func ToWrite(format Format, book Book, now time.Time) library.SeriesWrite {
 		entry := library.SeriesCreditWrite{
 			Provider: ProviderPerson, ExternalID: key, Name: strings.TrimSpace(credit.Name), ImageURL: credit.Image, Role: credit.Role, Ord: credit.Order,
 		}
+		entry.SortName = library.AuthorSort(entry.Name)
 		if credit.OpenLibrary != "" {
 			entry.ExternalIDs = []library.ExternalIDWrite{{Provider: ProviderOpenLibraryAuthor, ExternalID: credit.OpenLibrary}}
 		}

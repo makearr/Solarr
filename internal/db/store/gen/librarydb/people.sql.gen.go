@@ -512,6 +512,23 @@ func (q *Queries) DeleteSubscription(ctx context.Context, id int64) error {
 	return err
 }
 
+const fileUnfiledPerson = `-- name: FileUnfiledPerson :exec
+UPDATE person SET sort_name = ?1
+WHERE person.id = ?2 AND sort_name = name
+  AND NOT EXISTS (SELECT 1 FROM person_external_id x WHERE x.person_id = person.id AND x.provider = 'musicbrainz:artist')
+`
+
+type FileUnfiledPersonParams struct {
+	SortName string
+	ID       int64
+}
+
+// Files a person still filed under their plain name; a music artist keeps MusicBrainz's.
+func (q *Queries) FileUnfiledPerson(ctx context.Context, arg FileUnfiledPersonParams) error {
+	_, err := q.db.ExecContext(ctx, fileUnfiledPerson, arg.SortName, arg.ID)
+	return err
+}
+
 const findIdentifiedPeopleByAlias = `-- name: FindIdentifiedPeopleByAlias :many
 SELECT DISTINCT p.id FROM person p
 JOIN person_alias a ON a.person_id = p.id

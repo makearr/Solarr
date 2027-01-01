@@ -216,6 +216,12 @@ When code is incorporated, record it as:
   measurement fails open to "unknown".
 - Files: `internal/identify/audiotruth/`, `internal/platform/mediatool/audiometer.go`, `internal/scanning/audiofacts/`.
 
+### Sort names and sort titles — from calibre (GPL-3.0)
+
+`internal/db/library/sorttitle.go`: the suffixes, honorifics, surname particles and corporate words of
+`author_to_author_sort` and the articles of `per_language_title_sort_articles` (calibre's default tweaks,
+`resources/default_tweaks.py`), extended by a few particles. The logic is written new.
+
 ### <component> — from <project> (<licence>)
 
 - Source: <repository>, <commit or version>
