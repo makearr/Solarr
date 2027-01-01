@@ -94,7 +94,13 @@ func (r ImportRevert) Revert(ctx context.Context, sessionID int64, recycling Rec
 		if err := ctx.Err(); err != nil {
 			return result, fmt.Errorf("library: revert session %d: %w", sessionID, err)
 		}
-		if err := r.recycleUnit(ctx, unit, unitFiles[unit.ID], unitExtras[unit.ID], recycling, &result); err != nil {
+		restored := len(result.Restored)
+		err := r.recycleUnit(ctx, unit, unitFiles[unit.ID], unitExtras[unit.ID], recycling, &result)
+		// What a replacement recycled is back even when a later file of the unit failed.
+		if len(result.Restored) > restored {
+			err = errors.Join(err, NewSeries(r.sessions.store).RestoreHeldNarrators(ctx, time.Unix(at, 0), *unit.WorkID))
+		}
+		if err != nil {
 			fail(unit, err)
 			continue
 		}

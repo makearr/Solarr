@@ -117,6 +117,7 @@ a name it does not list. For the narrators chosen there:
   tags, else the narrators of the reading the book was added as) the book is wanted again, takes only a release naming
   a chosen narrator, and moves the old files to the recycle bin once the new ones are placed. A book whose narrator
   nobody knows is left alone, as is one already read by a chosen narrator.
+  Reverting that import puts the old files back, and who read them; the queued rescan of their folder lists them again.
 
 ## Naming
 

@@ -292,7 +292,11 @@ func (p placing) Place(ctx context.Context, request batch.Request, unit inspect.
 		placement.ItemID = attached.ItemID
 	}
 	if readBy != "" {
-		if err := p.config.Series.SetHeldNarrators(ctx, now, workID, []string{readBy}); err != nil {
+		hold := p.config.Series.SetHeldNarrators
+		if len(replaced) > 0 {
+			hold = p.config.Series.ReplaceHeldNarrators
+		}
+		if err := hold(ctx, now, workID, []string{readBy}); err != nil {
 			return undo(err)
 		}
 	}

@@ -16,6 +16,8 @@ import (
 const (
 	WorkFieldPreferredNarrators = "preferred_narrators"
 	WorkFieldHeldNarrators      = "held_narrators"
+	// who read the set a replacement recycled, so a revert of it can say so again.
+	workFieldReplacedNarrators = "replaced_held_narrators"
 )
 
 // provider keys of the two: a person's own, and what an import saw.
@@ -32,6 +34,40 @@ func (s Series) SetPreferredNarrators(ctx context.Context, at time.Time, workID 
 // SetHeldNarrators records who reads the files an import just placed; none when it could not tell.
 func (s Series) SetHeldNarrators(ctx context.Context, at time.Time, workID int64, names []string) error {
 	return s.setNarrators(ctx, at, workID, WorkFieldHeldNarrators, narratorSeen, names)
+}
+
+// ReplaceHeldNarrators is SetHeldNarrators for an import that replaces the set, keeping who read the old one.
+func (s Series) ReplaceHeldNarrators(ctx context.Context, at time.Time, workID int64, names []string) error {
+	held, err := s.narratorField(ctx, workID, WorkFieldHeldNarrators)
+	if err != nil {
+		return err
+	}
+	if err := s.setNarrators(ctx, at, workID, workFieldReplacedNarrators, narratorSeen, strings.Split(held.String, "\n")); err != nil {
+		return err
+	}
+	return s.SetHeldNarrators(ctx, at, workID, names)
+}
+
+// RestoreHeldNarrators takes back who read a replaced set once its files are back; nothing was replaced, nothing changes.
+func (s Series) RestoreHeldNarrators(ctx context.Context, at time.Time, workID int64) error {
+	replaced, err := s.narratorField(ctx, workID, workFieldReplacedNarrators)
+	if err != nil || !replaced.Valid {
+		return err
+	}
+	return s.setNarrators(ctx, at, workID, WorkFieldHeldNarrators, narratorSeen, strings.Split(replaced.String, "\n"))
+}
+
+func (s Series) narratorField(ctx context.Context, workID int64, field string) (sql.NullString, error) {
+	fields, err := librarydb.New(s.store.Read()).ListWorkFields(ctx, workID)
+	if err != nil {
+		return sql.NullString{}, fmt.Errorf("library: narrators of work %d: %w", workID, err)
+	}
+	for _, row := range fields {
+		if row.Field == field && row.Provider == narratorSeen {
+			return row.Value, nil
+		}
+	}
+	return sql.NullString{}, nil
 }
 
 func (s Series) setNarrators(ctx context.Context, at time.Time, workID int64, field, provider string, names []string) error {
