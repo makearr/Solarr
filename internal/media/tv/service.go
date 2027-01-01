@@ -63,6 +63,7 @@ type RichSource interface {
 	FindByTVDB(ctx context.Context, tvdbID int64) (tmdb.Hit, error)
 	FindByIMDb(ctx context.Context, imdbID string) (tmdb.Hit, error)
 	Search(ctx context.Context, term string, year int) ([]tmdb.Hit, error)
+	SeriesTitles(ctx context.Context, id int64) ([]string, error)
 }
 
 // AnimeSource is the AniList client as the service needs it.

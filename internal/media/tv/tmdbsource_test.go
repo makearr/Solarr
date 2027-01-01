@@ -112,6 +112,9 @@ func (f fakeTMDB) Seasons(_ context.Context, _ int64, numbers []int) (map[int]tm
 func (f fakeTMDB) FindByTVDB(context.Context, int64) (tmdb.Hit, error) {
 	return tmdb.Hit{ID: f.series.ID}, nil
 }
+func (f fakeTMDB) SeriesTitles(context.Context, int64) ([]string, error) {
+	return nil, nil
+}
 func (f fakeTMDB) Search(context.Context, string, int) ([]tmdb.Hit, error) {
 	return f.hits, nil
 }

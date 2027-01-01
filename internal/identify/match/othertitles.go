@@ -36,7 +36,8 @@ func Refit(claim Facts, found []model.Identification, listing func(int) Facts, o
 		listed := listing(i)
 		listed.Titles = append(slices.Clone(listed.Titles), names...)
 		if fit := Fit(claim, listed); fit.Score > found[i].Fit.Score {
-			fit.Contradiction = cmp.Or(found[i].Fit.Contradiction, fit.Contradiction)
+			// What made the candidate unsure or ruled it out, another title does not answer.
+			fit.Contradiction, fit.Unsure = cmp.Or(found[i].Fit.Contradiction, fit.Contradiction), found[i].Fit.Unsure
 			found[i].Fit = fit
 		}
 	}

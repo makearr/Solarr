@@ -382,6 +382,10 @@ func (goldenTMDB) FindByTVDB(context.Context, int64) (tmdb.Hit, error) {
 func (goldenTMDB) FindByIMDb(context.Context, string) (tmdb.Hit, error) {
 	return tmdb.Hit{}, tmdb.ErrNotFound
 }
+func (goldenTMDB) SeriesTitles(context.Context, int64) ([]string, error) {
+	return nil, nil
+}
+
 func (goldenTMDB) Search(context.Context, string, int) ([]tmdb.Hit, error) { return nil, nil }
 
 // seedSeries adds the invented series through the TV service, with the first two episodes on disk.

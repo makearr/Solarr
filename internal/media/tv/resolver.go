@@ -278,7 +278,9 @@ func (c Resolver) resolveFolder(ctx context.Context, categoryID int64, folder st
 			return id, external, nil
 		}
 	}
-	return 0, nil, fitted(candidates, guess, silent)
+	offered := fitted(candidates, guess, silent)
+	c.refit(ctx, candidates, guess, offered)
+	return 0, nil, offered
 }
 
 // yearsContradict says the series a media server suggests first aired years from the year the folder gives: servers file
@@ -854,10 +856,7 @@ func seasonCountsMatch(folder, listed map[int]int) bool {
 // series speaks against every hit.
 func fitted(candidates []Candidate, guess FolderGuess, silent bool) []model.Identification {
 	out := identifications(candidates)
-	claim := match.Facts{Titles: []string{guess.Title}}
-	if guess.Year > 0 {
-		claim.Date = strconv.Itoa(guess.Year)
-	}
+	claim := claimOf(guess)
 	want, namesakes := parsetv.CleanTitle(guess.Title), 0
 	for _, candidate := range candidates {
 		if hasTitle(candidate, want) {
@@ -869,11 +868,7 @@ func fitted(candidates []Candidate, guess FolderGuess, silent bool) []model.Iden
 		if candidate.TVDBID == 0 && candidate.TMDBID == 0 {
 			continue
 		}
-		listing := match.Facts{Titles: append([]string{candidate.Title}, candidate.AltTitles...), Also: candidate.Listed}
-		if candidate.Year > 0 {
-			listing.Date = strconv.Itoa(candidate.Year)
-		}
-		out[next].Fit = match.Fit(claim, listing)
+		out[next].Fit = match.Fit(claim, listingOf(candidate))
 		out[next].Fit.Unsure = namesakes > 1 && hasTitle(candidate, want) || markedOnly(candidate, guess) || silent && !plainlyNamed(candidate, guess)
 		if guess.TVDBID > 0 || guess.TMDBID > 0 || guess.IMDbID != "" {
 			out[next].Fit.Contradiction = "id"
@@ -881,6 +876,24 @@ func fitted(candidates []Candidate, guess FolderGuess, silent bool) []model.Iden
 		next++
 	}
 	return out
+}
+
+// claimOf is what a folder says of its series.
+func claimOf(guess FolderGuess) match.Facts {
+	claim := match.Facts{Titles: []string{guess.Title}}
+	if guess.Year > 0 {
+		claim.Date = strconv.Itoa(guess.Year)
+	}
+	return claim
+}
+
+// listingOf is what a search hit lists of itself.
+func listingOf(candidate Candidate) match.Facts {
+	listing := match.Facts{Titles: append([]string{candidate.Title}, candidate.AltTitles...), Also: candidate.Listed}
+	if candidate.Year > 0 {
+		listing.Date = strconv.Itoa(candidate.Year)
+	}
+	return listing
 }
 
 func identifications(candidates []Candidate) []model.Identification {

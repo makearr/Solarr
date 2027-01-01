@@ -4,6 +4,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- A series folder named in another language is compared with the other titles of the best few search results.
 - A comic written as one word or two ("Lampman", "Lamp Man") is found when the sources list it hyphenated, and "Facsimile Edition" is no longer read as part of the series' name.
 - A disc folder with a date or title after a comma ("CD 1, ...") belongs to its album folder.
 - A self-titled album is no longer matched to "Artist - Artist Anthology", "... Greatest Hits", "... Live" and the like, neither by the release search nor by an import.
