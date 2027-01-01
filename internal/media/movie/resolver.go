@@ -116,10 +116,10 @@ func (r Resolver) Resolve(ctx context.Context, categoryID int64, info parsemovie
 	return 0, nil, r.fitted(ctx, categoryID, candidates, info, named)
 }
 
-// isTheFilm holds a picked film against words the name has and no title of it does: a name that goes on after the
-// title, or promotes it, is the film only when the file's length says so.
+// isTheFilm holds a picked film against its name: one that goes on after the title, is only the title's end or
+// promotes the film is the film only when the file's length says so.
 func (r Resolver) isTheFilm(ctx context.Context, categoryID int64, pick Candidate, info parsemovie.Info) bool {
-	if !goesOn(pick, info) && !r.promotes(info, pick.names()) {
+	if !goesOn(pick, info) && !endsOnly(pick, info) && !r.promotes(info, pick.names()) {
 		return true
 	}
 	return info.DurationSec >= 60 && r.runtimeFits(ctx, categoryID, pick, info.DurationSec, false)
@@ -487,6 +487,25 @@ func wordsBound(long, short string) bool {
 		return false
 	}
 	return slices.Equal(longWords[:len(shortWords)], shortWords) || slices.Equal(longWords[len(longWords)-len(shortWords):], shortWords)
+}
+
+// endsOnly says the name is no more than the end of the film's title: part of a title names another thing as often.
+func endsOnly(pick Candidate, info parsemovie.Info) bool {
+	end := false
+	for _, named := range append([]string{info.Title}, info.AllTitles...) {
+		words := titleWords(named)
+		for _, title := range pick.names() {
+			listed := titleWords(title)
+			switch {
+			case len(words) == 0 || len(listed) == 0:
+			case titleKey(named) == titleKey(title) || match.NamesOneWork(named, pick.names()):
+				return false
+			case len(words) < len(listed) && slices.Equal(listed[len(listed)-len(words):], words) && !slices.Equal(listed[:len(words)], words):
+				end = true
+			}
+		}
+	}
+	return end
 }
 
 // fitted are the hits a person picks from, each scored for the clear-lead rule. A file's ids that named nothing speak

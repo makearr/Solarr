@@ -190,3 +190,19 @@ func TestAPromoNamedAfterAFilmIsOfferedNotPlaced(t *testing.T) {
 		t.Errorf("the film with its extras: work %d", id)
 	}
 }
+
+func TestAFileNamedByTheEndOfATitleIsTheFilmOnlyAtItsLength(t *testing.T) {
+	example := theExample()
+	example.Title, example.ReleaseDate, example.Runtime = "Quill Solitude No Harbour", "2026-08-01", 90
+	service, opened := newService(t, fakeTMDB{configured: true, movie: example}, nil)
+	resolver := movie.Resolver{Service: service, Reader: library.NewSeriesReader(opened), DefaultProfileID: 1, Categories: categories{}}
+	info, _ := parsemovie.ParsePathAt("No Harbour 2026 540p.mkv", 2027)
+	info.DurationSec = 18 * 60
+	if id, external, candidates := resolver.Resolve(t.Context(), 5, info, movie.IDs{}); id != 0 || external != nil || len(candidates) != 1 {
+		t.Errorf("a short video: work %d, external %+v, %d offered; want it offered only", id, external, len(candidates))
+	}
+	info.DurationSec = 90 * 60
+	if id, _ := resolveAdded(t, resolver, 5, info, movie.IDs{}); id <= 0 {
+		t.Errorf("the film's length: work %d", id)
+	}
+}

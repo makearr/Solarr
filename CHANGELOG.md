@@ -4,6 +4,8 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- A file named only with the last words of a film's title is no longer placed as that film: it is offered for review unless its length is the film's.
+
 - While an import is still identifying, its items are no longer counted as "queued": the session says "identified 12 of 106", and the status bar and the rate count only what is done.
 - Comics are recognised better from their names: the year is read as the issue's where the number shows it ("Title 190 1979" is the long run begun years earlier), a series begun after the file's year no longer competes, a leading "The" makes no difference, and a folder holding issues of two series is imported as two.
 - **A promo is not the film**: a release, download or library file whose name goes on after a film's title ("... A Special Look", "Teaser", "Trailer") is offered for review instead of being placed as the film, unless its length fits.
