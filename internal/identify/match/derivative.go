@@ -1,6 +1,7 @@
 package match
 
 import (
+	"regexp"
 	"slices"
 	"strings"
 
@@ -23,6 +24,21 @@ func DerivativeAct(source, credit string) bool {
 
 // DerivativeRelease is DerivativeAct for a release or folder name, by the narrower list.
 func DerivativeRelease(source, name string) bool { return namesUnasked(source, name, derivativeActs) }
+
+// bookDerivatives mark a book about a book, a piece of one or a thing made after it, not the book.
+var bookDerivatives = []string{
+	"summary of", "summary and analysis", "book summary", "study guide", "reading guide", "teacher guide", "teachers guide",
+	"sparknotes", "cliffsnotes", "cliff notes", "cliffs notes", "workbook", "trivia book", "quiz book", "coloring book",
+	"colouring book", "sample chapters", "free sample", "excerpt",
+}
+
+// DerivativeBook says a release or result names a summary, guide, sample or the like that the source does not.
+func DerivativeBook(source, name string) bool {
+	return namesUnasked(source, bonusRe.ReplaceAllString(name, " "), bookDerivatives)
+}
+
+// bonusRe is a guide that comes along with the book.
+var bonusRe = regexp.MustCompile(`(?i)\b(?:with|plus|includes?|including)\s+(?:a\s+|the\s+)?(?:study|reading) guide\b`)
 
 var rerecordings = []string{"rerecorded", "re recorded", "rerecording", "re recording"}
 

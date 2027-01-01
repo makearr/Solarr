@@ -852,7 +852,25 @@ type directTrack struct {
 		Title  string   `json:"title"`
 		Length *int64   `json:"length"`
 		ISRCs  []string `json:"isrcs"`
+		Video  bool     `json:"video"`
 	} `json:"recording"`
+}
+
+// videoMedia hold pictures: their tracks are nothing an audio album owes.
+var videoMedia = []string{"DVD-Video", "VCD", "SVCD", "LaserDisc", "VHS"}
+
+// videoOnly are the tracks of a release that are video, when it has audio besides: a release that is video through and
+// through keeps its tracks owed.
+func (parsed directRelease) videoOnly() func(format string, track directTrack) bool {
+	isVideo := func(format string, track directTrack) bool {
+		return track.Recording.Video || slices.Contains(videoMedia, format)
+	}
+	for _, medium := range parsed.Media {
+		if slices.ContainsFunc(medium.Tracks, func(track directTrack) bool { return !isVideo(medium.Format, track) }) {
+			return isVideo
+		}
+	}
+	return func(string, directTrack) bool { return false }
 }
 
 func (track directTrack) toTrack(optional bool) Track {
@@ -956,6 +974,7 @@ func (parsed directRelease) toRelease() Release {
 		release.LabelMBID = parsed.LabelInfo[0].Label.ID
 		release.CatalogueNumber = parsed.LabelInfo[0].CatalogNumber
 	}
+	video := parsed.videoOnly()
 	for _, medium := range parsed.Media {
 		out := Medium{Position: medium.Position, Format: medium.Format, Title: medium.Title}
 		if medium.Pregap != nil {
@@ -964,7 +983,7 @@ func (parsed directRelease) toRelease() Release {
 			out.Tracks = append(out.Tracks, pregap)
 		}
 		for _, track := range medium.Tracks {
-			out.Tracks = append(out.Tracks, track.toTrack(false))
+			out.Tracks = append(out.Tracks, track.toTrack(video(medium.Format, track)))
 		}
 		release.Media = append(release.Media, out)
 	}

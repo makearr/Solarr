@@ -58,6 +58,8 @@ A list is at most 64 MB and 500,000 entries. Each entry is one other name:
 
 A line that cannot be used is skipped and listed with its number on the page.
 
+A `person` entry widens a search too: music releases under the artist's other name, and book and audiobook releases under a pen name or another spelling of the author, are found.
+
 JSON ([sample](alias-lists-sample.json)):
 
 ```json

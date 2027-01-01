@@ -268,7 +268,7 @@ var allowedInternalImports = map[string][]string{
 	// segment plausibility are both injected functions, so this never
 	// imports internal/platform/mediatool, internal/identify/parse or internal/media/music. fsx is
 	// the one dependency, for the walk itself.
-	"internal/importing/inspect": {"internal/platform/iogate", "internal/importing/rules", "internal/platform/filekind", "internal/platform/fsx"},
+	"internal/importing/inspect": {"internal/identify/releasename", "internal/platform/iogate", "internal/importing/rules", "internal/platform/filekind", "internal/platform/fsx"},
 	"internal/importing/unpack":  {"internal/importing/inspect", "internal/platform/archive", "internal/platform/fsx"},
 	// Watches download folders: lists, checks an entry has settled, enqueues an import.
 	"internal/importing/downloadwatch": {
@@ -622,7 +622,7 @@ var allowedInternalImports = map[string][]string{
 	"internal/identify/learned":          {"internal/identify/titlekey"},
 	"internal/identify/releasename":      {},
 	"internal/identify/listing":          {},
-	"internal/identify/parseadult":       {},
+	"internal/identify/parseadult":       {"internal/identify/releasename"},
 	// Radarr's own keyless movie metadata service, the fallback behind TMDB.
 	"internal/metadata/radarrmeta":      {"internal/platform/httpx"},
 	"internal/metadata/mdblist":         {"internal/platform/httpx"},

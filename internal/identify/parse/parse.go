@@ -2,7 +2,6 @@
 package parse
 
 import (
-	"html"
 	"math"
 	"regexp"
 	"strconv"
@@ -65,7 +64,7 @@ var bareBitrates = map[string]int{"128": 128, "160": 160, "192": 192, "224": 224
 // canonical name -- "tr24" is a scene alias for FLAC (Lidarr's CodecRegex
 // treats it identically), so it aliases rather than storing "tr24" literally.
 var losslessFormats = map[string]string{
-	"flac": "flac", "alac": "alac", "ape": "ape", "wav": "wav", "tr24": "flac",
+	"flac": "flac", "alac": "alac", "ape": "ape", "wav": "wav", "tr24": "flac", "wavpack": "wavpack",
 	"dsd": "dsd", "dsd64": "dsd", "dsd128": "dsd", "dsd256": "dsd", "dsf": "dsd", "dff": "dsd",
 }
 var lossyFormats = map[string]string{"mp3": "mp3", "aac": "aac", "ogg": "ogg", "opus": "opus", "wma": "wma"}
@@ -126,7 +125,7 @@ var (
 // genreHeading reports whether a bracket's content is nothing but a genre ("Progressive Rock", "Hip-Hop/Rap").
 func genreHeading(inner string) bool {
 	head := false
-	for _, word := range strings.FieldsFunc(strings.ToLower(inner), func(r rune) bool { return strings.ContainsRune(" /,-", r) }) {
+	for _, word := range strings.FieldsFunc(strings.ToLower(inner), func(r rune) bool { return strings.ContainsRune(" /,-|", r) }) {
 		switch {
 		case genreHeads[word]:
 			head = true
@@ -190,7 +189,7 @@ func AlbumText(artist, rest string) Result {
 // parseTitle is Parse; a non-empty knownArtist says title holds only the album text after that artist.
 func parseTitle(title, knownArtist string) Result {
 	// A folder saved from a web page keeps its character codes; indexer titles arrive decoded.
-	title = html.UnescapeString(title)
+	title = spelled(releasename.Plain(title))
 	releaseTitle := removeFileExtension(title)
 	extension := strings.ToLower(strings.TrimPrefix(title[len(releaseTitle):], "."))
 	releaseTitle = bitDepthSpelledRe.ReplaceAllString(releaseTitle, "${1}bit")
@@ -292,6 +291,9 @@ func parseTitle(title, knownArtist string) Result {
 	}
 }
 
+// depthRe is a bit depth, which a dot sets off from the year before it ("2005.24bit").
+var depthRe = regexp.MustCompile(`(?i)^(?:16|24|32)bit`)
+
 // dotAbbreviationRe finds an abbreviation whose dot belongs to it ("Vol.", "Mr.").
 var dotAbbreviationRe = regexp.MustCompile(`(?i)(^|[^a-z])(vol|no|pt|st|mr|dr)$`)
 
@@ -310,7 +312,7 @@ func dotsToSpaces(name string) string {
 			continue
 		}
 		between := i > 0 && i < len(name)-1 && name[i-1] >= '0' && name[i-1] <= '9' && name[i+1] >= '0' && name[i+1] <= '9'
-		if between || dotAbbreviationRe.MatchString(name[:i]) {
+		if between && !depthRe.MatchString(name[i+1:]) || dotAbbreviationRe.MatchString(name[:i]) {
 			out.WriteByte('.')
 			continue
 		}
@@ -360,7 +362,7 @@ var catalogueRe = regexp.MustCompile(`^(?:[A-Z]{2,6}[- ]?\d{2,8}|\d{5,}(?:[- ]\d
 
 // isNoise reports whether a phrase is a technical claim, edition marker or credit, recording what it claimed; tokenised on more than whitespace ("2007/MP3/V0(VBR)").
 func isNoise(phrase string, claims *claimSet) bool {
-	lower := strings.ToLower(strings.TrimSpace(phrase))
+	lower := strings.ToLower(strings.TrimSpace(strings.ReplaceAll(phrase, "_", " ")))
 	if lower == "" {
 		return true
 	}
@@ -629,6 +631,9 @@ func claimField(field string, claims *claimSet) bool {
 		return true // an empty split artefact, not a real token
 	case losslessFormats[field] != "":
 		claims.format, claims.lossless = losslessFormats[field], true
+		if field == "tr24" {
+			claims.bitDepth = 24
+		}
 		return true
 	case lossyFormats[field] != "":
 		// A release offering both ("[FLAC][MP3]") keeps the lossless claim:

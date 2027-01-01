@@ -145,3 +145,36 @@ func (f Franchises) SetAliases(ctx context.Context, id int64, name, source strin
 
 // FranchiseAlias is another name of a collection.
 type FranchiseAlias struct{ Name, Language string }
+
+// AuthorAliases are the other names of a work's credited people in one role: what their provider and the alias lists
+// call them. names are the credited names, which a list may know them by.
+func (r SeriesReader) AuthorAliases(ctx context.Context, workID, categoryID int64, mediaType, role string, names []string) ([]string, error) {
+	queries := librarydb.New(r.store.Read())
+	found, err := queries.ListAliasesOfWorkCredits(ctx, librarydb.ListAliasesOfWorkCreditsParams{WorkID: workID, Role: role})
+	if err != nil {
+		return nil, fmt.Errorf("library: other names of the people of work %d: %w", workID, err)
+	}
+	byID, err := queries.ListListedAliasesOfWorkCredits(ctx, librarydb.ListListedAliasesOfWorkCreditsParams{WorkID: workID, Role: role, CategoryID: categoryID})
+	if err != nil {
+		return nil, fmt.Errorf("library: listed names of the people of work %d: %w", workID, err)
+	}
+	found = append(found, byID...)
+	for _, name := range names {
+		byName, err := queries.ListListedAliasesOfPersonName(ctx, librarydb.ListListedAliasesOfPersonNameParams{MediaType: mediaType, NameKey: AliasKey(name), CategoryID: categoryID})
+		if err != nil {
+			return nil, fmt.Errorf("library: listed names of %q: %w", name, err)
+		}
+		found = append(found, byName...)
+	}
+	slices.Sort(found)
+	return slices.Compact(found), nil
+}
+
+// OtherTitles are the titles of the other works of a work's credited people in one role.
+func (r SeriesReader) OtherTitles(ctx context.Context, workID int64, mediaType, role string) ([]string, error) {
+	titles, err := librarydb.New(r.store.Read()).ListOtherTitlesOfWorkCredits(ctx, librarydb.ListOtherTitlesOfWorkCreditsParams{WorkID: workID, Role: role, MediaType: mediaType})
+	if err != nil {
+		return nil, fmt.Errorf("library: other titles of the people of work %d: %w", workID, err)
+	}
+	return titles, nil
+}

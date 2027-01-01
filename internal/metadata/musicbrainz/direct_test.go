@@ -859,3 +859,33 @@ func TestDirect_ArtistReleaseGroupsByStatusListsEachGroupOnce(t *testing.T) {
 		t.Errorf("= %+v, %v; want %+v", got, err, want)
 	}
 }
+
+func TestDirect_VideoTracksAreNotOwedBesideAudio(t *testing.T) {
+	const body = `{"id": "` + okComputerRelease + `", "title": "Invented", "media": [
+	  {"position": 1, "format": "CD", "tracks": [{"number": "1", "position": 1, "title": "First", "recording": {"id": "66666666-2222-4333-8444-555555555555"}},
+	    {"number": "2", "position": 2, "title": "Clip", "recording": {"id": "77777777-2222-4333-8444-555555555555", "video": true}}]},
+	  {"position": 2, "format": "DVD-Video", "tracks": [{"number": "1", "position": 1, "title": "Concert", "recording": {"id": "88888888-2222-4333-8444-555555555555"}}]}]}`
+	transport := &fakeTransport{responses: map[string]fakeResponse{
+		"https://musicbrainz.invalid/release-group/" + okComputerRG + "?fmt=json&inc=artist-credits+genres+tags+ratings+aliases+url-rels": {
+			status: http.StatusOK, body: directReleaseGroupBody,
+		},
+		"https://musicbrainz.invalid/release/" + okComputerRelease + "?fmt=json&inc=recordings+artist-credits+isrcs+labels+media": {
+			status: http.StatusOK, body: body,
+		},
+	}}
+	source := musicbrainz.NewDirect(newTestClient(t, transport, musicbrainz.DirectName), "https://musicbrainz.invalid")
+
+	_, release, err := source.Album(t.Context(), okComputerRG, okComputerRelease)
+	if err != nil {
+		t.Fatalf("Album: %v", err)
+	}
+	var got []bool
+	for _, medium := range release.Media {
+		for _, track := range medium.Tracks {
+			got = append(got, track.Optional)
+		}
+	}
+	if want := []bool{false, true, true}; !reflect.DeepEqual(got, want) {
+		t.Errorf("Optional = %v, want %v", got, want)
+	}
+}

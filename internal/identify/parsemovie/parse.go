@@ -4,7 +4,6 @@ package parsemovie
 
 import (
 	"cmp"
-	"html"
 	"path"
 	"regexp"
 	"slices"
@@ -117,7 +116,7 @@ func (info Info) clone() Info {
 
 func parse(name string, thisYear int) (Info, bool) {
 	info := Info{ReleaseTitle: name}
-	work := parsetv.WithoutSiteTags(strings.TrimSpace(html.UnescapeString(name)))
+	work := parsetv.WithoutSiteTags(strings.TrimSpace(releasename.Plain(name)))
 	if extensions[strings.ToLower(path.Ext(work))] {
 		work = strings.TrimSuffix(work, path.Ext(work))
 	}

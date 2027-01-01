@@ -225,3 +225,61 @@ func TestAHigherNumberInASeriesFolderIsNotTheFoldersTitle(t *testing.T) {
 		t.Errorf("a second book was read as %q", info.Title)
 	}
 }
+
+func TestParsePath_ADiscFolderIsNotTheBook(t *testing.T) {
+	cases := []struct{ path, author, title string }{
+		{"Mara Quell/The Lantern Keeper/CD1/01.mp3", "Mara Quell", "The Lantern Keeper"},
+		{"Mara Quell/The Lantern Keeper/Disc 2 - Part Two/01.mp3", "Mara Quell", "The Lantern Keeper"},
+		{"Mara Quell/Ember Roads/Volume 2/01.mp3", "Mara Quell", "Volume 2"},
+		{"Mara Quell/01 - The Lantern Keeper/01.mp3", "Mara Quell", "The Lantern Keeper"},
+		{"Mara Quell/Ember Roads/01. The Lantern Keeper/01.mp3", "Mara Quell", "The Lantern Keeper"},
+		{"Mara Quell/Ember Roads/01 - The Lantern Keeper/CD 1/01.mp3", "Mara Quell", "The Lantern Keeper"},
+	}
+	for _, c := range cases {
+		got, ok := parsebook.ParsePath(c.path, true)
+		if !ok || got.Author != c.author || got.Title != c.title {
+			t.Errorf("ParsePath(%q) = %q by %q, want %q by %q", c.path, got.Title, got.Author, c.title, c.author)
+		}
+	}
+}
+
+func TestNames_ATitleWrittenAnotherWay(t *testing.T) {
+	cases := []struct {
+		name, title string
+		want        bool
+	}{
+		{"Mara Quell - Ember Roads Book Two (epub)", "Ember Roads Book 2", true},
+		{"Mara Quell - Ember Roads Pt. II", "Ember Roads Part 2", true},
+		{"Mara.Quell.L.Amber.2018.EPUB-GRP", "L'Amber", true},
+		{"Mara Quell - Rainbow Tide [EPUB]", "Mara Quell's Rainbow Tide", true},
+		{"Mara Quell - Rainbow Tide [EPUB]", "Noah's Rainbow Tide", false},
+		{"Mara Quell - Das Parfuem", "Das Parfüm", true},
+		{"Mara Quell - Ember Roads Book 3", "Ember Roads Book 2", false},
+	}
+	for _, c := range cases {
+		if got := parsebook.Names(c.name, c.title, []string{"Mara Quell"}); got != c.want {
+			t.Errorf("Names(%q, %q) = %v, want %v", c.name, c.title, got, c.want)
+		}
+	}
+}
+
+func TestParse_SceneHyphensISBNAndPostedFiles(t *testing.T) {
+	cases := []struct{ name, author, title, isbn string }{
+		{"Mara_Quell-Ember_Roads-AUDIOBOOK-WEB-DE-2020-GRP", "Mara Quell", "Ember Roads", ""},
+		{"Mara.Quell-Ember.Roads-Iron-Tide-WEB-2016-WALKMAN", "Mara Quell", "Ember Roads Iron Tide", ""},
+		{"Mara Quell - Ember Roads 978-0-306-40615-7 (epub)", "Mara Quell", "Ember Roads", "9780306406157"},
+		{"Mara Quell - Ember Roads ISBN 0-306-40615-2", "Mara Quell", "Ember Roads", "9780306406157"},
+		{"Mara Quell - Ember Roads 0-306-40615-2", "Mara Quell", "Ember Roads", "9780306406157"},
+		{`[01/45] - "Mara Quell - Ember Roads.part01.rar" yEnc (1/200)`, "Mara Quell", "Ember Roads", ""},
+	}
+	for _, c := range cases {
+		got, ok := parsebook.Parse(c.name)
+		if !ok || got.Author != c.author || got.Title != c.title || got.ISBN != c.isbn {
+			t.Errorf("Parse(%q) = %q by %q isbn %q, want %q by %q %q", c.name, got.Title, got.Author, got.ISBN, c.title, c.author, c.isbn)
+		}
+	}
+	// A wrong check digit is a number, not an ISBN.
+	if got, _ := parsebook.Parse("Mara Quell - Ember Roads 9780306406158"); got.ISBN != "" {
+		t.Errorf("read %q as an ISBN", got.ISBN)
+	}
+}

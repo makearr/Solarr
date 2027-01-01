@@ -372,7 +372,7 @@ func sameAuthor(found []string, wanted string) bool {
 	if wanted == "" {
 		return true
 	}
-	return slices.ContainsFunc(found, func(name string) bool { return PersonKey(name) == PersonKey(wanted) })
+	return slices.ContainsFunc(found, func(name string) bool { return parsebook.AuthorKey(name) == parsebook.AuthorKey(wanted) })
 }
 
 func (s Service) askITunes(ctx context.Context, ids IDs, hint Hint, report func(string, error, error) bool) (Book, bool) {
@@ -493,7 +493,7 @@ func (s Service) completeIDs(ctx context.Context, ids IDs, hint Hint) IDs {
 	var matched []openlibrary.Doc
 	for _, doc := range docs {
 		if parsebook.CleanTitle(doc.Title) == parsebook.CleanTitle(hint.Title) && slices.ContainsFunc(doc.AuthorNames, func(name string) bool {
-			return PersonKey(name) == PersonKey(hint.Author)
+			return parsebook.AuthorKey(name) == parsebook.AuthorKey(hint.Author)
 		}) {
 			matched = append(matched, doc)
 		}

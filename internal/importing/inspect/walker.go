@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/makearr/Solarr/internal/identify/releasename"
 	"github.com/makearr/Solarr/internal/platform/filekind"
 	"github.com/makearr/Solarr/internal/platform/fsx"
 	"github.com/makearr/Solarr/internal/platform/iogate"
@@ -183,7 +184,8 @@ func (w *walkerRun) visit(ctx context.Context, relative string, asDisc bool) (cl
 	}
 	allMedia := append(append([]File(nil), ownMedia...), bubbled.media...)
 
-	if relative != "" && (asDisc || discSubfolderRe.MatchString(path.Base(relative))) {
+	_, _, discName := releasename.DiscFolder(path.Base(relative))
+	if relative != "" && (asDisc || discName) {
 		// Defer to the parent, exactly mergeDiscSubfolders' own rule -- a
 		// directory shaped like "CD1" never becomes a unit on its own.
 		return clusterFiles{media: allMedia, children: []string{relative}, other: ownOther}, nil

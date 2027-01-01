@@ -1215,6 +1215,10 @@ type Querier interface {
 	ListListedAliasesByName(ctx context.Context, arg ListListedAliasesByNameParams) ([]ListListedAliasesByNameRow, error)
 	// What the lists call a work of this name, whether the library holds it or not.
 	ListListedAliasesOfName(ctx context.Context, arg ListListedAliasesOfNameParams) ([]string, error)
+	// The same by the name a list knows a person by.
+	ListListedAliasesOfPersonName(ctx context.Context, arg ListListedAliasesOfPersonNameParams) ([]string, error)
+	// The other names the alias lists give the people credited on a work in a role, by the id they know them by.
+	ListListedAliasesOfWorkCredits(ctx context.Context, arg ListListedAliasesOfWorkCreditsParams) ([]string, error)
 	ListListedNamePage(ctx context.Context, arg ListListedNamePageParams) ([]ListListedNamePageRow, error)
 	// The other names organisations of a kind go by in the lists, either way round.
 	ListListedOrganisationNames(ctx context.Context, arg ListListedOrganisationNamesParams) ([]ListListedOrganisationNamesRow, error)
@@ -1274,6 +1278,8 @@ type Querier interface {
 	// Organisations of the kinds with no logo, never asked for one by name, and not those a provider id asks for instead.
 	ListOrganisationsLogoUnaskedByName(ctx context.Context, arg ListOrganisationsLogoUnaskedByNameParams) ([]ListOrganisationsLogoUnaskedByNameRow, error)
 	ListOrganisationsOfWork(ctx context.Context, workID int64) ([]int64, error)
+	// The other works of the people credited on a work in a role: a release naming a longer one of them is not this one.
+	ListOtherTitlesOfWorkCredits(ctx context.Context, arg ListOtherTitlesOfWorkCreditsParams) ([]string, error)
 	ListPackItems(ctx context.Context, packID int64) ([]PackItem, error)
 	// Cursor-paginated by id ascending, the same plain cursor /blocked and
 	// import_unit's own page already use -- pack counts stay small today (one

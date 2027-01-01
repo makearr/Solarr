@@ -107,6 +107,9 @@ type PartChoice struct {
 // RuleBonusMaterial turns away a release that promotes the work instead of being it.
 const RuleBonusMaterial = "bonus_material"
 
+// RuleNotTheBook turns away a release that names the book but is a pack, a summary, a fragment or a film.
+const RuleNotTheBook = "not_the_book"
+
 // RuleNotAnUpgrade turns away a file which does not strictly beat the owned one it would replace.
 const RuleNotAnUpgrade = "not_an_upgrade"
 

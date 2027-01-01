@@ -7,22 +7,14 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+
+	"github.com/makearr/Solarr/internal/identify/releasename"
 )
 
-// discSubfolderRe recognises the disc-subfolder pattern (section 11.9): "CD1", "Disc 2", "Disk-3", "Vol. 4", "DVD1",
-// "BD 1", "Digital Media 01", "Side A", each optionally followed by a title ("CD1 - Live", "Disc 2 (Bonus)", "CD 1, Opening Night").
-var discSubfolderRe = regexp.MustCompile(`(?i)^(?:cd|dis[ck]|dvd|bd|blu-?ray|vol(?:ume)?|digital media|side)\.?\s*[-_#]?\s*(\d{1,2}|[a-d])(?:\s*[-:,(\[].*)?$`)
-
-// DiscNumber is the disc a folder name stands for ("CD2 - Live" is 2, "Side B" is 2), false for any other name.
+// DiscNumber is the disc a folder name stands for (releasename.DiscFolder).
 func DiscNumber(dirName string) (int, bool) {
-	found := discSubfolderRe.FindStringSubmatch(dirName)
-	if found == nil {
-		return 0, false
-	}
-	if number, err := strconv.Atoi(found[1]); err == nil {
-		return number, number > 0
-	}
-	return int(strings.ToLower(found[1])[0]-'a') + 1, true
+	_, number, ok := releasename.DiscFolder(dirName)
+	return number, ok && number > 0
 }
 
 // leadingTrackNumberRe pulls a track number off the front of a filename --

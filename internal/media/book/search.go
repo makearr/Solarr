@@ -2,6 +2,7 @@ package book
 
 import (
 	"context"
+	"fmt"
 	"path"
 	"slices"
 	"strings"
@@ -13,8 +14,11 @@ import (
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/store/gen/librarydb"
 	"github.com/makearr/Solarr/internal/identify/match"
+	"github.com/makearr/Solarr/internal/identify/model"
 	"github.com/makearr/Solarr/internal/identify/parsebook"
+	"github.com/makearr/Solarr/internal/identify/releasename"
 	"github.com/makearr/Solarr/internal/identify/score"
+	"github.com/makearr/Solarr/internal/identify/titlekey"
 	"github.com/makearr/Solarr/internal/media/works"
 )
 
@@ -55,6 +59,13 @@ type wanted struct {
 	title   string
 	aliases []string
 	authors []string
+	// pennames are the authors' other names: a release may be filed under one.
+	pennames []string
+	// position is the book's place in its series, empty when it has none; others are its author's other titles.
+	position string
+	others   []string
+	// runtimeMs is an audiobook's length, zero when unknown.
+	runtimeMs int64
 	// owned is, for an upgrade, the facts of the file the book has now: a release must strictly beat it.
 	owned *score.Facts
 }
@@ -77,9 +88,18 @@ func (b bookSpec) Wanted(ctx context.Context, item librarydb.DesiredItem, _ int,
 	if err != nil {
 		return wanted{}, false, err
 	}
-	w := wanted{title: basics.Title, aliases: basics.Aliases}
+	w := wanted{title: basics.Title, aliases: basics.Aliases, position: facts.SeriesPosition}
+	if s.Format.IsAudio() {
+		w.runtimeMs = basics.RuntimeMs
+	}
 	if facts.Author != "" && facts.Author != unknownAuthor {
 		w.authors = []string{facts.Author}
+		if w.pennames, err = s.Reader.AuthorAliases(ctx, item.WorkID, item.CategoryID, s.Format.MediaType, RoleAuthor, w.authors); err != nil {
+			return wanted{}, false, err
+		}
+		if w.others, err = s.Reader.OtherTitles(ctx, item.WorkID, s.Format.MediaType, RoleAuthor); err != nil {
+			return wanted{}, false, err
+		}
 	}
 	if item.PresentCount == 0 {
 		return w, true, nil
@@ -113,13 +133,30 @@ func (bookSpec) Queries(w wanted) [][]judge.Query {
 		structured = append(structured, judge.Query{Function: "book", Extra: map[string]string{"author": clean, "title": title}, Needs: []string{"author", "title"}})
 		withAuthor = append(withAuthor, judge.Query{Function: "search", Text: clean + " " + title})
 	}
+	// One other name is asked too, for the books a writer's releases carry it on.
+	for _, alias := range w.pennames {
+		if clean := releasefacts.CleanQuery(alias); clean != "" && !slices.ContainsFunc(w.authors, func(author string) bool { return parsebook.AuthorKey(author) == parsebook.AuthorKey(alias) }) {
+			withAuthor = append(withAuthor, judge.Query{Function: "search", Text: clean + " " + title})
+			break
+		}
+	}
 	if len(structured) > 0 {
 		tiers = append(tiers, structured, withAuthor)
 	}
 	bare := []judge.Query{{Function: "search", Text: title}}
+	var localised []string
 	for _, alias := range w.aliases[:min(2, len(w.aliases))] {
 		if clean := releasefacts.CleanQuery(alias); clean != "" && clean != title {
+			localised = append(localised, clean)
 			bare = append(bare, judge.Query{Function: "search", Text: clean})
+		}
+	}
+	// A translated title is asked with the author too: alone it is often a common phrase.
+	if len(tiers) > 0 {
+		for _, author := range w.authors {
+			for _, other := range localised {
+				tiers[len(tiers)-1] = append(tiers[len(tiers)-1], judge.Query{Function: "search", Text: releasefacts.CleanQuery(author) + " " + other})
+			}
 		}
 	}
 	return append(tiers, bare)
@@ -132,7 +169,77 @@ func (b bookSpec) Read(w wanted, raw indexer.RawItem, conn judge.Conn, _ time.Ti
 	if !w.isTheBook(raw.Title) || !b.search.Format.Claims(info) {
 		return works.Release{}, false
 	}
-	return works.Release{Facts: ReleaseFacts(b.search.Format, info, raw, conn.Impl), ReleaseGroup: info.ReleaseGroup, Revision: info.Version}, true
+	return w.judged(w.release(b.search.Format, info, raw, conn), info, raw), true
+}
+
+// release is what a release of the book claims to be; one whose title reads as more than the book's ranks behind.
+func (w wanted) release(format Format, info parsebook.Info, raw indexer.RawItem, conn judge.Conn) works.Release {
+	release := works.Release{Facts: ReleaseFacts(format, info, raw, conn.Impl), ReleaseGroup: info.ReleaseGroup, Revision: info.Version}
+	read := func(title string) bool {
+		return slices.ContainsFunc(info.Titles, func(found string) bool { return parsebook.CleanTitle(found) == parsebook.CleanTitle(title) })
+	}
+	if !slices.ContainsFunc(w.spellings(), read) {
+		release.Share = unexplainedShare
+	}
+	return release
+}
+
+// unexplainedShare ranks a release whose title says more than the book's behind one that says just that.
+const unexplainedShare = 0.9
+
+// abridgedCost ranks an abridged reading behind any whole one of the same quality.
+const abridgedCost = -50
+
+// judged adds what only the decision can show: a refusal, or the mark against an abridged reading.
+func (w wanted) judged(release works.Release, info parsebook.Info, raw indexer.RawItem) works.Release {
+	release = w.refused(release, raw)
+	if release.Plausible == nil && info.Abridged && !strings.Contains(strings.ToLower(w.title), "abridged") {
+		release.Plausible = func(decision *model.Decision) {
+			decision.Components = append(decision.Components, model.ScoreComponent{Rule: "abridged", Label: "Abridged", Delta: abridgedCost})
+		}
+	}
+	return release
+}
+
+// leastAudiobookBitrate is far below what any speech encode uses: a release smaller than this is a sample or one part.
+const leastAudiobookBitrate = 12_000
+
+// refused lists what cannot be the book as refused: another thing under its name, or too small for its length.
+func (w wanted) refused(release works.Release, raw indexer.RawItem) works.Release {
+	release = w.othersRefused(release, raw.Title)
+	if release.Plausible != nil || w.runtimeMs <= 0 || raw.SizeBytes <= 0 || raw.SizeBytes*8*1000/w.runtimeMs >= leastAudiobookBitrate {
+		return release
+	}
+	release.Plausible = func(decision *model.Decision) {
+		decision.Outcome = model.OutcomeReject
+		decision.Rejections = append(decision.Rejections, model.Rejection{
+			Rule: works.RuleImplausibleSize, Field: "audio_bitrate", Wanted: fmt.Sprintf("at least %d kbps", leastAudiobookBitrate/1000),
+			Got: fmt.Sprintf("about %d kbps", raw.SizeBytes*8/w.runtimeMs),
+		})
+	}
+	return release
+}
+
+// othersRefused lists a release that is not the book alone as refused, so that a person can see why and still send it.
+func (w wanted) othersRefused(release works.Release, name string) works.Release {
+	titles := w.spellings()
+	kind := parsebook.NotTheBook(name, titles)
+	if kind == "" && match.DerivativeBook(strings.Join(append(titles, w.authors...), " "), name) {
+		kind = "summary"
+	}
+	if kind == "" && parsebook.OtherAuthor(name, w.title, w.authorNames()) {
+		kind = "author"
+	}
+	if kind == "" && (parsebook.OtherVolume(name, titles, w.position) || parsebook.NamesSibling(name, titles, w.others)) {
+		kind = "sibling"
+	}
+	if kind != "" {
+		release.Plausible = func(decision *model.Decision) {
+			decision.Outcome = model.OutcomeReject
+			decision.Rejections = append(decision.Rejections, model.Rejection{Rule: model.RuleNotTheBook, Field: "release", Wanted: "the book", Got: kind})
+		}
+	}
+	return release
 }
 
 // ReadFuzzy implements works.FuzzySpec: the book under a title written differently, still by one of its authors.
@@ -142,8 +249,8 @@ func (b bookSpec) ReadFuzzy(w wanted, raw indexer.RawItem, conn judge.Conn, _ ti
 	if !ok || !b.search.Format.Claims(info) || !w.byItsAuthor(raw.Title) {
 		return works.Release{}, "", false
 	}
-	release := works.Release{Facts: ReleaseFacts(b.search.Format, info, raw, conn.Impl), ReleaseGroup: info.ReleaseGroup, Revision: info.Version}
-	return release, "same words written differently: " + name, true
+	release := w.release(b.search.Format, info, raw, conn)
+	return w.judged(release, info, raw), "same words written differently: " + name, true
 }
 
 // WiderNames implements works.FuzzySpec.
@@ -153,13 +260,16 @@ func (w wanted) spellings() []string { return append([]string{w.title}, w.aliase
 
 // byItsAuthor says the name names an author, where the book has one.
 func (w wanted) byItsAuthor(name string) bool {
-	words := " " + parsebook.CleanTitle(strings.NewReplacer(".", " ", "_", " ").Replace(name)) + " "
-	return len(w.authors) == 0 || slices.ContainsFunc(w.authors, func(author string) bool { return parsebook.NamesAuthor(words, author) })
+	words := " " + titlekey.Fold(strings.NewReplacer(".", " ", "_", " ").Replace(releasename.Plain(name)), titlekey.Words) + " "
+	return len(w.authors) == 0 || slices.ContainsFunc(w.authorNames(), func(author string) bool { return parsebook.NamesAuthor(words, author) })
 }
+
+// authorNames are every name a release may give the author.
+func (w wanted) authorNames() []string { return slices.Concat(w.authors, w.pennames) }
 
 func (w wanted) isTheBook(name string) bool {
 	for _, title := range append([]string{w.title}, w.aliases...) {
-		if parsebook.Names(name, title, w.authors) {
+		if parsebook.Names(name, title, w.authorNames()) {
 			return true
 		}
 	}
@@ -175,6 +285,9 @@ func ReleaseFacts(format Format, info parsebook.Info, raw indexer.RawItem, impl 
 	facts := score.Facts{
 		Release: score.ReleaseFacts{Title: raw.Title, ReleaseGroup: info.ReleaseGroup, Seeders: raw.Seeders, Leechers: raw.Peers, Protocol: judge.ProtocolFor(impl), DownloadVolumeFactor: raw.DownloadVolumeFactor, PeerBytesPerSec: raw.PeerBytesPerSec},
 		File:    score.FileFacts{ReleaseGroup: info.ReleaseGroup, ProperRepack: info.Version > 1, Revision: info.Version},
+	}
+	if info.Language != "" {
+		facts.File.AudioLanguages = []string{info.Language}
 	}
 	for _, claimed := range info.Formats {
 		if slices.Contains(format.Extensions, claimed) {

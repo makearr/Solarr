@@ -710,6 +710,10 @@ func factsFromRelease(parsed parse.Result, raw indexer.RawItem, impl string) sco
 	// A bare "320" or "V0" with no codec word is LAME MP3; left blank it fits every profile and outranks a stated AAC.
 	if facts.File.AudioCodec == "" && !facts.File.Lossless && (parsed.Attributes.BitrateKbps > 0 || parsed.Attributes.VBRPreset != "") {
 		facts.File.AudioCodec = "mp3"
+		// An M4A holds AAC (or ALAC, which a release calls lossless), never MP3.
+		if parsed.Attributes.Container == "m4a" {
+			facts.File.AudioCodec = "aac"
+		}
 	}
 	if parsed.Attributes.Edition != "" {
 		facts.File.EditionTokens = []string{parsed.Attributes.Edition}

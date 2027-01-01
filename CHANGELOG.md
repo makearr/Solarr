@@ -4,6 +4,18 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- A book or audiobook release saying its language (`-DE-`, "German") is judged by the language profile, and an abridged reading ranks behind a whole one.
+- An audiobook release far too small for the book's length (a sample or a single part) is listed as refused.
+- A book search also asks for a translated title and one pen name together with the author.
+- Video tracks and video discs of a release are no longer counted as missing tracks of the album.
+- Book and audiobook names joined by hyphens alone (`Author-Title-AUDIOBOOK-WEB-2020-GRP`), a posted file's usenet subject and hyphenated or 10-digit ISBNs are read.
+- A title written another way is recognised: "Book Two" and "Book 2", "Pt. II" and "Part 2", "Vol." and "Volume", "Mister" and "Mr", umlauts written out ("ue"), "L.Title" for "L'Title", and a book without the author's name in front of it.
+- More audio quality spellings are read from music release names (`WEBFLAC`, `FLAC24bit`, `FLAC_24_bit`, `Ogg-Vorbis Q10`, `@320`, WavPack, `[M4A-256]` as AAC), and tracker tags, ruTracker genre heads and "Discografia Completa" no longer end up in the album title.
+- A book search refuses another book of the series or author that carries the wanted title ("Title 3", "Title Rising"), and ranks a release whose title says more than the book's behind an exact one.
+- A book or audiobook search uses the author's other names, from its source and from the alias lists (a pen name, another spelling), and reads "Rowling, J.K.", "JK Rowling" and "J. K. Rowling" as one writer; a release by another writer of the same surname is listed as refused.
+- A book or audiobook search no longer takes a multi-book pack, a summary or study guide, a single disc, part or file, or a film of the book for the book; such a release is listed as refused with the reason and can still be sent.
+- Release names written with long dashes (`Artist – Album`) or with character codes (`&amp;`, `&#039;`) are read like any other, by every media type.
+- An audiobook ripped into `CD1`, `Disc 2` folders keeps its folder's title, and a folder numbered `01 - Title` is no longer read as written by "01".
 - A film or episode whose title happens to hold a studio's name is no longer suggested for the adult library.
 - A video whose file and folder names say nothing is identified by the title stored inside it.
 - Subtitle scoring treats web download and web rip (and Blu-ray encodes) alike, knows sister release groups, marks down another cut and distrusts a hash match of another source.

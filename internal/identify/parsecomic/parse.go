@@ -113,7 +113,7 @@ var languages = map[string]string{"english": "en", "eng": "en", "en": "en", "fr"
 // Parse reads a file name (with or without directories), a folder name or a release name.
 func Parse(name string) Claim {
 	var c Claim
-	base := path.Base(strings.ReplaceAll(name, "\\", "/"))
+	base := releasename.Plain(path.Base(strings.ReplaceAll(name, "\\", "/")))
 	if dot := strings.LastIndex(base, "."); dot > 0 {
 		if ext := strings.ToLower(base[dot+1:]); archiveExtensions[ext] {
 			c.Extension = ext

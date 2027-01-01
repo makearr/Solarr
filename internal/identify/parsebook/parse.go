@@ -49,14 +49,18 @@ var AudioFormats = []string{"m4b", "m4a", "mp3", "aac", "flac", "ogg", "opus", "
 var (
 	yearPattern    = regexp.MustCompile(`(?:^|[^0-9])((?:1[5-9]|20)[0-9]{2})(?:[^0-9]|$)`)
 	bitratePattern = regexp.MustCompile(`(?i)\b([0-9]{2,3})\s?k(?:bps|b/s|bit)?\b`)
-	isbnPattern    = regexp.MustCompile(`\b(97[89][0-9]{10})\b`)
-	asinPattern    = regexp.MustCompile(`\b(B0[0-9A-Z]{8})\b`)
+	// postedFileEnd is the volume and extension a posted file adds to the release's name.
+	postedFileEnd = regexp.MustCompile(`(?i)(?:\.(?:part\d+|vol\d+\+\d+))?\.(?:rar|par2|nfo|sfv|r\d\d|zip|nzb)$`)
+	asinPattern   = regexp.MustCompile(`\b(B0[0-9A-Z]{8})\b`)
 	// bracketedASIN is an older book's ASIN, which is its ISBN-10, named in brackets as an audiobook folder does.
 	bracketedASIN    = regexp.MustCompile(`\[([0-9]{9}[0-9X])\]`)
 	bracketPattern   = regexp.MustCompile(`[\[(\{][^\])\}]*[\])\}]`)
 	groupPattern     = regexp.MustCompile(`-([A-Za-z0-9]{2,15})$`)
 	numberingPattern = regexp.MustCompile(`(?i)^(?:(?:book|vol(?:ume)?|part|no)\.?\s*)?[0-9]{1,3}(?:\.[0-9])?\s*(?:[-.:)]\s*|\s+)`)
 	trailingNumber   = regexp.MustCompile(`\s[0-9]{1,3}$`)
+	// listNumber is a part that only counts ("01"), punctuatedNumber a name numbered as a list is ("01. Title").
+	listNumber       = regexp.MustCompile(`^(?:0[0-9]|[0-9]{1,2})$`)
+	punctuatedNumber = regexp.MustCompile(`^[0-9]{1,3}(?:\.[0-9])?\s*[-.)]\s`)
 	separatorPattern = regexp.MustCompile(`\s+-\s+|\s*[–—]\s*`)
 	// exportDate is the " on 02+04+2013" an Open Library export puts after the author.
 	exportDate  = regexp.MustCompile(`\s+on\s+\d{2}\+\d{2}\+\d{4}\b`)
@@ -71,16 +75,24 @@ var (
 // Parse reads a release name; ok is false when it names no title at all.
 func Parse(name string) (Info, bool) {
 	info := Info{}
-	name = strings.TrimSpace(name)
+	name = strings.TrimSpace(releasename.Plain(name))
 	info.Language = edition.FromName(name)
+	if info.Language == "" {
+		info.Language = languageOfScene(name)
+	}
 	if extension := strings.ToLower(strings.TrimPrefix(path.Ext(name), ".")); isFormat(extension) {
 		info.Formats = append(info.Formats, extension)
 		name = strings.TrimSuffix(name, path.Ext(name))
 	}
+	if posted := postedFile.FindStringSubmatch(name); posted != nil {
+		name = postedFileEnd.ReplaceAllString(posted[1], "")
+	}
 	if releasename.Hashed(name) {
 		return info, false
 	}
-	if !strings.Contains(name, " ") && strings.Count(name, ".")+strings.Count(name, "_") >= 2 {
+	if spaced, group, ok := hyphenScene(name); ok {
+		info.ReleaseGroup, name = group, spaced
+	} else if !strings.Contains(name, " ") && strings.Count(name, ".")+strings.Count(name, "_") >= 2 {
 		if group := groupPattern.FindStringSubmatch(name); group != nil {
 			info.ReleaseGroup = group[1]
 			name = strings.TrimSuffix(name, group[0])
@@ -90,6 +102,9 @@ func Parse(name string) (Info, bool) {
 	info.read(name)
 	clean := exportDate.ReplaceAllString(bracketPattern.ReplaceAllString(name, " "), " ")
 	clean = noiseWords.ReplaceAllString(clean, " ")
+	if _, written := readISBN(clean); written != "" {
+		clean = strings.ReplaceAll(clean, written, " ")
+	}
 	for _, id := range []string{info.ISBN, info.ASIN} {
 		if id != "" {
 			clean = strings.ReplaceAll(clean, id, " ")
@@ -118,9 +133,7 @@ func (info *Info) read(name string) {
 	if found := bitratePattern.FindStringSubmatch(name); found != nil {
 		info.BitrateKbps, _ = strconv.Atoi(found[1])
 	}
-	if found := isbnPattern.FindStringSubmatch(name); found != nil {
-		info.ISBN = found[1]
-	}
+	info.ISBN, _ = readISBN(name)
 	if found := asinPattern.FindStringSubmatch(name); found != nil {
 		info.ASIN = found[1]
 	} else if found := bracketedASIN.FindStringSubmatch(name); found != nil {
@@ -143,6 +156,9 @@ func (info *Info) read(name string) {
 func (info *Info) split(clean string) {
 	clean = collapse(clean)
 	parts := partsOf(clean)
+	if len(parts) > 1 && listNumber.MatchString(parts[0]) {
+		parts = parts[1:]
+	}
 	switch {
 	case len(parts) == 0:
 		return
@@ -242,8 +258,14 @@ func ParsePath(relPath string, byFolder bool) (Info, bool) {
 	}
 	// A lone "01.epub" under "Author/Title/" says nothing itself; a higher number there may be a series's other book.
 	byFolder = byFolder || (firstNumber.MatchString(strings.TrimSuffix(base, path.Ext(base))) && path.Dir(folder) != ".")
+	named := strings.TrimSuffix(base, path.Ext(base))
 	if byFolder && folder != "." {
-		info, ok = Parse(path.Base(folder))
+		// A set ripped disc by disc keeps the book's name above the "CD1" folders.
+		for isDiscFolder(path.Base(folder)) && path.Dir(folder) != "." {
+			folder = path.Dir(folder)
+		}
+		named = path.Base(folder)
+		info, ok = Parse(named)
 		folder = path.Dir(folder)
 		if isFormat(extension) {
 			info.Formats = append([]string{extension}, slices.DeleteFunc(info.Formats, func(format string) bool { return format == extension })...)
@@ -274,7 +296,7 @@ func ParsePath(relPath string, byFolder bool) (Info, bool) {
 	if info.Author == "" && folder != "." {
 		author := path.Base(folder)
 		// "Author/Series/Title": a folder above a numbered book names the series, the one above that the author.
-		if parent := path.Base(path.Dir(folder)); parent != "." && parent != "/" && numberingPattern.MatchString(info.Titles[0]+" ") {
+		if parent := path.Base(path.Dir(folder)); parent != "." && parent != "/" && (punctuatedNumber.MatchString(named) || numberingPattern.MatchString(info.Titles[0]+" ")) {
 			author = parent
 		}
 		if parsed, found := Parse(author); found {
@@ -293,6 +315,12 @@ func folderNamesTheTitleNotTheAuthor(folder string, info Info) bool {
 	}
 	parsed, found := Parse(path.Base(outer))
 	return found && CleanTitle(parsed.Title) == CleanTitle(info.Title)
+}
+
+// isDiscFolder says a folder is one disc of a set; a "Volume 2" or "BD 2" folder may be a book of its own.
+func isDiscFolder(name string) bool {
+	medium, _, ok := releasename.DiscFolder(name)
+	return ok && (medium == "cd" || medium == "disc" || medium == "disk")
 }
 
 func isFormat(extension string) bool {
