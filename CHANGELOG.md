@@ -4,6 +4,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- Many more release groups are read as Sonarr and Radarr read them (QxR, TAoE, YTS, YIFY, groups with accented names), and words such as "bit" or "Rip" are no longer taken for one.
 - Obfuscated release and file names (hashes, "abc.xyz") are no longer read as titles by the film, book and music readers, as the series reader already did; a film file named so takes its folder's name.
 - Comic and manga names written with dots and a bracket (`Title.005.(2016).cbz`) are read: the issue was lost.
 - Usenet comic releases (`Title.008.2025.HYBRID.COMIC.eBook-GRP`), a publisher or reading-order number before the series (`Marvel-Title.003...`, `059 - Title 008`) and "No 08" are read; such releases matched nothing before.

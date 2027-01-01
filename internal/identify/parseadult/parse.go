@@ -58,7 +58,9 @@ var (
 	// bracketed is a (...) or [...] group of a title.
 	bracketed   = regexp.MustCompile(`\(([^()]*)\)|\[([^\[\]]*)\]`)
 	groupSuffix = regexp.MustCompile(`-([A-Za-z0-9]{2,12})$`)
-	spaces      = regexp.MustCompile(`\s+`)
+	// dashlessGroup is a group a scene release joins with a dot instead of a dash.
+	dashlessGroup = regexp.MustCompile(`[. ](PRT)(?:\[XvX\])?$`)
+	spaces        = regexp.MustCompile(`\s+`)
 	// trailingYear is the release year a plain name ends in.
 	trailingYear = regexp.MustCompile(` \(?((?:19|20)\d\d)\)?$`)
 )
@@ -179,7 +181,11 @@ func ParseRelease(name string) (Info, bool) {
 	}
 	info := Info{Studio: match[1], Year: year, Date: date}
 	rest := match[5]
-	if group := groupSuffix.FindStringSubmatch(rest); group != nil {
+	group := groupSuffix.FindStringSubmatch(rest)
+	if group == nil {
+		group = dashlessGroup.FindStringSubmatch(rest)
+	}
+	if group != nil {
 		info.Group = group[1]
 		rest = strings.TrimSuffix(rest, group[0])
 	}

@@ -51,11 +51,11 @@ var (
 	cleanGroupRe        = compile(`^(.*?[-._ ](S\d+E\d+)[-._ ])|`+releasename.JunkSuffixes, regexp2.IgnoreCase)
 	cleanTorrentSuffix  = compile(`\[(?:ettv|rartv|rarbg|cttv|publichd)\]$`, regexp2.IgnoreCase)
 	cleanQualityBracket = compile(`\[[a-z0-9 ._-]+\]$`, regexp2.IgnoreCase)
-	releaseGroupRe      = compile(`-(?<releasegroup>[a-z0-9]+(?<part2>-[a-z0-9]+)?(?!.+?(?:480p|576p|720p|1080p|2160p)))(?<!(?:WEB-DL|Blu-Ray|480p|576p|720p|1080p|2160p|DTS-HD|DTS-X|DTS-MA|DTS-ES|-ES|-EN|-CAT|[ ._]\d{4}-\d{2}|-\d{2})(?:\k<part2>)?)(?:\b|[-._ ]|$)|[-._ ]\[(?<releasegroup>[a-z0-9]+)\]$`, regexp2.IgnoreCase)
+	releaseGroupRe      = compile(`-(?<releasegroup>(?:[\p{L}\p{N}]+$|[a-z0-9]+)(?<part2>-[a-z0-9]+)?(?!.+?(?:480p|576p|720p|1080p|2160p)))(?<!(?:WEB-(?:DL|Rip)|-HDRip|-ENG|-JAP|-GER|-FRA|-FRE|-ITA|\d{1,2}-bit|Blu-Ray|480p|576p|720p|1080p|2160p|DTS-HD|DTS-X|DTS-MA|DTS-ES|-ES|-EN|-CAT|[ ._]\d{4}-\d{2}|-\d{2})(?:\k<part2>)?)(?:\b|[-._ ]|$)|[-._ ]\[(?<releasegroup>[a-z0-9]+)\]$`, regexp2.IgnoreCase)
 	invalidGroupRe      = compile(`^([se]\d+|[0-9a-f]{8})$`, regexp2.IgnoreCase)
 	animeGroupRe        = compile(`^(?:\[(?<subgroup>(?!\s).+?(?<!\s))\](?:_|-|\s|\.)?)`, regexp2.IgnoreCase)
-	exceptionExactRe    = compile(`(?<releasegroup>(?:D\-Z0N3|Fight-BB|VARYG|E\.N\.D|KRaLiMaRKo|BluDragon|DarQ|KCRT|BEN[_. ]THE[_. ]MEN)\b)`, regexp2.IgnoreCase)
-	exceptionGroupRe    = compile(`(?<=[._ \[])(?<releasegroup>(Silence|afm72|Panda|Ghost|MONOLITH|Tigole|Joy|ImE|UTR|t3nzin|Anime Time|Project Angel|Hakata Ramen|HONE|Vyndros|SEV|Garshasp|Kappa|Natty|RCVR|SAMPA|YOGI|r00t|EDGE2020|RZeroX)(?=\]|\)))`, regexp2.IgnoreCase)
+	exceptionExactRe    = compile(`\b(?<releasegroup>(?:D\-Z0N3|Fight-BB|VARYG|E\.N\.D|KRaLiMaRKo|BluDragon|DarQ|KCRT|BEN[_. ]THE[_. ]MEN|Koten_Gars|ZØNEHD|HQMUX|YIFY|YTS(?:\.(?:MX|LT|AG))?|TMd|Eml HDTeam|LMain|TAoE|QxR|126811)\b)`, regexp2.IgnoreCase)
+	exceptionGroupRe    = compile(`(?<=[._ \[])(?<releasegroup>(Silence|afm72|Panda|Ghost|MONOLITH|Tigole|Joy|ImE|UTR|t3nzin|Anime Time|Project Angel|Hakata Ramen|HONE|Vyndros|SEV|Garshasp|Kappa|Natty|RCVR|SAMPA|YOGI|r00t|EDGE2020|RZeroX|GiLG|FreetheFish|Anna|Bandi|Qman|theincognito|HDO|DusIctv|DHD|CtrlHD|-ZR-|ADC|XZVN|RH|Kametsu|Celdra)(?=\]|\)))`, regexp2.IgnoreCase)
 	yearInTitleRe       = compile(`^(?<title>.+?)[-_. ]+?[\(\[]?(?<year>\d{4})[\]\)]?`, regexp2.IgnoreCase)
 	titleComponentsRe   = compile(`^(?:(?<title>.+?) \((?<title>.+?)\)|(?<title>.+?) \| (?<title>.+?)|(?<title>.+?) AKA (?<title>.+?))$`, regexp2.IgnoreCase)
 	partRe              = compile(`\(\d+\)$`, 0)
@@ -689,9 +689,10 @@ func ParseReleaseGroup(title string) string {
 		value, _ := groupValue(m, "subgroup")
 		return value
 	}
-	title = replace(cleanGroupRe, title, "")
+	// A suffix an indexer appends can stand behind the file's extension.
+	title = removeFileExtension(replace(cleanGroupRe, title, ""))
 
-	for _, re := range []*regexp2.Regexp{exceptionGroupRe, exceptionExactRe} {
+	for _, re := range []*regexp2.Regexp{exceptionExactRe, exceptionGroupRe} {
 		if matches := allMatches(re, title); len(matches) > 0 {
 			value, _ := groupValue(matches[len(matches)-1], "releasegroup")
 			return value

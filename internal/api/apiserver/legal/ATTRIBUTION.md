@@ -18,6 +18,7 @@ Ported are patterns, word lists and test shapes; the program around them is Sola
   `SourceRegex` (cam, telesync, telecine, workprint, screener, regional, DVD-R) and `BRDISKRegex`, into
   `internal/identify/parsetv/prerelease.go`. Changed: words that are also title words count only behind the year or the
   resolution, and HD DVD alone no longer marks a disc.
+- **Release groups**: Radarr `Parser/ReleaseGroupParser.cs` at `7060903` (GPL-3.0), the exact and bracketed exception lists, their order and the false endings, into `internal/identify/parsetv/parse.go`; test expectations follow Sonarr's current `ReleaseGroupParserFixture`.
 
 ### Import rules — from Radarr and Sonarr (GPL-3.0)
 
