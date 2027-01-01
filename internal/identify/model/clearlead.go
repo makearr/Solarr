@@ -59,7 +59,23 @@ func RankReadings(own, rivals []Identification) []Identification {
 	}
 	out = append(out, rivals...)
 	slices.SortStableFunc(out, func(a, b Identification) int { return cmp.Compare(b.fit(), a.fit()) })
-	return out
+	return keepProviderTop(out)
+}
+
+// shownFirst is how many suggestions a person sees at a glance.
+const shownFirst = 3
+
+// keepProviderTop lifts the provider's first hit to the last of the first few: a provider finds a work by names its
+// answer does not show, which no fit can score.
+func keepProviderTop(list []Identification) []Identification {
+	at := slices.IndexFunc(list, func(c Identification) bool { return c.ProviderTop && c.OtherType() == "" })
+	if at < shownFirst {
+		return list
+	}
+	top := list[at]
+	copy(list[shownFirst:at+1], list[shownFirst-1:at])
+	list[shownFirst-1] = top
+	return list
 }
 
 // Parsed is the title the candidate was read by, "" when its evidence names none.
@@ -178,5 +194,5 @@ func ByFit(candidates []Identification) []Identification {
 		}
 	}
 	slices.SortStableFunc(out, func(a, b Identification) int { return cmp.Compare(b.Confidence, a.Confidence) })
-	return out
+	return keepProviderTop(out)
 }

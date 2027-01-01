@@ -98,6 +98,8 @@ type Identification struct {
 	Evidence   []MatchEvidence
 	// Fit is the shared evidence score of a searched candidate; nil judges it by Confidence.
 	Fit *Fit
+	// ProviderTop marks the search's own first answer, which stays among the first suggestions whatever its fit.
+	ProviderTop bool `json:",omitempty"`
 }
 
 // Precedence ranks kinds of evidence, strongest last so the zero value is the weakest.

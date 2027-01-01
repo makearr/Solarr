@@ -8,10 +8,11 @@ import (
 	"github.com/makearr/Solarr/internal/identify/titlekey"
 )
 
-// askedForTitles is how many candidates are asked for their other titles, a request or two each.
+// askedForTitles is how many candidates of the provider's ranking, and how many of the best fits, are asked for their
+// other titles, a request or two each.
 const askedForTitles = 3
 
-// Refit scores the best few candidates again with the other titles their provider knows, when no listed title settles
+// Refit scores the provider's first and the best few candidates again with the other titles their provider knows, when no listed title settles
 // it: a name in another language matches none of the titles a search answers with. found[i].Fit is listing(i)'s.
 func Refit(claim Facts, found []model.Identification, listing func(int) Facts, others func(int) []string) {
 	var ask []int
@@ -25,9 +26,16 @@ func Refit(claim Facts, found []model.Identification, listing func(int) Facts, o
 			ask = append(ask, i)
 		}
 	}
-	// Stable, so the provider's ranking decides between hits that agree equally badly.
+	// A provider finds a series by a translated name its answer does not show, so its own first hits are asked whatever
+	// they fit; found is in the provider's order.
+	ranked := slices.Clone(ask[:min(askedForTitles, len(ask))])
 	slices.SortStableFunc(ask, func(a, b int) int { return cmp.Compare(found[b].Fit.Score, found[a].Fit.Score) })
 	for _, i := range ask[:min(askedForTitles, len(ask))] {
+		if !slices.Contains(ranked, i) {
+			ranked = append(ranked, i)
+		}
+	}
+	for _, i := range ranked {
 		// Among dozens of translations one is near any name by chance, so only one that is the name counts.
 		names := slices.DeleteFunc(others(i), func(name string) bool { return !claims(claim, name) })
 		if len(names) == 0 {

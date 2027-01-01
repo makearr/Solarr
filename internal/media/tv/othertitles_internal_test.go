@@ -40,3 +40,18 @@ func TestRefit_ATitleInAnotherLanguageKeepsTheRules(t *testing.T) {
 		}
 	}
 }
+
+// The provider found the series by a name its answer does not show, and other hits fit the words better.
+func TestRefit_TheProvidersFirstHitIsAskedWhateverItFits(t *testing.T) {
+	resolver := Resolver{Service: Service{TMDB: translated{titles: map[int64][]string{1: {"Die stillen Wellen - Reise in die Tiefe"}}}}}
+	guess := FolderGuess{Title: "Die stillen Wellen - Reise in die Tiefe"}
+	candidates := []Candidate{{TVDBID: 11, TMDBID: 1, Title: "The Deep Quiet"}}
+	for i := range 4 {
+		candidates = append(candidates, Candidate{TVDBID: int64(20 + i), TMDBID: int64(20 + i), Title: "Die Reise in die Berge"})
+	}
+	offered := fitted(candidates, guess, false)
+	resolver.refit(t.Context(), candidates, guess, offered)
+	if offered[0].Fit.Score < model.ClearLeadFloor {
+		t.Errorf("the first hit fits %.2f, want its translated title counted", offered[0].Fit.Score)
+	}
+}

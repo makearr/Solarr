@@ -4,6 +4,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- A series the provider found by a translated name no longer sinks below unrelated suggestions: its first hits are compared by their titles in other languages, and its top answer stays among the first three.
 - A series folder named in another language is compared with the other titles of the best few search results.
 - A comic written as one word or two ("Lampman", "Lamp Man") is found when the sources list it hyphenated, and "Facsimile Edition" is no longer read as part of the series' name.
 - A disc folder with a date or title after a comma ("CD 1, ...") belongs to its album folder.

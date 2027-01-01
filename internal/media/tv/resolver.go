@@ -908,11 +908,12 @@ func identifications(candidates []Candidate) []model.Identification {
 			continue
 		}
 		out = append(out, model.Identification{
-			Strategy:   "parse",
-			ExternalID: &model.ExternalID{Provider: provider, ExternalID: strconv.FormatInt(externalID, 10), Confidence: 1 - 0.05*float64(rank)},
-			Precedence: model.PrecedenceSearched,
-			Confidence: max(0.1, 0.6-0.05*float64(rank)),
-			Evidence:   model.ExternalID{Title: candidate.Title, Date: model.YearDate(candidate.Year), Picture: candidate.Poster}.Evidence(),
+			Strategy:    "parse",
+			ProviderTop: rank == 0,
+			ExternalID:  &model.ExternalID{Provider: provider, ExternalID: strconv.FormatInt(externalID, 10), Confidence: 1 - 0.05*float64(rank)},
+			Precedence:  model.PrecedenceSearched,
+			Confidence:  max(0.1, 0.6-0.05*float64(rank)),
+			Evidence:    model.ExternalID{Title: candidate.Title, Date: model.YearDate(candidate.Year), Picture: candidate.Poster}.Evidence(),
 		})
 	}
 	return out
