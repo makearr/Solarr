@@ -244,6 +244,20 @@ func TestSearchAddsTMDBShowsTheTVDBDoesNotListAndDropsTheOnesItDoes(t *testing.T
 	}
 }
 
+func TestSearchFilesTMDBsOriginalNameByTheSeriesID(t *testing.T) {
+	show := skyhookShow()
+	show.TMDBID = 7
+	hits := []tmdb.Hit{{ID: 7, Name: "Another Wording", OriginalName: "Beispielsendung", FirstAirDate: "2019-01-05"}}
+	service := tv.Service{Skyhook: searchSkyhook{series: show}, TMDB: fakeTMDB{hits: hits}}
+	found, err := service.Search(t.Context(), "show", 0, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(found) != 1 || !slices.Equal(found[0].AltTitles, []string{"Beispielsendung"}) {
+		t.Errorf("found = %+v, want one series with TMDB's original name", found)
+	}
+}
+
 func TestSearchWithOnlyTMDBStillAnswers(t *testing.T) {
 	service := tv.Service{TMDB: fakeTMDB{hits: []tmdb.Hit{{ID: 8, Name: "Announced Show"}}}}
 	found, err := service.Search(t.Context(), "show", 0, 10)

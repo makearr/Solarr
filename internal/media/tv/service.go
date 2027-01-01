@@ -1234,6 +1234,9 @@ func (s Service) Search(ctx context.Context, term string, year, limit int) ([]Ca
 	extra, alternatives := s.searchTMDB(ctx, term, year, candidates)
 	for i := range candidates {
 		candidates[i].AltTitles = alternatives[searchKey(candidates[i].Title, candidates[i].Year)]
+		if id := candidates[i].TMDBID; id > 0 {
+			candidates[i].AltTitles = append(candidates[i].AltTitles, alternatives[tmdbKey(id)]...)
+		}
 	}
 	if len(candidates)+len(extra) == 0 && skyhookErr != nil {
 		return nil, skyhookErr
@@ -1263,15 +1266,19 @@ func (s Service) searchTMDB(ctx context.Context, term string, year int, have []C
 	for _, candidate := range have {
 		covered[searchKey(candidate.Title, candidate.Year)] = true
 		if candidate.TMDBID > 0 {
-			covered["tmdb:"+strconv.FormatInt(candidate.TMDBID, 10)] = true
+			covered[tmdbKey(candidate.TMDBID)] = true
 		}
 	}
 	var found []Candidate
 	for _, hit := range hits {
 		year := yearOf(hit.FirstAirDate)
-		if covered[searchKey(hit.Name, year)] || covered["tmdb:"+strconv.FormatInt(hit.ID, 10)] {
+		if covered[searchKey(hit.Name, year)] || covered[tmdbKey(hit.ID)] {
 			if hit.OriginalName != "" && hit.OriginalName != hit.Name {
+				// A series covered by its id may be listed under another title or year than TMDB's.
 				key := searchKey(hit.Name, year)
+				if covered[tmdbKey(hit.ID)] {
+					key = tmdbKey(hit.ID)
+				}
 				alternatives[key] = append(alternatives[key], hit.OriginalName)
 			}
 			continue
@@ -1283,6 +1290,8 @@ func (s Service) searchTMDB(ctx context.Context, term string, year int, have []C
 	}
 	return found, alternatives
 }
+
+func tmdbKey(id int64) string { return "tmdb:" + strconv.FormatInt(id, 10) }
 
 // searchKey names a hit by title without TheTVDB's "(US)" or "(2019)" disambiguation, and year.
 func searchKey(title string, year int) string {

@@ -4,6 +4,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- A series' original name from TMDB is kept also when TMDB lists it under another title or year, so a search and a scan find it by that name.
 - **A series named in another language is placed by itself** when it is the only series called so, every metadata source answered and it has the episode the files name.
 - **Audio without tags is recognised faster**: up to ten fingerprints go to AcoustID in one request instead of one each.
 - **A held problem that solves itself closes itself**: it is kept under Fixed as "Went away by itself" with the date.
