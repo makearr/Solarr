@@ -364,7 +364,12 @@ type Candidate struct {
 	Poster        string
 	// Traits say which library it belongs in.
 	Traits media.Traits
+	// Listed are the names an alias list gives a film of this title.
+	Listed []string
 }
+
+// names are every title the film goes by here, the listed ones included.
+func (c Candidate) names() []string { return append([]string{c.Title, c.OriginalTitle}, c.Listed...) }
 
 // ref is the provider and id the film is stored and added under: TMDB's, else IMDb's.
 func (c Candidate) ref() (provider, externalID string) {

@@ -370,3 +370,12 @@ func (l ListAliases) EachName(ctx context.Context, mediaType string, categoryID 
 		}
 	}
 }
+
+// AliasesOf are what the lists call a work of this name; none when they cannot be read, which only costs a match.
+func (l ListAliases) AliasesOf(ctx context.Context, mediaType string, categoryID int64, name string) []string {
+	aliases, err := librarydb.New(l.store.Read()).ListListedAliasesOfName(ctx, librarydb.ListListedAliasesOfNameParams{MediaType: mediaType, NameKey: AliasKey(name), CategoryID: categoryID})
+	if err != nil {
+		return nil
+	}
+	return aliases
+}

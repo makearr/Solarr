@@ -16,13 +16,13 @@ var seasonTail = regexp.MustCompile(`(?i)[ ._-]+(?:(?:[ivxl]+|\d{1,2}(?:st|nd|rd
 const looseFit = 0.6
 
 // offeredByFewerWords are the series of a name that numbers no episode and found nothing as written.
-func (c Resolver) offeredByFewerWords(ctx context.Context, guess FolderGuess) []model.Identification {
+func (c Resolver) offeredByFewerWords(ctx context.Context, categoryID int64, guess FolderGuess) []model.Identification {
 	shorter := seasonTail.ReplaceAllString(guess.Title, "")
 	if shorter == "" || shorter == guess.Title {
 		return nil
 	}
 	guess.Title = shorter
-	candidates, err := c.search(ctx, guess)
+	candidates, err := c.search(ctx, categoryID, guess)
 	if err != nil {
 		c.Logger.Warn("tv series lookup failed", slog.String("title", shorter), slog.Any("error", err))
 		return nil

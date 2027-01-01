@@ -1190,6 +1190,14 @@ type Candidate struct {
 	AltTitles []string
 	// Traits say which library it belongs in.
 	Traits media.Traits
+	// Listed are the names an alias list gives a series of this title.
+	Listed []string
+}
+
+// names are every title the series goes by here, the listed ones included.
+func (c Candidate) names() []string {
+	names := append([]string{c.Title, trailingBrackets.ReplaceAllString(c.Title, "")}, c.AltTitles...)
+	return append(names, c.Listed...)
 }
 
 // Search finds series by name (and premiere year, when known) through Skyhook, and through TMDB when a key is stored for shows TheTVDB does not list

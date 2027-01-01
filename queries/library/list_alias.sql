@@ -96,3 +96,9 @@ ORDER BY t.id LIMIT sqlc.arg(page);
 SELECT id, name, alias FROM list_alias
 WHERE media_type = sqlc.arg(media_type) AND entity = 'work' AND category_id IN (0, sqlc.arg(category_id)) AND id > sqlc.arg(after_id)
 ORDER BY id LIMIT sqlc.arg(page);
+
+-- What the lists call a work of this name, whether the library holds it or not.
+-- name: ListListedAliasesOfName :many
+SELECT DISTINCT alias FROM list_alias
+WHERE media_type = sqlc.arg(media_type) AND entity = 'work' AND name_key = sqlc.arg(name_key) AND name_key <> '' AND category_id IN (0, sqlc.arg(category_id))
+ORDER BY alias LIMIT 500;

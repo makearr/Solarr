@@ -1196,6 +1196,8 @@ type Querier interface {
 	ListLinkedRenameFilesOnRoot(ctx context.Context, arg ListLinkedRenameFilesOnRootParams) ([]ListLinkedRenameFilesOnRootRow, error)
 	ListListedAliasesByID(ctx context.Context, workID int64) ([]ListListedAliasesByIDRow, error)
 	ListListedAliasesByName(ctx context.Context, arg ListListedAliasesByNameParams) ([]ListListedAliasesByNameRow, error)
+	// What the lists call a work of this name, whether the library holds it or not.
+	ListListedAliasesOfName(ctx context.Context, arg ListListedAliasesOfNameParams) ([]string, error)
 	ListListedNamePage(ctx context.Context, arg ListListedNamePageParams) ([]ListListedNamePageRow, error)
 	// The people a list says go by a name, by their id or by the name the list knows them by.
 	ListListedPersonAliases(ctx context.Context, aliasKey string) ([]ListListedPersonAliasesRow, error)

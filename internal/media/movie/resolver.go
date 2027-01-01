@@ -5,6 +5,7 @@ import (
 	"context"
 	"log/slog"
 	"maps"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -16,6 +17,7 @@ import (
 	"github.com/makearr/Solarr/internal/identify/model"
 	"github.com/makearr/Solarr/internal/identify/parsemovie"
 	"github.com/makearr/Solarr/internal/identify/parsetv"
+	"github.com/makearr/Solarr/internal/identify/releasename"
 	"github.com/makearr/Solarr/internal/identify/titlekey"
 	"github.com/makearr/Solarr/internal/importing/batch"
 	"github.com/makearr/Solarr/internal/media"
@@ -44,6 +46,8 @@ type Resolver struct {
 	Locks *keyedlock.Locks
 	// Enrich asks a created work's slow providers afterwards; nil asks none.
 	Enrich func(ctx context.Context, workID int64)
+	// Aliases are the names an alias list gives a work of a title; nil knows none.
+	Aliases func(ctx context.Context, mediaType string, categoryID int64, title string) []string
 	// Threshold is import.auto_commit_confidence; nil takes its default.
 	Threshold func() float64
 }
@@ -73,7 +77,8 @@ func (r Resolver) Resolve(ctx context.Context, categoryID int64, info parsemovie
 	if strings.TrimSpace(info.Title) == "" {
 		return 0, nil, nil
 	}
-	if id, found := r.inLibrary(ctx, categoryID, info); found {
+	// A promo named exactly like a held film is not that film.
+	if id, found := r.inLibrary(ctx, categoryID, info); found && !releasename.NamesPromo(info.ReleaseTitle, append([]string{info.Title}, info.AllTitles...)...) {
 		return id, nil, nil
 	}
 	candidates, err := r.Service.Search(ctx, info.Title, info.Year, searchLimit)
@@ -93,17 +98,54 @@ func (r Resolver) Resolve(ctx context.Context, categoryID int64, info parsemovie
 			candidates = append(candidates, more...)
 		}
 	}
-	if pick, confidence, ok := r.pickByLength(ctx, categoryID, candidates, info); ok && model.AcceptsFolderMatch(confidence, r.Threshold) {
+	if r.Aliases != nil {
+		for i := range candidates {
+			candidates[i].Listed = r.Aliases(ctx, MediaType, categoryID, candidates[i].Title)
+		}
+	}
+	if pick, confidence, ok := r.pickByLength(ctx, categoryID, candidates, info); ok && model.AcceptsFolderMatch(confidence, r.Threshold) && r.isTheFilm(ctx, categoryID, pick, info) {
 		if id, external := r.byID(ctx, IDs{TMDB: pick.TMDBID, IMDb: pick.IMDbID}, confidence, pick.Title, pick.Year); id != 0 || external != nil {
 			return id, external, nil
 		}
 	}
-	if pick, ok := r.byLeadingWords(ctx, info); ok && model.AcceptsFolderMatch(model.FolderLooseMatch, r.Threshold) {
+	if pick, ok := r.byLeadingWords(ctx, info); ok && model.AcceptsFolderMatch(model.FolderLooseMatch, r.Threshold) && r.isTheFilm(ctx, categoryID, pick, info) {
 		if id, external := r.byID(ctx, IDs{TMDB: pick.TMDBID, IMDb: pick.IMDbID}, model.FolderLooseMatch, pick.Title, pick.Year); id != 0 || external != nil {
 			return id, external, nil
 		}
 	}
 	return 0, nil, r.fitted(ctx, categoryID, candidates, info, named)
+}
+
+// isTheFilm holds a picked film against words the name has and no title of it does: a name that goes on after the
+// title, or promotes it, is the film only when the file's length says so.
+func (r Resolver) isTheFilm(ctx context.Context, categoryID int64, pick Candidate, info parsemovie.Info) bool {
+	if !goesOn(pick, info) && !releasename.NamesPromo(info.ReleaseTitle, pick.names()...) {
+		return true
+	}
+	return info.DurationSec >= 60 && r.runtimeFits(ctx, categoryID, pick, info.DurationSec, false)
+}
+
+var remark = regexp.MustCompile(`\s*(?:\([^()]*\)|\[[^][]*\])\s*$`)
+
+// goesOn says every title of the name that starts as the film's does carries on past it.
+func goesOn(pick Candidate, info parsemovie.Info) bool {
+	longer := false
+	for _, named := range append([]string{info.Title}, info.AllTitles...) {
+		// A remark in brackets at the end is no title word.
+		named = remark.ReplaceAllString(named, "")
+		words := titleWords(named)
+		for _, title := range pick.names() {
+			listed := titleWords(title)
+			switch {
+			case len(listed) == 0:
+			case titleKey(named) == titleKey(title) || match.NamesOneWork(named, pick.names()):
+				return false
+			case len(words) > len(listed) && slices.Equal(words[:len(listed)], listed):
+				longer = true
+			}
+		}
+	}
+	return longer
 }
 
 // maxLengthChecks bounds the namesakes asked for their runtime.
@@ -345,7 +387,8 @@ func pickCandidate(candidates []Candidate, info parsemovie.Info) (Candidate, flo
 		wanted[parsetv.CleanTitle(title)], wanted[titleKey(title)] = true, true
 	}
 	named := func(candidate Candidate) bool {
-		return wanted[parsetv.CleanTitle(candidate.Title)] || wanted[titleKey(candidate.Title)] || namesOriginalTitle(candidate, info)
+		return wanted[parsetv.CleanTitle(candidate.Title)] || wanted[titleKey(candidate.Title)] || namesOriginalTitle(candidate, info) ||
+			match.NamesOneWork(info.Title, candidate.names())
 	}
 	if info.Year == 0 {
 		var sole Candidate
@@ -450,7 +493,7 @@ func (r Resolver) fitted(ctx context.Context, categoryID int64, candidates []Can
 	}
 	best := 0
 	for index, candidate := range candidates {
-		listing := match.Facts{Titles: []string{candidate.Title, candidate.OriginalTitle}}
+		listing := match.Facts{Titles: []string{candidate.Title, candidate.OriginalTitle}, Also: candidate.Listed}
 		if candidate.Year > 0 {
 			listing.Date = strconv.Itoa(candidate.Year)
 		}

@@ -831,7 +831,7 @@ func (p *process) tvResolver() tv.Resolver {
 	return tv.Resolver{
 		Service: p.tvService(), Reader: library.NewSeriesReader(p.library), Clock: clock.NewSystem(), Logger: p.logger,
 		DefaultProfileID: p.defaultQualityProfileID, Categories: settingsview.Categories{Cache: p.cache}, Threshold: p.acceptThreshold,
-		Locks: p.locksFor("tv"), Enrich: p.enrichAfterAdd("tv"),
+		Locks: p.locksFor("tv"), Enrich: p.enrichAfterAdd("tv"), Aliases: library.NewListAliases(p.library).AliasesOf,
 	}
 }
 
@@ -844,7 +844,7 @@ func (p *process) movieResolver() movie.Resolver {
 	return movie.Resolver{
 		Service: p.movieService(), Reader: library.NewSeriesReader(p.library), Logger: p.logger,
 		DefaultProfileID: p.defaultQualityProfileID, Categories: settingsview.Categories{Cache: p.cache}, Threshold: p.acceptThreshold,
-		Locks: p.locksFor("movie"), Enrich: p.enrichAfterAdd("movie"),
+		Locks: p.locksFor("movie"), Enrich: p.enrichAfterAdd("movie"), Aliases: library.NewListAliases(p.library).AliasesOf,
 	}
 }
 

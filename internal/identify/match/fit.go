@@ -2,6 +2,7 @@ package match
 
 import (
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -18,6 +19,8 @@ type Facts struct {
 	// Maker is the studio, author or artist.
 	Maker   string
 	Seconds int
+	// Also are further names a list gives it, which count only beside another of its names.
+	Also []string
 }
 
 const (
@@ -60,6 +63,11 @@ func Fit(claim, listing Facts) *model.Fit {
 				similarity = max(similarity, formlessSimilarity)
 			}
 			numbersDiffer = numbersDiffer && differentNumbers(normalizeTitle(claimed), normalizeTitle(listed))
+		}
+		for _, claimed := range claim.Titles {
+			if claimed != "" && NamesOneWork(withoutQuality(claimed), slices.Concat(listing.Titles, listing.Also)) {
+				similarity, numbersDiffer = max(similarity, formlessSimilarity), false
+			}
 		}
 		if name == "" {
 			name, title = normalizeTitle(listed), listed

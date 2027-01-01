@@ -38,6 +38,8 @@ type Resolver struct {
 	DefaultProfileID int64
 	// Enrich asks a created work's slow providers afterwards; nil asks none.
 	Enrich func(ctx context.Context, workID int64)
+	// Aliases are the names an alias list gives a work of a title; nil knows none.
+	Aliases func(ctx context.Context, mediaType string, categoryID int64, title string) []string
 	// Locks serialises the folders of one name, so the season directories of a series a scan reads side by side ask
 	// the providers once between them; nil means no serialising.
 	Locks *keyedlock.Locks
@@ -257,13 +259,13 @@ func (c Resolver) resolveFolder(ctx context.Context, categoryID int64, folder st
 	if id, found := c.inLibrary(ctx, categoryID, guess); found {
 		return id, nil, nil
 	}
-	candidates, err := c.search(ctx, guess)
+	candidates, err := c.search(ctx, categoryID, guess)
 	if err != nil {
 		c.Logger.Warn("tv series lookup failed", slog.String("folder", folder), slog.Any("error", err))
 		return 0, nil, nil
 	}
 	if len(candidates) == 0 {
-		return 0, nil, c.offeredByFewerWords(ctx, guess)
+		return 0, nil, c.offeredByFewerWords(ctx, categoryID, guess)
 	}
 	if pick, confidence, ok := c.pick(ctx, candidates, guess, relPaths); ok && model.AcceptsFolderMatch(confidence, c.Threshold) {
 		if id, external := c.seriesByIDs(ctx, IDs{TVDB: pick.TVDBID, TMDB: pick.TMDBID}, confidence, pick.Title, pick.Year); id != 0 || external != nil {
@@ -323,7 +325,7 @@ const searchLimit = 20
 
 // search asks the providers for the folder's title and, when the folder gives a year, for the title with the year in
 // brackets as TheTVDB names such a series: that puts "Forever (2014)" first where "Forever" buries it.
-func (c Resolver) search(ctx context.Context, guess FolderGuess) ([]Candidate, error) {
+func (c Resolver) search(ctx context.Context, categoryID int64, guess FolderGuess) ([]Candidate, error) {
 	found, err := c.Service.Search(ctx, guess.Title, guess.Year, searchLimit)
 	asked := 1
 	failed := 0
@@ -353,6 +355,11 @@ func (c Resolver) search(ctx context.Context, guess FolderGuess) ([]Candidate, e
 	}
 	if failed == asked {
 		return nil, err
+	}
+	if c.Aliases != nil {
+		for i := range found {
+			found[i].Listed = c.Aliases(ctx, MediaType, categoryID, trailingBrackets.ReplaceAllString(found[i].Title, ""))
+		}
 	}
 	return found, nil
 }
@@ -543,7 +550,7 @@ func titleMatches(candidates []Candidate, guess FolderGuess) []Candidate {
 	want := parsetv.CleanTitle(guess.Title)
 	var exact, yearless []Candidate
 	for _, candidate := range candidates {
-		if !hasTitle(candidate, want) {
+		if !hasTitle(candidate, want) && !match.NamesOneWork(guess.Title, candidate.names()) {
 			continue
 		}
 		switch {
@@ -842,7 +849,7 @@ func fitted(candidates []Candidate, guess FolderGuess) []model.Identification {
 		if candidate.TVDBID == 0 && candidate.TMDBID == 0 {
 			continue
 		}
-		listing := match.Facts{Titles: append([]string{candidate.Title}, candidate.AltTitles...)}
+		listing := match.Facts{Titles: append([]string{candidate.Title}, candidate.AltTitles...), Also: candidate.Listed}
 		if candidate.Year > 0 {
 			listing.Date = strconv.Itoa(candidate.Year)
 		}

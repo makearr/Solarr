@@ -221,3 +221,28 @@ func TestASeasonSaidInWordsOffersTheShow(t *testing.T) {
 		t.Fatalf("offered %+v (asked %q), want the show below a placing fit", candidates, asked)
 	}
 }
+
+// Two names of one series and its season's name, side by side, are the series.
+func TestANameSaidTwiceIsTheSeries(t *testing.T) {
+	service, opened := newService(t, anyName{noSearchSkyhook{series: fixtureSkyhook()}}, fakeTVmaze{err: errors.New("down")})
+	series := fixtureSkyhook().Title
+	resolver := tv.Resolver{Service: service, Reader: library.NewSeriesReader(opened), Clock: service.Clock, DefaultProfileID: 1, Categories: categories{}, Logger: slog.Default()}
+	name := series + " Kyoshin no Zorb The Final Season S04E02v2 1080p BluRay x265-GRP"
+	resolve := func() bool {
+		id, external, _ := resolver.ResolveFolder(t.Context(), 3, name, []string{name + "/" + name + ".mkv"}, tv.FolderGuess{})
+		return id != 0 || external != nil
+	}
+	if resolve() {
+		t.Fatal("placed with no name known for the extra words")
+	}
+	resolver.Aliases = func(context.Context, string, int64, string) []string { return []string{"Kyoshin no Zorb"} }
+	if !resolve() {
+		t.Error("the title beside its listed name was not placed")
+	}
+}
+
+type anyName struct{ noSearchSkyhook }
+
+func (a anyName) Search(context.Context, string) ([]skyhook.Series, error) {
+	return []skyhook.Series{a.series}, nil
+}

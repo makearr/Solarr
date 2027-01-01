@@ -164,3 +164,21 @@ func TestAFolderThatWritesAHeldFilmsTitleDifferentlyIsFoundInTheLibrary(t *testi
 		t.Error("another year was placed on the film")
 	}
 }
+
+func TestAPromoNamedAfterAFilmIsOfferedNotPlaced(t *testing.T) {
+	example := theExample()
+	example.Title, example.ReleaseDate = "Zorblat: Reckoning", "2026-08-01"
+	service, opened := newService(t, fakeTMDB{configured: true, movie: example}, nil)
+	resolver := movie.Resolver{Service: service, Reader: library.NewSeriesReader(opened), DefaultProfileID: 1, Categories: categories{}}
+	for _, name := range []string{"Zorblat Reckoning A Special Look 2026 1080p WEB-DL-GRP", "Zorblat Reckoning 2026 Teaser 1080p-GRP"} {
+		info, _ := parsemovie.ParsePathAt(name+".mkv", 2027)
+		id, external, candidates := resolver.Resolve(t.Context(), 5, info, movie.IDs{})
+		if id != 0 || external != nil || len(candidates) != 1 {
+			t.Errorf("%q: work %d, external %+v, %d offered; want it offered only", name, id, external, len(candidates))
+		}
+	}
+	info, _ := parsemovie.ParsePathAt("Zorblat Reckoning 2026 1080p-GRP.mkv", 2027)
+	if id, _ := resolveAdded(t, resolver, 5, info, movie.IDs{}); id <= 0 {
+		t.Errorf("the film's own name: work %d", id)
+	}
+}

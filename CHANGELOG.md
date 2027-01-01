@@ -5,6 +5,8 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 ## Unreleased
 
 - Comics are recognised better from their names: the year is read as the issue's where the number shows it ("Title 190 1979" is the long run begun years earlier), a series begun after the file's year no longer competes, a leading "The" makes no difference, and a folder holding issues of two series is imported as two.
+- **A promo is not the film**: a download or library file whose name goes on after a film's title ("... A Special Look", "Teaser", "Trailer") is offered for review instead of being placed as the film, unless its length fits.
+- **A name said twice is one work**: "Title Other Title", "Title AKA Other Title" or a title followed by "The Final Season" is read as that work, using the titles of your alias lists.
 - Accepting a change under Review > Problems no longer talks about recycling files, and an accepted or refreshed series or film takes the new year along with the new title.
 - Correcting a match no longer learns the name of the folder you imported from or keep releases in (a correction in "downloads/movies" could make "movies" mean that film); only the folder that is the release itself is learned. A match taken from an earlier correction now says so.
 - A metadata source that stops answering (rate limit, outage) no longer reads as "nothing found": Review says which source was silent and until when, and those items are matched again by themselves once it is back. Nothing you decided in the meantime is overwritten.

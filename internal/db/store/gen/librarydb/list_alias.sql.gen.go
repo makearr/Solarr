@@ -483,6 +483,42 @@ func (q *Queries) ListListedAliasesByName(ctx context.Context, arg ListListedAli
 	return items, nil
 }
 
+const listListedAliasesOfName = `-- name: ListListedAliasesOfName :many
+SELECT DISTINCT alias FROM list_alias
+WHERE media_type = ?1 AND entity = 'work' AND name_key = ?2 AND name_key <> '' AND category_id IN (0, ?3)
+ORDER BY alias LIMIT 500
+`
+
+type ListListedAliasesOfNameParams struct {
+	MediaType  string
+	NameKey    string
+	CategoryID int64
+}
+
+// What the lists call a work of this name, whether the library holds it or not.
+func (q *Queries) ListListedAliasesOfName(ctx context.Context, arg ListListedAliasesOfNameParams) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, listListedAliasesOfName, arg.MediaType, arg.NameKey, arg.CategoryID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var alias string
+		if err := rows.Scan(&alias); err != nil {
+			return nil, err
+		}
+		items = append(items, alias)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listListedNamePage = `-- name: ListListedNamePage :many
 SELECT id, name, alias FROM list_alias
 WHERE media_type = ?1 AND entity = 'work' AND category_id IN (0, ?2) AND id > ?3
