@@ -61,7 +61,7 @@ type wanted struct {
 	authors []string
 	// pennames are the authors' other names: a release may be filed under one.
 	pennames []string
-	// position is the book's place in its series, empty when it has none; others are its author's other titles.
+	// position is the book's place in its series, empty when it has none; others are its author's and series' other titles.
 	position string
 	others   []string
 	// runtimeMs is an audiobook's length, zero when unknown.
@@ -97,9 +97,9 @@ func (b bookSpec) Wanted(ctx context.Context, item librarydb.DesiredItem, _ int,
 		if w.pennames, err = s.Reader.AuthorAliases(ctx, item.WorkID, item.CategoryID, s.Format.MediaType, RoleAuthor, w.authors); err != nil {
 			return wanted{}, false, err
 		}
-		if w.others, err = s.Reader.OtherTitles(ctx, item.WorkID, s.Format.MediaType, RoleAuthor); err != nil {
-			return wanted{}, false, err
-		}
+	}
+	if w.others, err = s.Reader.OtherTitles(ctx, item.WorkID, s.Format.MediaType, RoleAuthor); err != nil {
+		return wanted{}, false, err
 	}
 	if item.PresentCount == 0 {
 		return w, true, nil
@@ -230,7 +230,7 @@ func (w wanted) othersRefused(release works.Release, name string) works.Release 
 	if kind == "" && parsebook.OtherAuthor(name, w.title, w.authorNames()) {
 		kind = "author"
 	}
-	if kind == "" && (parsebook.OtherVolume(name, titles, w.position) || parsebook.NamesSibling(name, titles, w.others)) {
+	if kind == "" && (parsebook.OtherVolume(name, titles, w.position) || parsebook.NamesSibling(name, titles, w.others, w.authorNames())) {
 		kind = "sibling"
 	}
 	if kind != "" {

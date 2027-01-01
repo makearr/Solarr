@@ -4,6 +4,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- A book search also refuses another book of the author or series when the library does not hold it ("Title Reborn" for "Title"): the author's and the series' other titles are kept at each refresh.
 - Alias lists now also help with titles you do not have yet: a file or folder that goes by a listed other name (a stylised spelling, a romanised title, a pen name) is searched under the listed name too and recognised as that title, unless the name is shared or is another title's own.
 - Comic search no longer answers with an unrelated thing's name when it looks up how a run-together title is spelt.
 - Adding a comic series answers much faster: the sources are asked at once, and comics.org is read only as far as the series of the asked name go.

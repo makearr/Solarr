@@ -109,6 +109,8 @@ type Service struct {
 	// Local asks the media servers the library takes metadata from; nil asks none.
 	Local    mediaserver.LocalAsker
 	Wikidata IDBridge
+	// SeriesTitles lists a series' books for the titles a release must not be mistaken for; nil asks none.
+	SeriesTitles SeriesSource
 	// PriorityFor is a library's provider order; nil, or an empty answer, takes the format's.
 	PriorityFor func(categoryID int64) []string
 	// Records answers the definition-file provider of a key, nil for one that is not (or no longer) active.
@@ -853,10 +855,12 @@ func (s Service) Refresh(ctx context.Context, categoryID, workID int64) (Book, e
 	}
 	write := ToWrite(s.Format, book, now)
 	write.RefreshOf = workID
-	if _, err := s.Series.Upsert(ctx, now, write); err != nil && !errors.Is(err, library.ErrWorkGone) {
+	if _, err := s.Series.Upsert(ctx, now, write); errors.Is(err, library.ErrWorkGone) {
+		return book, nil
+	} else if err != nil {
 		return Book{}, err
 	}
-	return book, nil
+	return book, s.keepOtherTitles(ctx, categoryID, workID, book)
 }
 
 // failedSupplier is a source that holds the book's stored id and did not answer: a refresh built on the others would

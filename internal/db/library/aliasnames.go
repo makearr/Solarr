@@ -170,11 +170,23 @@ func (r SeriesReader) AuthorAliases(ctx context.Context, workID, categoryID int6
 	return slices.Compact(found), nil
 }
 
-// OtherTitles are the titles of the other works of a work's credited people in one role.
+// OtherTitles are the titles of the other works of a work's credited people in one role, and those the sources listed
+// for its author and series.
 func (r SeriesReader) OtherTitles(ctx context.Context, workID int64, mediaType, role string) ([]string, error) {
-	titles, err := librarydb.New(r.store.Read()).ListOtherTitlesOfWorkCredits(ctx, librarydb.ListOtherTitlesOfWorkCreditsParams{WorkID: workID, Role: role, MediaType: mediaType})
+	queries := librarydb.New(r.store.Read())
+	titles, err := queries.ListOtherTitlesOfWorkCredits(ctx, librarydb.ListOtherTitlesOfWorkCreditsParams{WorkID: workID, Role: role, MediaType: mediaType})
 	if err != nil {
 		return nil, fmt.Errorf("library: other titles of the people of work %d: %w", workID, err)
 	}
-	return titles, nil
+	fields, err := queries.ListWorkFields(ctx, workID)
+	if err != nil {
+		return nil, fmt.Errorf("library: fields of work %d: %w", workID, err)
+	}
+	for _, field := range fields {
+		if field.Field == WorkFieldOtherTitles && field.Value.String != "" {
+			titles = append(titles, strings.Split(field.Value.String, "\n")...)
+		}
+	}
+	slices.Sort(titles)
+	return slices.Compact(titles), nil
 }
