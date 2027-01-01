@@ -199,7 +199,7 @@ LIMIT sqlc.arg(page_size);
 SELECT f.work_id AS work_id, lp.root_folder_id AS root_folder_id, lp.rel_path AS rel_path
 FROM work_file f
 JOIN library_path lp ON lp.id = (
-    SELECT MIN(lp2.id) FROM library_path lp2 WHERE lp2.media_object_id = f.media_object_id
+    SELECT lp2.id FROM library_path lp2 WHERE lp2.media_object_id = f.media_object_id ORDER BY lp2.missing_since IS NOT NULL, lp2.id LIMIT 1
   )
 WHERE f.work_id > sqlc.arg(after_id)
   AND EXISTS (SELECT 1 FROM work w WHERE w.id = f.work_id AND w.media_type = sqlc.arg(media_type))
@@ -219,7 +219,7 @@ LIMIT sqlc.arg(page_size);
 SELECT f.work_id AS work_id, lp.root_folder_id AS root_folder_id, lp.rel_path AS rel_path
 FROM work_file f
 JOIN library_path lp ON lp.id = (
-    SELECT MIN(lp2.id) FROM library_path lp2 WHERE lp2.media_object_id = f.media_object_id
+    SELECT lp2.id FROM library_path lp2 WHERE lp2.media_object_id = f.media_object_id ORDER BY lp2.missing_since IS NOT NULL, lp2.id LIMIT 1
   )
 WHERE f.work_id = sqlc.arg(work_id)
   AND f.media_object_id = (SELECT MIN(f2.media_object_id) FROM work_file f2 WHERE f2.work_id = f.work_id);

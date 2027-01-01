@@ -1382,7 +1382,8 @@ SELECT f.media_ref, f.media_object_id, o.overall_bitrate, o.audio_bitrate,
        a.page_count, a.image_format, a.colour_depth, a.chapter_count, a.sample_rate, a.bit_depth,
        CAST(COALESCE((SELECT c.release_group FROM media_attributes c WHERE c.id = o.claimed_attributes_id), '') AS TEXT) AS release_group,
        CAST(COALESCE((SELECT lp.rel_path FROM library_path lp WHERE lp.media_object_id = o.id
-                      ORDER BY EXISTS (SELECT 1 FROM work_file wf JOIN library_path sib ON sib.media_object_id = wf.media_object_id
+                      ORDER BY lp.missing_since IS NOT NULL,
+                               EXISTS (SELECT 1 FROM work_file wf JOIN library_path sib ON sib.media_object_id = wf.media_object_id
                                        WHERE wf.work_id = d.work_id AND wf.media_object_id <> o.id
                                          AND sib.root_folder_id = lp.root_folder_id AND instr(lp.rel_path, '/') > 0
                                          AND substr(sib.rel_path, 1, instr(lp.rel_path, '/')) = substr(lp.rel_path, 1, instr(lp.rel_path, '/'))) DESC,
@@ -1718,7 +1719,7 @@ SELECT f.media_object_id, o.overall_bitrate, o.audio_bitrate,
        a.page_count, a.image_format, a.colour_depth, a.chapter_count, a.sample_rate, a.bit_depth,
        CAST(COALESCE((SELECT c.release_group FROM media_attributes c WHERE c.id = o.claimed_attributes_id), '') AS TEXT) AS release_group,
        CAST(COALESCE((SELECT lp.rel_path FROM library_path lp WHERE lp.media_object_id = o.id
-                      ORDER BY lp.is_primary DESC, lp.id LIMIT 1), '') AS TEXT) AS rel_path,
+                      ORDER BY lp.missing_since IS NOT NULL, lp.is_primary DESC, lp.id LIMIT 1), '') AS TEXT) AS rel_path,
        r.release_title, o.attribute_mismatch_json,
        CAST(EXISTS (SELECT 1 FROM transcode_item t WHERE t.media_object_id = o.id AND t.state = 'done') AS INTEGER) AS converted
 FROM desired_item d

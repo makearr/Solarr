@@ -48,9 +48,9 @@ JOIN desired_item d ON d.id = f.desired_item_id
 JOIN media_object mo ON mo.id = f.media_object_id
 LEFT JOIN media_attributes ma ON ma.id = mo.measured_attributes_id
 LEFT JOIN media_object_release r ON r.media_object_id = mo.id
-LEFT JOIN library_path lp ON lp.media_object_id = mo.id AND lp.is_primary = 1
+LEFT JOIN library_path lp ON lp.media_object_id = mo.id
 WHERE d.work_id = ? AND f.role = 'primary' AND f.media_ref <> ''
-ORDER BY f.media_ref, mo.id`, workID)
+ORDER BY f.media_ref, mo.id, lp.missing_since IS NOT NULL, lp.is_primary DESC, lp.id`, workID)
 	if err != nil {
 		return nil, fmt.Errorf("library: episode files: %w", err)
 	}

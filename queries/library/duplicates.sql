@@ -24,7 +24,7 @@ JOIN media_object mo ON mo.id = f.media_object_id
 LEFT JOIN media_attributes a ON a.id = mo.measured_attributes_id
 JOIN library_path lp ON lp.media_object_id = mo.id
 WHERE f.role = 'primary' AND f.media_ref <> '' AND d.category_id = sqlc.arg(category_id)
-ORDER BY mo.id, lp.is_primary DESC, lp.id;
+ORDER BY mo.id, lp.missing_since IS NOT NULL, lp.is_primary DESC, lp.id;
 
 -- The raw audio fingerprints of a few files at a time: a library's together are hundreds of megabytes.
 -- name: ListAudioFingerprintsOf :many

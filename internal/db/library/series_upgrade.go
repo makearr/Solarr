@@ -108,7 +108,7 @@ func (r SeriesReader) ItemFiles(ctx context.Context, itemID int64) ([]SeasonFile
        COALESCE(ma.audio_codec, ''), COALESCE(ma.audio_channels, ''), COALESCE(ma.subtitles, ''),
        COALESCE(mo.video_bitrate, 0), COALESCE(mo.duration_ms, 0), COALESCE(ma.container, ''),
        COALESCE(ma.languages, ''), COALESCE(ma.frame_rate, 0), COALESCE(mo.audio_bitrate, 0), COALESCE(ma.crf, 0),
-       COALESCE((SELECT rel_path FROM library_path WHERE media_object_id = mo.id ORDER BY is_primary DESC, id LIMIT 1), ''),
+       COALESCE((SELECT rel_path FROM library_path WHERE media_object_id = mo.id ORDER BY missing_since IS NOT NULL, is_primary DESC, id LIMIT 1), ''),
        COALESCE(r.source, ''), COALESCE(r.release_group, ''), COALESCE(r.revision, 0), COALESCE(r.release_title, '')
 FROM desired_item_file f
 JOIN desired_item d ON d.id = f.desired_item_id

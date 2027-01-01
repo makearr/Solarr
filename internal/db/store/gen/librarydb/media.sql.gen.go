@@ -1306,7 +1306,7 @@ func (q *Queries) ListPartVideoHashes(ctx context.Context, partIds []int64) ([]L
 const listPathsForObject = `-- name: ListPathsForObject :many
 SELECT id, media_object_id, root_folder_id, rel_path, link_kind, is_primary,
        created_at, last_seen_at, missing_since, mtime_ns, owner_work_id
-FROM library_path WHERE media_object_id = ? ORDER BY is_primary DESC, id
+FROM library_path WHERE media_object_id = ? ORDER BY missing_since IS NOT NULL, is_primary DESC, id
 `
 
 func (q *Queries) ListPathsForObject(ctx context.Context, mediaObjectID int64) ([]LibraryPath, error) {
@@ -1776,7 +1776,7 @@ func (q *Queries) ListStaleVideoProbes(ctx context.Context, arg ListStaleVideoPr
 
 const listUnclassifiedMediaObjects = `-- name: ListUnclassifiedMediaObjects :many
 SELECT o.id, CAST(COALESCE((SELECT lp.rel_path FROM library_path lp WHERE lp.media_object_id = o.id
-                            ORDER BY lp.is_primary DESC, lp.id LIMIT 1), '') AS TEXT) AS rel_path
+                            ORDER BY lp.missing_since IS NOT NULL, lp.is_primary DESC, lp.id LIMIT 1), '') AS TEXT) AS rel_path
 FROM media_object o
 WHERE o.kind IS NULL AND o.id > ?1
 ORDER BY o.id

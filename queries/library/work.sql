@@ -521,7 +521,7 @@ SELECT f.media_object_id, lp.root_folder_id, lp.rel_path
 FROM work_file f
 JOIN library_path lp ON lp.media_object_id = f.media_object_id
 WHERE f.work_id = ?
-ORDER BY f.media_object_id, lp.is_primary DESC, lp.id;
+ORDER BY f.media_object_id, lp.missing_since IS NOT NULL, lp.is_primary DESC, lp.id;
 
 -- name: UnlinkWorkFiles :exec
 DELETE FROM work_file WHERE work_id = ?;

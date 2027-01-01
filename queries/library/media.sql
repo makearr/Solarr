@@ -279,7 +279,7 @@ UPDATE library_path SET media_object_id = ? WHERE id = ?;
 -- name: ListPathsForObject :many
 SELECT id, media_object_id, root_folder_id, rel_path, link_kind, is_primary,
        created_at, last_seen_at, missing_since, mtime_ns, owner_work_id
-FROM library_path WHERE media_object_id = ? ORDER BY is_primary DESC, id;
+FROM library_path WHERE media_object_id = ? ORDER BY missing_since IS NOT NULL, is_primary DESC, id;
 
 -- name: GetPathByLocation :one
 SELECT id, media_object_id, root_folder_id, rel_path, link_kind, is_primary,
@@ -437,7 +437,7 @@ FROM desired_profile_override GROUP BY profile_id ORDER BY profile_id;
 -- Media objects not yet given a kind, oldest first, each with its primary path: what the start-up pass classifies.
 -- name: ListUnclassifiedMediaObjects :many
 SELECT o.id, CAST(COALESCE((SELECT lp.rel_path FROM library_path lp WHERE lp.media_object_id = o.id
-                            ORDER BY lp.is_primary DESC, lp.id LIMIT 1), '') AS TEXT) AS rel_path
+                            ORDER BY lp.missing_since IS NOT NULL, lp.is_primary DESC, lp.id LIMIT 1), '') AS TEXT) AS rel_path
 FROM media_object o
 WHERE o.kind IS NULL AND o.id > sqlc.arg(after_id)
 ORDER BY o.id
