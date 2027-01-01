@@ -50,7 +50,7 @@ var (
 	parenRe = regexp.MustCompile(`\([^)]*\)`)
 	yearRe  = regexp.MustCompile(`(?:^|[\s.\[({_-])((?:19|20)\d{2})`)
 	// qualityStart is where the technical half of a name begins; titles end before it.
-	qualityStart = regexp.MustCompile(`(?i)(?:^|[\s.\[({_-])(?:2160p|1080p|1080i|720p|576p|480p|4k|uhd|bluray|blu-ray|bdrip|brrip|dvdrip|dvd|web[-. ]?dl|webrip|web[-. ](?:x26[45]|h[ .]?26[45]|av1|hevc|avc|ddp?5)|hdtv|hdrip|remux|x26[45]|h[ .]?26[45]|hevc|avc|xvid|divx|proper|repack|multi|truefrench|subbed|dubbed)(?:$|[\s.\])}_-])`)
+	qualityStart = regexp.MustCompile(`(?i)(?:^|[\s.\[({_-])(?:2160p|1080p|1080i|720p|576p|480p|4k|uhd|bluray|blu-ray|bdrip|brrip|dvdrip|dvd|web[-. ]?dl|webrip|web[-. ](?:x26[45]|h[ .]?26[45]|av1|hevc|avc|ddp?5)|hdtv|hdrip|remux|x26[45]|h[ .]?26[45]|hevc|avc|xvid|divx|proper|repack|multi|truefrench|subbed|dubbed|hd-?cam(?:rip)?|camrip|hd-?ts(?:rip)?|telesync|dvdscr)(?:$|[\s.\])}_-])`)
 	akaRe        = regexp.MustCompile(`(?i)\s+(?:aka|a\.k\.a\.?|/)\s+`)
 	extensions   = map[string]bool{
 		".mkv": true, ".mp4": true, ".avi": true, ".m4v": true, ".mov": true, ".wmv": true, ".ts": true, ".m2ts": true,

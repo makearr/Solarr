@@ -262,6 +262,8 @@ export interface VideoRules {
   audioCodecs: string[][];
   audioChannels: string[][];
   rejectCodecs: string[];
+  /** Sources refused by default (camera copies, whole discs) that this profile takes anyway. */
+  allowSources: string[];
   /** The lowest and highest resolution accepted; empty means no limit on that side. */
   minResolution: string;
   maxResolution: string;
@@ -356,6 +358,7 @@ export function parseVideoRules(json: string): VideoRules {
     audioCodecs: doc.tiers?.audio_codec ?? [],
     audioChannels: doc.tiers?.audio_channels ?? [],
     rejectCodecs: doc.require?.reject_codecs ?? [],
+    allowSources: (doc.require as { allow_sources?: string[] } | undefined)?.allow_sources ?? [],
     minResolution: doc.require?.resolution?.min ?? "",
     maxResolution: doc.require?.resolution?.max ?? "",
     audioLanguages: doc.require?.audio_language?.any_of ?? [],
@@ -402,6 +405,8 @@ export function buildVideoRules(json: string, name: string, rules: VideoRules): 
   else if (!sized) delete require.size;
   if (rules.rejectCodecs.length > 0) require.reject_codecs = rules.rejectCodecs;
   else delete require.reject_codecs;
+  if (rules.allowSources.length > 0) require.allow_sources = rules.allowSources;
+  else delete require.allow_sources;
   if (rules.minResolution && rules.maxResolution) require.resolution = { min: rules.minResolution, max: rules.maxResolution };
   else delete require.resolution;
   if (rules.audioLanguages.length > 0) require.audio_language = { any_of: rules.audioLanguages };

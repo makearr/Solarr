@@ -10,6 +10,15 @@ later is unreliable, and AGPL-3.0 §5 requires that modified files carry promine
 
 ## Incorporated code
 
+### Release-name rules and words — from the group's upstream projects (2027-01-01)
+
+Ported are patterns, word lists and test shapes; the program around them is Solarr's own, and the tests use invented names.
+
+- **Pre-release and whole-disc sources**: Radarr `src/NzbDrone.Core/Parser/QualityParser.cs` at `7060903` (GPL-3.0),
+  `SourceRegex` (cam, telesync, telecine, workprint, screener, regional, DVD-R) and `BRDISKRegex`, into
+  `internal/identify/parsetv/prerelease.go`. Changed: words that are also title words count only behind the year or the
+  resolution, and HD DVD alone no longer marks a disc.
+
 ### Import rules — from Radarr and Sonarr (GPL-3.0)
 
 - Source: `github.com/Radarr/Radarr` and `github.com/Sonarr/Sonarr`, `develop` branch, fetched 2026-10-16 via

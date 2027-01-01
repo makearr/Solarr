@@ -87,7 +87,9 @@ func EstimateBitrate(facts *score.Facts, sizeBytes int64, items int, runtimeMs i
 
 // QualityTitle is Sonarr's and Radarr's "WEBDL-1080p": the source and the resolution a name claims.
 func QualityTitle(claims parsetv.Claims) string {
-	source := map[string]string{"webdl": "WEBDL", "webrip": "WEBRip", "bluray": "Bluray", "bdrip": "Bluray", "brrip": "Bluray", "hdtv": "HDTV", "dvd": "DVD", "sdtv": "SDTV", "pdtv": "SDTV", "dsr": "SDTV", "tvrip": "SDTV", "rawhd": "Raw-HD"}[claims.Source]
+	source := map[string]string{"webdl": "WEBDL", "webrip": "WEBRip", "bluray": "Bluray", "bdrip": "Bluray", "brrip": "Bluray", "hdtv": "HDTV", "dvd": "DVD", "sdtv": "SDTV", "pdtv": "SDTV", "dsr": "SDTV", "tvrip": "SDTV", "rawhd": "Raw-HD",
+		"cam": "CAM", "telesync": "TELESYNC", "telecine": "TELECINE", "workprint": "WORKPRINT",
+		"screener": "DVDSCR", "regional": "REGIONAL", "brdisk": "BR-DISK", "dvdr": "DVD-R"}[claims.Source]
 	if claims.Remux {
 		source = "Bluray"
 	}

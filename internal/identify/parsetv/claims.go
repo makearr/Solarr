@@ -1,6 +1,7 @@
 package parsetv
 
 import (
+	"cmp"
 	"strings"
 
 	"github.com/dlclark/regexp2"
@@ -10,8 +11,9 @@ import (
 
 // Claims is the technical half of a release name: claims, never facts (ADR-39). A dimension the name does not state stays zero.
 type Claims struct {
-	Resolution    int    // vertical lines: 360, 480, 540, 576, 720, 1080, 2160
-	Source        string // bluray, webdl, webrip, hdtv, dvd, bdrip, brrip, dsr, pdtv, sdtv, tvrip, rawhd
+	Resolution int    // vertical lines: 360, 480, 540, 576, 720, 1080, 2160
+	Source     string // bluray, webdl, webrip, hdtv, dvd, bdrip, brrip, dsr, pdtv, sdtv, tvrip, rawhd,
+	// or cam, telesync, telecine, workprint, screener, regional, brdisk, dvdr
 	Remux         bool
 	VideoCodec    string // h264, h265, av1, xvid, divx, mpeg2, vp9
 	HDR           string // dolby-vision, hdr10plus, hdr10, hdr, hlg
@@ -84,7 +86,10 @@ func ParseClaims(name string) Claims {
 
 	claims.Resolution = parseResolution(normalized)
 	claims.Remux = isMatch(remuxRe, normalized)
-	claims.Source = parseSource(normalized)
+	claims.Source = cmp.Or(parsePrerelease(normalized), parseSource(normalized))
+	if claims.Source == "brdisk" && claims.Resolution == 0 {
+		claims.Resolution = 1080
+	}
 	if claims.Source == "" && (claims.Remux || strings.HasSuffix(strings.ToLower(normalized), ".m2ts")) {
 		claims.Source = "bluray"
 	}
