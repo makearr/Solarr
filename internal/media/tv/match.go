@@ -5,6 +5,7 @@ import (
 	"path"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
@@ -163,6 +164,18 @@ func (m Matcher) matchFiles(ctx context.Context, resolver Resolver, request batc
 	numbers := newNumbering(look.series(ctx).Episodes, now)
 	// The library's own files are numbered as the library is, not as the scene releases them.
 	numbers.scene = sceneNumbers{}
+	var together bareUnit
+	if series != 0 {
+		relPaths, lengths := make([]string, len(unit.Media)), map[string]time.Duration{}
+		for index, file := range unit.Media {
+			relPaths[index], lengths[file.RelPath] = file.RelPath, request.Scanned[file.RelPath].Probe.Measured.Duration
+		}
+		folder := ""
+		if !request.InPlace {
+			folder = path.Base(path.Join(request.SourcePath, unit.Directory))
+		}
+		together = bareUnitOf(look.series(ctx), relPaths, lengths, folder, now)
+	}
 	for _, file := range unit.Media {
 		probe := request.Scanned[file.RelPath].Probe
 		info, ok := parsetv.ParsePath(file.RelPath, now)
@@ -175,6 +188,13 @@ func (m Matcher) matchFiles(ctx context.Context, resolver Resolver, request batc
 			keys = moved
 		} else if series != 0 && ok {
 			read, rivals := numbers.read(info, file.RelPath, probe.Measured.Duration)
+			// A number that names no season is what the unit's files say together, or a person's to say.
+			if reading, others, applies := numbers.bare(together, info, file.RelPath); applies {
+				read, rivals = refKeys(reading), others
+				if tagged := look.byTags(ctx, probe.Tags); len(tagged) > 0 {
+					read, rivals = tagged, nil
+				}
+			}
 			keys = look.byTitleOverNumber(ctx, file.RelPath, read)
 			if rivals != nil && slices.Equal(keys, read) {
 				match.Files[file.RelPath] = batch.FileMatch{Unplaced: true, Candidates: numbers.choices(look.series(ctx).IDs[ProviderTVDB], rivals)}

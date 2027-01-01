@@ -62,6 +62,13 @@ func (i Identifier) Resolve(ctx context.Context, categoryID int64, entry library
 		numbers := newNumbering(look.series(ctx).Episodes, look.now)
 		numbers.scene = sceneNumbers{}
 		read, rivals := numbers.read(info, entry.RelPath, 0)
+		unit := bareUnitOf(look.series(ctx), []string{entry.RelPath}, nil, "", look.now)
+		if reading, others, applies := numbers.bare(unit, info, entry.RelPath); applies {
+			if len(others) == 0 && len(reading) == 0 {
+				return 0, ErrNoEpisodes
+			}
+			read, rivals = refKeys(reading), others
+		}
 		keys = look.byTitleOverNumber(ctx, entry.RelPath, read)
 		if rivals != nil && slices.Equal(keys, read) {
 			rejection := numbers.ambiguity(rivals)

@@ -573,6 +573,11 @@ func (i Importer) placeUnit(ctx context.Context, request batch.Request, unit ins
 	ordered := slices.Clone(unit.Media)
 	slices.SortStableFunc(ordered, func(a, b inspect.File) int { return cmp.Compare(btoi(a.Small), btoi(b.Small)) })
 	hasFull := len(ordered) > 0 && !ordered[0].Small
+	relPaths := make([]string, len(ordered))
+	for index, media := range ordered {
+		relPaths[index] = media.RelPath
+	}
+	together := bareUnitOf(detail, relPaths, nil, request.FolderName(), now)
 	named := map[string]bool{}
 	for _, media := range ordered {
 		clip := hasFull && media.Small
@@ -585,6 +590,9 @@ func (i Importer) placeUnit(ctx context.Context, request batch.Request, unit ins
 			continue
 		}
 		keys, rivals := numbers.read(info, media.RelPath, 0)
+		if reading, others, applies := numbers.bare(together, info, media.RelPath); applies {
+			keys, rivals = refKeys(reading), others
+		}
 		if moved, taught := learnedNumbers(ctx, i.config.Recall, request.CategoryID, workID, info, detail.Episodes, now); taught {
 			keys, rivals = moved, nil
 		}

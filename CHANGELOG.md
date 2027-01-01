@@ -4,6 +4,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- A file named by a bare number ("07.mkv") outside a season folder is no longer assumed to be episode 7 across all seasons of a series that has several and is not anime: the other files beside it or its length pick the season, else it waits in Review with the choices.
 - "Title 13 - 041" is read as episode 41 of "Title 13", no longer as episodes 13 to 41.
 - A release that is not what its name says (fewer lines than "1080p", a bitrate no Blu-ray or WEB-DL has) never replaces a file on the strength of the name: it is ranked by what was measured, and the file list marks it "Not what its name says" with both values.
 - A scene named "Studio - Title", without brackets or a date, is now recognised when that studio lists the title.

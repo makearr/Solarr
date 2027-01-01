@@ -138,3 +138,10 @@ A file whose name says nothing is read with its folder's name, but a season dire
 "Studio - Title" has no brackets and no date, so the parser keeps it whole. When a candidate is of the studio before the
 dash, the rest is the title and only that studio's candidates are compared. A rest that names a performer of several of
 them says who is in the file rather than which scene it is, and decides nothing.
+
+## Series: a number with no season
+
+"07.mkv" with no season folder is the absolute number only for anime, for a name padded to three digits ("007") and for
+a number past every season's length. Otherwise (`media/tv/bare.go`) a single season takes it; the unit's other names,
+or the download's folder, may give the season; else the files' lengths, when only one season holding all the numbers
+agrees; else it waits in Review with each season as a choice.
