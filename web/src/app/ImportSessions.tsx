@@ -295,6 +295,11 @@ function SessionRow({
             )}
             {t("importSessions.queuedSkippedFailedTotal", { units_queued: session.units_queued, units_skipped: session.units_skipped, units_failed: session.units_failed, units_total: session.units_total })}
           </span>
+          {session.units_identifying > 0 && (
+            <span className="text-ink-muted">
+              {t("importSessions.identified", { identified: session.units_total - session.units_identifying, total: session.units_total })}
+            </span>
+          )}
           {RUNNING_STATES.has(session.state) && progress?.current_unit && (
             <span className="truncate text-ink-muted" title={progress.current_unit}>
               {t("importSessions.now", { current_unit: progress.current_unit })}

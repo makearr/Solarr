@@ -11240,9 +11240,12 @@ type ImportSession struct {
 	// UnitsEstimated A cheap, tag-free pre-count of what Walk will find (todo 4.21's ETA), absent until the estimate pass finishes. May undercount a directory tag evidence alone would have split further.
 	UnitsEstimated *int64 `json:"units_estimated,omitempty"`
 	UnitsFailed    int64  `json:"units_failed"`
-	UnitsQueued    int64  `json:"units_queued"`
-	UnitsSkipped   int64  `json:"units_skipped"`
-	UnitsTotal     int64  `json:"units_total"`
+
+	// UnitsIdentifying Units found and not identified yet; none of the other unit counters includes them.
+	UnitsIdentifying int64 `json:"units_identifying"`
+	UnitsQueued      int64 `json:"units_queued"`
+	UnitsSkipped     int64 `json:"units_skipped"`
+	UnitsTotal       int64 `json:"units_total"`
 
 	// UnitsWaiting Units decided to import that no library could take yet (no root folder, an episode still unaired); they stay until one can.
 	UnitsWaiting int64 `json:"units_waiting"`

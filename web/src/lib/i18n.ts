@@ -5038,6 +5038,7 @@ const catalogue = {
   "importRules.moveUp": "Move {id} up",
   "importRules.moveDown": "Move {id} down",
   "importRules.use2": "Use {label}",
+  "importSessions.identified": "identified {identified} of {total}",
   "importSessions.committed": "{units_committed} committed /",
   "importSessions.queuedSkippedFailedTotal": "{units_queued} queued / {units_skipped} skipped / {units_failed} failed / {units_total} total",
   "importSessions.now": "now: {current_unit}",

@@ -17620,6 +17620,11 @@ export interface components {
             units_waiting: number;
             /** Format: int64 */
             units_queued: number;
+            /**
+             * Format: int64
+             * @description Units found and not identified yet; none of the other unit counters includes them.
+             */
+            units_identifying: number;
             /** Format: int64 */
             units_skipped: number;
             /** Format: int64 */

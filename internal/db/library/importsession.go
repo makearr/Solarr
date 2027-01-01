@@ -1078,3 +1078,12 @@ func (s ImportSessions) SilentUnits(ctx context.Context, afterID, limit int64) (
 	}
 	return units, nil
 }
+
+// UnitsIdentifying are the units written down and not decided yet: none of the decided counters has them.
+func (s Session) UnitsIdentifying() int64 {
+	// A reverted import counts nothing as waiting, which is no unit left to identify.
+	if s.State == ImportReverted {
+		return 0
+	}
+	return max(0, s.UnitsTotal-s.UnitsCommitted-s.UnitsWaiting-s.UnitsQueued-s.UnitsSkipped-s.UnitsFailed)
+}

@@ -328,3 +328,29 @@ func TestPhysical_HoldSwitched(t *testing.T) {
 		t.Fatalf("findings = %+v, %v", found, err)
 	}
 }
+
+// A unit written down and not decided yet is queued for nobody: it is still being identified.
+func TestImportSessions_CountsTheUndecidedApart(t *testing.T) {
+	opened, _ := newLibrary(t)
+	sessions := library.NewImportSessions(opened)
+	session, err := sessions.Create(t.Context(), library.NewSession{SourcePath: "/in", Origin: library.ImportOriginManual, Threshold: 0.9, StartedAt: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ids, err := sessions.AddUnits(t.Context(), session, []library.NewUnit{{RelPath: "a", Reason: model.ReasonIdentifying}, {RelPath: "b", Reason: model.ReasonIdentifying}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	counts := func(queued, identifying int64) {
+		t.Helper()
+		got, err := sessions.Get(t.Context(), session)
+		if err != nil || got.UnitsTotal != 2 || got.UnitsQueued != queued || got.UnitsIdentifying() != identifying {
+			t.Fatalf("session = %+v (identifying %d), %v; want 2 units, %d queued, %d identifying", got, got.UnitsIdentifying(), err, queued, identifying)
+		}
+	}
+	counts(0, 2)
+	if err := sessions.SetUnitDecisions(t.Context(), session, []library.UnitDecision{{UnitID: ids[0], Decision: library.UnitQueue, Reason: "no match"}}); err != nil {
+		t.Fatal(err)
+	}
+	counts(1, 1)
+}

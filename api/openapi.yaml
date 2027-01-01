@@ -22801,6 +22801,7 @@ components:
         - units_committed
         - units_waiting
         - units_queued
+        - units_identifying
         - units_skipped
         - units_failed
         - bytes_imported
@@ -22831,6 +22832,10 @@ components:
           format: int64
           description: Units decided to import that no library could take yet (no root folder, an episode still unaired); they stay until one can.
         units_queued: { type: integer, format: int64 }
+        units_identifying:
+          type: integer
+          format: int64
+          description: Units found and not identified yet; none of the other unit counters includes them.
         units_skipped: { type: integer, format: int64 }
         units_failed: { type: integer, format: int64 }
         bytes_imported:

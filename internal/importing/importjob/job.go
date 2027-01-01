@@ -1229,9 +1229,11 @@ type ImportProgress struct {
 	UnitsCommitted int64  `json:"units_committed"`
 	UnitsWaiting   int64  `json:"units_waiting"`
 	UnitsQueued    int64  `json:"units_queued"`
-	UnitsSkipped   int64  `json:"units_skipped"`
-	UnitsFailed    int64  `json:"units_failed"`
-	BytesImported  int64  `json:"bytes_imported"`
+	// UnitsIdentifying are found and not decided yet, counted nowhere else.
+	UnitsIdentifying int64 `json:"units_identifying"`
+	UnitsSkipped     int64 `json:"units_skipped"`
+	UnitsFailed      int64 `json:"units_failed"`
+	BytesImported    int64 `json:"bytes_imported"`
 }
 
 // publishProgress re-reads and publishes the session, silent on failure or without an events.Bus; category_id is re-read because it can change mid-run (todo 4.9).
@@ -1262,7 +1264,7 @@ func publishSessionProgress(
 		Data: ImportProgress{
 			SessionID: sessionID, Phase: phase, CurrentUnit: currentUnit,
 			UnitsTotal: session.UnitsTotal, UnitsCommitted: session.UnitsCommitted, UnitsWaiting: session.UnitsWaiting,
-			UnitsQueued: session.UnitsQueued, UnitsSkipped: session.UnitsSkipped,
+			UnitsQueued: session.UnitsQueued, UnitsIdentifying: session.UnitsIdentifying(), UnitsSkipped: session.UnitsSkipped,
 			UnitsFailed: session.UnitsFailed, BytesImported: session.BytesImported,
 		},
 	})

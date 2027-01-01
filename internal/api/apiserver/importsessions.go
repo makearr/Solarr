@@ -161,6 +161,7 @@ type ImportSessionRow struct {
 	Threshold                               float64
 	UnitsTotal, UnitsCommitted, UnitsQueued int64
 	UnitsWaiting                            int64
+	UnitsIdentifying                        int64
 	UnitsSkipped, UnitsFailed               int64
 	UnitsEstimated                          *int64
 	BytesImported                           int64
@@ -823,7 +824,8 @@ func importSessionView(row ImportSessionRow) gen.ImportSession {
 		CategoryId: row.CategoryID, State: gen.ImportSessionState(row.State),
 		Threshold: float32(row.Threshold), UnitsTotal: row.UnitsTotal,
 		UnitsCommitted: row.UnitsCommitted, UnitsWaiting: row.UnitsWaiting, UnitsQueued: row.UnitsQueued,
-		UnitsSkipped: row.UnitsSkipped, UnitsFailed: row.UnitsFailed,
+		UnitsIdentifying: row.UnitsIdentifying,
+		UnitsSkipped:     row.UnitsSkipped, UnitsFailed: row.UnitsFailed,
 		UnitsEstimated: row.UnitsEstimated,
 		BytesImported:  row.BytesImported, StartedAt: row.StartedAt,
 	}
