@@ -54,7 +54,8 @@ A refresh that reads like another work under the same id (the new title shares n
 keeps the old one and the year moved by more than one) writes nothing of the work, and one that would remove more than a
 quarter of a series' episodes removes none. Both raise a finding with old and new values (`title_changed`,
 `parts_lost`; action `accept`): **Accept** reads the work again and applies exactly that change, **Keep old** (dismiss)
-leaves it held. Only works with files are held. The daily task also flags, without acting, an impossible year and a
+leaves it held. Only works with files are held. A held change always has an open finding with what is held now: the
+7 days of quiet after a fix do not apply, and only **Keep old** for that very change stays closed. The daily task also flags, without acting, an impossible year and a
 file under half or over twice the listed length of its work (works made of parts are not judged).
 
 ## What counts as damaged

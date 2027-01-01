@@ -39,7 +39,11 @@ func observeChange(ctx context.Context, queries *librarydb.Queries, now int64, c
 			return false, fmt.Errorf("library: finding of work %d: %w", workID, err)
 		}
 	}
-	err = recordOne(ctx, queries, findings.Observation{
+	record := recordOne
+	if failing {
+		record = recordHeld
+	}
+	err = record(ctx, queries, findings.Observation{
 		Check: check, Kind: findings.SubjectWork, SubjectID: workID, RootFolderID: root, WorkID: workID, Label: label,
 		Failing: failing, Evidence: evidence,
 	}, now)
@@ -47,6 +51,29 @@ func observeChange(ctx context.Context, queries *librarydb.Queries, now int64, c
 		return false, fmt.Errorf("library: record %s of work %d: %w", check, workID, err)
 	}
 	return failing, nil
+}
+
+// recordHeld records a change that is being held back, which always shows as an open finding with what is held now: no
+// quiet time after an answer applies, only a "keep the old" for this very change stays closed.
+func recordHeld(ctx context.Context, queries *librarydb.Queries, seen findings.Observation, now int64) error {
+	row, err := queries.GetFindingFor(ctx, librarydb.GetFindingForParams{CheckKey: string(seen.Check), SubjectKind: string(seen.Kind), SubjectID: seen.SubjectID})
+	if errors.Is(err, sql.ErrNoRows) {
+		return recordOne(ctx, queries, seen, now)
+	}
+	if err != nil {
+		return err
+	}
+	evidence, err := encodeEvidence(seen.Evidence)
+	if err != nil {
+		return err
+	}
+	if row.State == string(findings.Open) || row.State == string(findings.Dismissed) && row.EvidenceJson == evidence {
+		return recordOne(ctx, queries, seen, now)
+	}
+	return queries.UpdateFindingSeen(ctx, librarydb.UpdateFindingSeenParams{
+		ID: row.ID, RootFolderID: seen.RootFolderID, SubjectLabel: seen.Label, WorkID: seen.WorkID, Now: now,
+		State: string(findings.Open), EvidenceJson: evidence,
+	})
 }
 
 // holdsRename says a refresh that reads like another work is to wait: nothing of it is written until a person accepts.
@@ -159,7 +186,11 @@ func (p Physical) HoldSwitched(ctx context.Context, now, rootFolderID int64, pla
 	err := p.store.Write(ctx, store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
 		queries := librarydb.New(tx)
 		for _, one := range observations {
-			if err := recordOne(ctx, queries, one, now); err != nil {
+			record := recordOne
+			if one.Failing {
+				record = recordHeld
+			}
+			if err := record(ctx, queries, one, now); err != nil {
 				return err
 			}
 		}
