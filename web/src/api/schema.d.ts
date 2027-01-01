@@ -15706,6 +15706,8 @@ export interface components {
              * @description The work or person the library already holds for it.
              */
             library_id?: number;
+            /** @description Set when nothing answered the typed words: the looser words that found it. */
+            searched_as?: string;
             /**
              * @description Why the library would refuse to add it
              * @enum {string}

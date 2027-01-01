@@ -7519,7 +7519,10 @@ type AddCandidate struct {
 
 	// Refusal Why the library would refuse to add it
 	Refusal *AddCandidateRefusal `json:"refusal,omitempty"`
-	Status  *string              `json:"status,omitempty"`
+
+	// SearchedAs Set when nothing answered the typed words: the looser words that found it.
+	SearchedAs *string `json:"searched_as,omitempty"`
+	Status     *string `json:"status,omitempty"`
 
 	// Subtitle Tells candidates apart: an album's artist, an artist's disambiguation, a series' network.
 	Subtitle *string `json:"subtitle,omitempty"`

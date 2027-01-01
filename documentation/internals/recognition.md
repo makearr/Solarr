@@ -35,6 +35,11 @@ A search runs it only when nothing it found is accepted (`judge.Pipeline.Fallbac
 `search.fuzzy`): first over the releases already listed, then with up to three wider queries (`works.WiderQueries`).
 Films and series use `Fuzzy` (typos included); music, books, audiobooks and comics only `match.WrittenAs` (the same
 key, no typo), which needs no knowledge of the other works. Adult scenes have no second reading. A release it takes carries a `fuzzy-match` score component saying why, and ranks behind an exact one of its quality.
+A wider query pages like any other, so the second attempt costs an indexer at most nine requests per item, each
+paced by that indexer's own limit; one that just failed is not asked.
+
+The add search has the same order: `works.LooserQueries` (no year, no subtitle, no article, two longest words) are
+asked one at a time, only when nothing answered the typed words, and `searched_as` names the words that did.
 
 ## How a release was named
 

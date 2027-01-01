@@ -29,3 +29,14 @@ func TestASearchAlsoAsksTheNamesAListGivesTheTerm(t *testing.T) {
 		t.Fatalf("found %q, want %q", ids, want)
 	}
 }
+
+func TestALookupThatFindsNothingAsksWithFewerWords(t *testing.T) {
+	adding := answering{answers: map[string][]media.AddCandidate{"Blue Harbor": {{Provider: "p", ExternalID: "1"}}}}
+	found, words := WorkAdding{}.looser(t.Context(), adding, media.AddLookup{Query: "Blue Harbor: Night Tide (2001)"})
+	if len(found) != 1 || words != "Blue Harbor" {
+		t.Errorf("found %d by %q, want one by %q", len(found), words, "Blue Harbor")
+	}
+	if found, words = (WorkAdding{}).looser(t.Context(), adding, media.AddLookup{Query: "Grey Meadow Road"}); found != nil || words != "" {
+		t.Errorf("found %d by %q, want nothing", len(found), words)
+	}
+}

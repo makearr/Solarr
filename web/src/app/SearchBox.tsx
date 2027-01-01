@@ -210,7 +210,7 @@ export function SearchBox({ variant = "compact" }: { variant?: "compact" | "larg
                             </span>
                             <span className="min-w-0 flex-1">
                               <span className="block truncate font-medium">{result.title}</span>
-                              <span className="block truncate text-xs text-ink-muted">{[kindLabel, result.subtitle, result.year].filter(Boolean).join(" · ")}</span>
+                              <span className="block truncate text-xs text-ink-muted">{[kindLabel, result.subtitle, result.year, result.searched_as && t("addWork.searchedAs", { words: result.searched_as })].filter(Boolean).join(" · ")}</span>
                             </span>
                             <span className="shrink-0 text-xs text-ink-muted max-md:hidden">{t("searchBox.toLibrary", { library: libraryLabel(group.library) })}</span>
                             {result.refusal ? (

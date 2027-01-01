@@ -29,6 +29,8 @@ type AddCandidateRow struct {
 	Refusal string
 	// Suggestion is the library it belongs in by the libraries' rules; nil when none says.
 	Suggestion *LibrarySuggestion
+	// SearchedAs are the looser words that found it, empty when the typed ones did.
+	SearchedAs string
 }
 
 // AddWorkRequest is one add a person asked for; Kind empty is the type's first.
@@ -171,7 +173,7 @@ func (s *Server) LookupWorks(w http.ResponseWriter, r *http.Request, params gen.
 		views[i] = gen.AddCandidate{
 			Kind: candidate.Kind, Provider: candidate.Provider, ExternalId: candidate.ExternalID, Title: candidate.Title,
 			Subtitle: strPtr(candidate.Subtitle), Overview: strPtr(candidate.Overview), PosterUrl: strPtr(candidate.PosterURL),
-			Status: strPtr(candidate.Status),
+			Status: strPtr(candidate.Status), SearchedAs: strPtr(candidate.SearchedAs),
 		}
 		if candidate.Year > 0 {
 			views[i].Year = &candidate.Year

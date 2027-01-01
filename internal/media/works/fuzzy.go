@@ -2,7 +2,6 @@ package works
 
 import (
 	"context"
-	"slices"
 	"strings"
 
 	"github.com/makearr/Solarr/internal/acquiring/judge"
@@ -71,7 +70,7 @@ func WiderQueries(names []string, asked [][]judge.Query) []judge.Query {
 		}
 	}
 	for _, name := range names {
-		terms = append(terms, longestWords(name, 2))
+		terms = append(terms, releasefacts.LongestWords(name, 2))
 	}
 	var queries []judge.Query
 	for _, term := range terms {
@@ -84,15 +83,4 @@ func WiderQueries(names []string, asked [][]judge.Query) []judge.Query {
 		queries = append(queries, judge.Query{Function: "search", Text: term})
 	}
 	return queries
-}
-
-// longestWords are the count longest words of name in their order, "" when it has no more than that.
-func longestWords(name string, count int) string {
-	words := strings.Fields(releasefacts.CleanQuery(name))
-	if len(words) <= count {
-		return ""
-	}
-	longest := slices.Clone(words)
-	slices.SortStableFunc(longest, func(a, b string) int { return len([]rune(b)) - len([]rune(a)) })
-	return strings.Join(slices.DeleteFunc(words, func(word string) bool { return !slices.Contains(longest[:count], word) }), " ")
 }

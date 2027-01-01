@@ -8,6 +8,7 @@ import (
 	"slices"
 
 	"github.com/makearr/Solarr/cmd/solarr/adapters/settingsview"
+	"github.com/makearr/Solarr/internal/acquiring/releasefacts"
 	"github.com/makearr/Solarr/internal/api/apiserver"
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/media"
@@ -94,13 +95,18 @@ func (a WorkAdding) Lookup(ctx context.Context, categoryID int64, kind, query st
 		return nil, lookupFailure(err)
 	}
 	mediaType, _ := a.Categories.MediaTypeOf(categoryID)
-	found = a.withListed(ctx, adding, media.AddLookup{CategoryID: categoryID, Kind: kind, Query: query, Limit: limit, CatalogueLinks: catalogueLinks}, mediaType, found)
+	lookup := media.AddLookup{CategoryID: categoryID, Kind: kind, Query: query, Limit: limit, CatalogueLinks: catalogueLinks}
+	found = a.withListed(ctx, adding, lookup, mediaType, found)
+	var searchedAs string
+	if len(found) == 0 && settings.GetLibrary(a.Categories.Cache.Snapshot(), categoryID, settings.FuzzySearchKey) {
+		found, searchedAs = a.looser(ctx, adding, lookup)
+	}
 	rows := make([]apiserver.AddCandidateRow, len(found))
 	for i, candidate := range found {
 		rows[i] = apiserver.AddCandidateRow{
 			Kind: candidate.Kind, Provider: candidate.Provider, ExternalID: candidate.ExternalID, Title: candidate.Title,
 			Subtitle: candidate.Subtitle, Overview: candidate.Overview, PosterURL: candidate.PosterURL, Status: candidate.Status,
-			Year: candidate.Year, LibraryID: candidate.LibraryID, Refusal: candidate.Refusal,
+			Year: candidate.Year, LibraryID: candidate.LibraryID, Refusal: candidate.Refusal, SearchedAs: searchedAs,
 		}
 		// A spoken recording a music library refuses goes to an audiobook library: the one its traits fit, else the first.
 		if candidate.Refusal == media.RefusalSpokenWord {
@@ -121,6 +127,22 @@ func (a WorkAdding) Lookup(ctx context.Context, categoryID int64, kind, query st
 		}
 	}
 	return rows, nil
+}
+
+// looser asks again with fewer words until the sources answer, and says which words did.
+func (a WorkAdding) looser(ctx context.Context, adding media.Adding, lookup media.AddLookup) ([]media.AddCandidate, string) {
+	for _, words := range releasefacts.LooserQueries(lookup.Query) {
+		lookup.Query = words
+		found, err := adding.LookupWorks(ctx, lookup)
+		if err != nil {
+			a.warn(ctx, "looser search failed", err)
+			break
+		}
+		if len(found) > 0 {
+			return found, words
+		}
+	}
+	return nil, ""
 }
 
 // withListed adds what the sources answer for the names a list gives the search term; the term's own hits stay first.

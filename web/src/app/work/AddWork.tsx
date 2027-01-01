@@ -187,7 +187,7 @@ export function CandidateCard({
             <span className="text-sm font-semibold">
               {held === undefined ? <ExternalTitle categoryId={categoryId} provider={candidate.provider} externalId={candidate.external_id} title={candidate.title} kind={candidate.kind} /> : candidate.title}
             </span>
-            <span className="text-xs text-ink-muted">{[candidate.subtitle, candidate.year, candidate.status].filter(Boolean).join(" · ")}</span>
+            <span className="text-xs text-ink-muted">{[candidate.subtitle, candidate.year, candidate.status, candidate.searched_as && t("addWork.searchedAs", { words: candidate.searched_as })].filter(Boolean).join(" · ")}</span>
             {candidate.provider === "tmdb" && <Chip title={t("addWork.thetvdbDoesNotListItIts")}>{t("addWork.tmdbOnly")}</Chip>}
           </div>
           {candidate.overview && <p className="line-clamp-3 text-xs text-ink-muted">{candidate.overview}</p>}

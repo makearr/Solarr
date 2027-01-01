@@ -20582,6 +20582,7 @@ components:
         status: { type: string }
         year: { type: integer, format: int64 }
         library_id: { type: integer, format: int64, description: The work or person the library already holds for it. }
+        searched_as: { type: string, description: "Set when nothing answered the typed words: the looser words that found it." }
         refusal: { type: string, enum: [spoken_word], description: Why the library would refuse to add it, so the interface does not offer Add. }
         suggestion: { $ref: "#/components/schemas/LibrarySuggestion" }
         ignored: { type: boolean, description: "The caller (or an administrator, for everyone) ignores it: it is left out of Discover, collections and crossovers." }

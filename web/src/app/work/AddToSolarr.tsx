@@ -25,7 +25,7 @@ type LibraryEntry = components["schemas"]["Library"];
 type AddResult = components["schemas"]["AddWorkResult"];
 
 /** What the dialog needs of a thing to add; the lookup's candidate and a person's known-for title both fit. */
-export type AddSubject = Pick<Candidate, "provider" | "external_id" | "title"> & Partial<Pick<Candidate, "poster_url" | "subtitle" | "year" | "suggestion">> & { kind?: string };
+export type AddSubject = Pick<Candidate, "provider" | "external_id" | "title"> & Partial<Pick<Candidate, "poster_url" | "subtitle" | "year" | "suggestion" | "searched_as">> & { kind?: string };
 
 const FIELD = "rounded-md border border-border-subtle bg-canvas px-2 py-1 text-sm";
 const LABEL = "w-28 shrink-0 text-xs text-ink-muted";
@@ -152,7 +152,7 @@ export function AddToSolarr({
       )}
       <div className="flex min-w-0 flex-col gap-0.5">
         <span className="text-sm font-semibold">{candidate.title}</span>
-        <span className="text-xs text-ink-muted">{[candidate.subtitle, candidate.year].filter(Boolean).join(" · ")}</span>
+        <span className="text-xs text-ink-muted">{[candidate.subtitle, candidate.year, candidate.searched_as && t("addWork.searchedAs", { words: candidate.searched_as })].filter(Boolean).join(" · ")}</span>
       </div>
     </div>
   );
