@@ -93,6 +93,9 @@ type PartFile struct {
 	ColourDepth, ChapterCount int64
 	// ReleaseGroup is the group the file's name claims (empty when none).
 	ReleaseGroup string
+	// ReleaseTitle is the release the file came as, empty without a record; MismatchJSON what probing found it
+	// claimed wrongly.
+	ReleaseTitle, MismatchJSON string
 }
 
 // Credit is one work-level credit, with the person's own name -- the work
@@ -417,6 +420,7 @@ func (w Works) Detail(ctx context.Context, id int64) (WorkDetail, error) {
 				FrameRate: row.FrameRate.Float64, CRF: row.Crf.Float64, HeightPx: row.Height.Int64, DurationMs: row.DurationMs.Int64,
 				PageCount: row.PageCount.Int64, PageShort: row.Width.Int64, PageLong: row.Height.Int64, ImageFormat: row.ImageFormat.String,
 				ColourDepth: row.ColourDepth.Int64, ChapterCount: chapterCountOrUnknown(row.ChapterCount), ReleaseGroup: row.ReleaseGroup,
+				ReleaseTitle: row.ReleaseTitle.String, MismatchJSON: row.AttributeMismatchJson.String,
 			})
 		}
 	}
@@ -518,6 +522,7 @@ func detailParts(ctx context.Context, queries *librarydb.Queries, id int64, part
 			FrameRate: row.FrameRate.Float64, CRF: row.Crf.Float64, HeightPx: row.Height.Int64, DurationMs: row.DurationMs.Int64,
 			PageCount: row.PageCount.Int64, PageShort: row.Width.Int64, PageLong: row.Height.Int64, ImageFormat: row.ImageFormat.String,
 			ColourDepth: row.ColourDepth.Int64, ChapterCount: chapterCountOrUnknown(row.ChapterCount), ReleaseGroup: row.ReleaseGroup,
+			ReleaseTitle: row.ReleaseTitle.String, MismatchJSON: row.AttributeMismatchJson.String,
 		}
 	}
 	partIDs := make([]int64, len(parts))

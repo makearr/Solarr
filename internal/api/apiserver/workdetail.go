@@ -146,7 +146,12 @@ type PartFileRow struct {
 	ImageFormat                    string
 	ColourDepth, ChapterCount      int64
 	ReleaseGroup                   string
+	// Contradicted is where the file does not bear out what its release name claims.
+	Contradicted []NameContradiction
 }
+
+// NameContradiction is one claim of a release name beside what was measured.
+type NameContradiction struct{ Field, Claimed, Measured string }
 
 // CreditRow is one work-level credit, the person's own name included so a
 // client never needs a second round-trip just to display it.
@@ -1138,6 +1143,13 @@ func partFileView(file PartFileRow) *gen.PartFile {
 	}
 	if file.ReleaseGroup != "" {
 		view.ReleaseGroup = &file.ReleaseGroup
+	}
+	if len(file.Contradicted) > 0 {
+		contradicted := make([]gen.NameContradiction, len(file.Contradicted))
+		for index, one := range file.Contradicted {
+			contradicted[index] = gen.NameContradiction{Field: one.Field, Claimed: one.Claimed, Measured: one.Measured}
+		}
+		view.Contradicted = &contradicted
 	}
 	if file.ColourDepth > 0 {
 		view.ColourDepth = &file.ColourDepth

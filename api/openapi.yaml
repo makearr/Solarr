@@ -21321,6 +21321,14 @@ components:
         name: { type: string }
         role: { type: string, example: "studio" }
 
+    NameContradiction:
+      type: object
+      required: [field, claimed, measured]
+      properties:
+        field: { type: string, description: "resolution, video_bitrate, audio_codec, lossless, bit_depth, sample_rate or bitrate_kbps." }
+        claimed: { type: string }
+        measured: { type: string }
+
     PartFile:
       type: object
       description: The file covering one part, and what probing measured of it.
@@ -21359,6 +21367,10 @@ components:
         colour_depth: { type: integer, format: int64, description: The picture's bits per colour the probe read; absent when it read none. }
         release_group: { type: string, description: The group the file's name claims; absent when it names none. }
         chapter_count: { type: integer, format: int64, description: How many chapter marks the file carries; absent for a file never probed for them, 0 for none. }
+        contradicted:
+          type: array
+          description: What the release name claims that the measured file does not bear out; absent when it does.
+          items: { $ref: "#/components/schemas/NameContradiction" }
         target_size_pct:
           type: integer
           format: int64

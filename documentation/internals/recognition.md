@@ -48,6 +48,14 @@ key, no typo), which needs no knowledge of the other works. Adult scenes have no
 | Episodes | First and last of a name that holds several |
 | Edition, cut | Read only after the year or the quality words, so a title's own words stay the title's |
 
+## A claim against the measured file
+
+A name is a claim until the file is probed. `releasefacts.Contradictions` lists fewer lines than the name says, and a
+video bitrate under what the named source holds at that size (remux, Blu-ray, WEB; less for h265 and AV1): an upscale or a
+transcode. A contradicted file, owned or arriving, gets no credit for the named source or revision, the refusal of an
+import names claimed and measured values, and the file list shows them. Audio claims are compared by the probe
+(`attribute_mismatch_json`).
+
 ## Words and numbers that tell releases apart
 
 Similarity alone takes a sibling for the wanted record, so these are refused whatever the score:

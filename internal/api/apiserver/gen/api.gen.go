@@ -12941,6 +12941,15 @@ type MoveJobTypeChange struct {
 	ToCategoryId int64  `json:"to_category_id"`
 }
 
+// NameContradiction defines model for NameContradiction.
+type NameContradiction struct {
+	Claimed string `json:"claimed"`
+
+	// Field resolution, video_bitrate, audio_codec, lossless, bit_depth, sample_rate or bitrate_kbps.
+	Field    string `json:"field"`
+	Measured string `json:"measured"`
+}
+
 // NamingExample defines model for NamingExample.
 type NamingExample struct {
 	Label string `json:"label"`
@@ -13530,6 +13539,9 @@ type PartFile struct {
 	// ColourDepth The picture's bits per colour the probe read; absent when it read none.
 	ColourDepth *int64  `json:"colour_depth,omitempty"`
 	Container   *string `json:"container,omitempty"`
+
+	// Contradicted What the release name claims that the measured file does not bear out; absent when it does.
+	Contradicted *[]NameContradiction `json:"contradicted,omitempty"`
 
 	// Crf The constant rate factor the encoder states.
 	Crf *float32 `json:"crf,omitempty"`

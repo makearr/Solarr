@@ -28,7 +28,8 @@ func CompareAttributes(claimed, measured AttributeClaim) map[string]AttributeMis
 		!strings.EqualFold(claimed.Format(), measured.AudioCodec) {
 		mismatches["audio_codec"] = AttributeMismatch{Claimed: claimed.Format(), Measured: measured.AudioCodec}
 	}
-	if measured.AudioCodec != "" && claimed.Lossless != measured.Lossless {
+	// A name that says nothing of lossless claims nothing.
+	if measured.AudioCodec != "" && claimed.Lossless && !measured.Lossless {
 		mismatches["lossless"] = AttributeMismatch{
 			Claimed: strconv.FormatBool(claimed.Lossless), Measured: strconv.FormatBool(measured.Lossless),
 		}

@@ -5,6 +5,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 ## Unreleased
 
 - "Title 13 - 041" is read as episode 41 of "Title 13", no longer as episodes 13 to 41.
+- A release that is not what its name says (fewer lines than "1080p", a bitrate no Blu-ray or WEB-DL has) never replaces a file on the strength of the name: it is ranked by what was measured, and the file list marks it "Not what its name says" with both values.
 - A scene named "Studio - Title", without brackets or a date, is now recognised when that studio lists the title.
 - A comic archive named by its number alone ("007.cbz" in the series' folder) is now recognised as that issue.
 - Interactive search shows how each release was named: its convention (scene, P2P, fansub, disc or remux, music scene, web), group, PROPER/REPACK or version, episode range, edition and cut. A later revision (a second repack, a v3) now wins over an earlier one of the same quality when the library prefers propers, and a release group spelled two ways is learned as one.

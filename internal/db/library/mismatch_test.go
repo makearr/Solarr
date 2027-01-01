@@ -67,3 +67,10 @@ func TestCompareAttributes_MissingInformationIsNotAMismatch(t *testing.T) {
 		t.Errorf("CompareAttributes = %+v, want no mismatches when neither side claims a value", got)
 	}
 }
+
+func TestCompareAttributes_ANameSayingNothingOfLosslessClaimsNothing(t *testing.T) {
+	got := library.CompareAttributes(library.AttributeClaim{}, library.AttributeClaim{AudioCodec: "flac", Lossless: true})
+	if len(got) != 0 {
+		t.Errorf("CompareAttributes = %+v, want nothing", got)
+	}
+}

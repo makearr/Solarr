@@ -1,9 +1,15 @@
 package workcatalog
 
 import (
+	"cmp"
 	"context"
+	"encoding/json"
+	"maps"
+	"path"
+	"slices"
 	"time"
 
+	"github.com/makearr/Solarr/internal/acquiring/releasefacts"
 	"github.com/makearr/Solarr/internal/api/apiserver"
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/platform/paginate"
@@ -297,7 +303,24 @@ func PartFileRow(file *library.PartFile) apiserver.PartFileRow {
 		FrameRate: file.FrameRate, CRF: file.CRF, HeightPx: file.HeightPx, DurationMs: file.DurationMs,
 		PageCount: file.PageCount, PageShort: file.PageShort, PageLong: file.PageLong, ImageFormat: file.ImageFormat, ReleaseGroup: file.ReleaseGroup,
 		ColourDepth: file.ColourDepth, ChapterCount: file.ChapterCount,
+		Contradicted: contradicted(file),
 	}
+}
+
+// contradicted is what a file's release name claims of its picture and sound that the probe does not bear out.
+func contradicted(file *library.PartFile) []apiserver.NameContradiction {
+	var out []apiserver.NameContradiction
+	for _, one := range releasefacts.Contradictions(cmp.Or(file.ReleaseTitle, path.Base(file.RelPath)), file.Resolution, file.VideoCodec, cmp.Or(file.VideoBitrateKbps, file.BitrateKbps)) {
+		out = append(out, apiserver.NameContradiction{Field: one.Field, Claimed: one.Claimed, Measured: one.Measured})
+	}
+	// The probe's own record of an audio claim it found wrong.
+	var recorded map[string]library.AttributeMismatch
+	if json.Unmarshal([]byte(file.MismatchJSON), &recorded) == nil {
+		for _, field := range slices.Sorted(maps.Keys(recorded)) {
+			out = append(out, apiserver.NameContradiction{Field: field, Claimed: recorded[field].Claimed, Measured: recorded[field].Measured})
+		}
+	}
+	return out
 }
 
 // WorkFileDetails maps a work's file paths and duplicate candidates.

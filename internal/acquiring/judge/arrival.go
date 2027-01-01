@@ -35,5 +35,10 @@ func RefuseWorse(
 	if err := desired.RecordImportDecision(ctx, contest.Settled(itemID, 0, ownedObjectID, arrived, owned, false)); err != nil {
 		return nil, err
 	}
+	// A release that is not what its name says is shown with both values.
+	if len(arrived.Release.Contradicted) > 0 {
+		claim := arrived.Release.Contradicted[0]
+		return &model.Rejection{Rule: RuleNotAnUpgrade, Field: claim.Field, Wanted: claim.Claimed + ", as named", Got: claim.Measured + " measured"}, nil
+	}
 	return &model.Rejection{Rule: RuleNotAnUpgrade, Field: "quality", Wanted: "strictly better than the owned file", Got: "no better"}, nil
 }

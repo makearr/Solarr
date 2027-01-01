@@ -1387,7 +1387,7 @@ SELECT f.media_ref, f.media_object_id, o.overall_bitrate, o.audio_bitrate,
                                          AND sib.root_folder_id = lp.root_folder_id AND instr(lp.rel_path, '/') > 0
                                          AND substr(sib.rel_path, 1, instr(lp.rel_path, '/')) = substr(lp.rel_path, 1, instr(lp.rel_path, '/'))) DESC,
                                lp.is_primary DESC, lp.id LIMIT 1), '') AS TEXT) AS rel_path,
-       r.release_title, r.source AS release_source, r.release_group AS recorded_group, r.revision,
+       r.release_title, r.source AS release_source, r.release_group AS recorded_group, r.revision, o.attribute_mismatch_json,
        CAST(CASE WHEN af.lossy_origin = 'suspect_128' THEN af.slices_json ELSE '' END AS TEXT) AS lossy_slices
 FROM desired_item d
 JOIN desired_item_file f ON f.desired_item_id = d.id
@@ -1402,40 +1402,41 @@ ORDER BY f.media_ref, f.media_object_id
 `
 
 type ListPartFilesForWorkRow struct {
-	MediaRef        string
-	MediaObjectID   int64
-	OverallBitrate  sql.NullInt64
-	AudioBitrate    sql.NullInt64
-	AudioCodec      sql.NullString
-	VideoCodec      sql.NullString
-	Container       sql.NullString
-	Lossless        sql.NullInt64
-	Languages       sql.NullString
-	LyricsLanguages sql.NullString
-	SizeBytes       int64
-	VideoBitrate    sql.NullInt64
-	Height          sql.NullInt64
-	Width           sql.NullInt64
-	DurationMs      sql.NullInt64
-	Resolution      sql.NullString
-	Hdr             sql.NullString
-	AudioChannels   sql.NullString
-	Subtitles       sql.NullString
-	FrameRate       sql.NullFloat64
-	Crf             sql.NullFloat64
-	PageCount       sql.NullInt64
-	ImageFormat     sql.NullString
-	ColourDepth     sql.NullInt64
-	ChapterCount    sql.NullInt64
-	SampleRate      sql.NullInt64
-	BitDepth        sql.NullInt64
-	ReleaseGroup    string
-	RelPath         string
-	ReleaseTitle    sql.NullString
-	ReleaseSource   sql.NullString
-	RecordedGroup   sql.NullString
-	Revision        sql.NullInt64
-	LossySlices     string
+	MediaRef              string
+	MediaObjectID         int64
+	OverallBitrate        sql.NullInt64
+	AudioBitrate          sql.NullInt64
+	AudioCodec            sql.NullString
+	VideoCodec            sql.NullString
+	Container             sql.NullString
+	Lossless              sql.NullInt64
+	Languages             sql.NullString
+	LyricsLanguages       sql.NullString
+	SizeBytes             int64
+	VideoBitrate          sql.NullInt64
+	Height                sql.NullInt64
+	Width                 sql.NullInt64
+	DurationMs            sql.NullInt64
+	Resolution            sql.NullString
+	Hdr                   sql.NullString
+	AudioChannels         sql.NullString
+	Subtitles             sql.NullString
+	FrameRate             sql.NullFloat64
+	Crf                   sql.NullFloat64
+	PageCount             sql.NullInt64
+	ImageFormat           sql.NullString
+	ColourDepth           sql.NullInt64
+	ChapterCount          sql.NullInt64
+	SampleRate            sql.NullInt64
+	BitDepth              sql.NullInt64
+	ReleaseGroup          string
+	RelPath               string
+	ReleaseTitle          sql.NullString
+	ReleaseSource         sql.NullString
+	RecordedGroup         sql.NullString
+	Revision              sql.NullInt64
+	AttributeMismatchJson sql.NullString
+	LossySlices           string
 }
 
 // Which part of a work has a file, and what that file measures. The same
@@ -1485,6 +1486,7 @@ func (q *Queries) ListPartFilesForWork(ctx context.Context, workID int64) ([]Lis
 			&i.ReleaseSource,
 			&i.RecordedGroup,
 			&i.Revision,
+			&i.AttributeMismatchJson,
 			&i.LossySlices,
 		); err != nil {
 			return nil, err
@@ -1713,11 +1715,13 @@ SELECT f.media_object_id, o.overall_bitrate, o.audio_bitrate,
        a.page_count, a.image_format, a.colour_depth, a.chapter_count, a.sample_rate, a.bit_depth,
        CAST(COALESCE((SELECT c.release_group FROM media_attributes c WHERE c.id = o.claimed_attributes_id), '') AS TEXT) AS release_group,
        CAST(COALESCE((SELECT lp.rel_path FROM library_path lp WHERE lp.media_object_id = o.id
-                      ORDER BY lp.is_primary DESC, lp.id LIMIT 1), '') AS TEXT) AS rel_path
+                      ORDER BY lp.is_primary DESC, lp.id LIMIT 1), '') AS TEXT) AS rel_path,
+       r.release_title, o.attribute_mismatch_json
 FROM desired_item d
 JOIN desired_item_file f ON f.desired_item_id = d.id
 JOIN media_object o ON o.id = f.media_object_id
 LEFT JOIN media_attributes a ON a.id = o.measured_attributes_id
+LEFT JOIN media_object_release r ON r.media_object_id = o.id
 WHERE d.work_id = ? AND f.role = 'primary' AND f.media_ref = ''
   AND NOT (EXISTS (SELECT 1 FROM library_path gone WHERE gone.media_object_id = f.media_object_id AND gone.missing_since IS NOT NULL)
            AND NOT EXISTS (SELECT 1 FROM library_path held WHERE held.media_object_id = f.media_object_id AND held.missing_since IS NULL))
@@ -1725,33 +1729,35 @@ ORDER BY f.media_object_id
 `
 
 type ListWholeFilesForWorkRow struct {
-	MediaObjectID  int64
-	OverallBitrate sql.NullInt64
-	AudioBitrate   sql.NullInt64
-	AudioCodec     sql.NullString
-	VideoCodec     sql.NullString
-	Container      sql.NullString
-	Lossless       sql.NullInt64
-	Languages      sql.NullString
-	SizeBytes      int64
-	VideoBitrate   sql.NullInt64
-	Height         sql.NullInt64
-	Width          sql.NullInt64
-	DurationMs     sql.NullInt64
-	Resolution     sql.NullString
-	Hdr            sql.NullString
-	AudioChannels  sql.NullString
-	Subtitles      sql.NullString
-	FrameRate      sql.NullFloat64
-	Crf            sql.NullFloat64
-	PageCount      sql.NullInt64
-	ImageFormat    sql.NullString
-	ColourDepth    sql.NullInt64
-	ChapterCount   sql.NullInt64
-	SampleRate     sql.NullInt64
-	BitDepth       sql.NullInt64
-	ReleaseGroup   string
-	RelPath        string
+	MediaObjectID         int64
+	OverallBitrate        sql.NullInt64
+	AudioBitrate          sql.NullInt64
+	AudioCodec            sql.NullString
+	VideoCodec            sql.NullString
+	Container             sql.NullString
+	Lossless              sql.NullInt64
+	Languages             sql.NullString
+	SizeBytes             int64
+	VideoBitrate          sql.NullInt64
+	Height                sql.NullInt64
+	Width                 sql.NullInt64
+	DurationMs            sql.NullInt64
+	Resolution            sql.NullString
+	Hdr                   sql.NullString
+	AudioChannels         sql.NullString
+	Subtitles             sql.NullString
+	FrameRate             sql.NullFloat64
+	Crf                   sql.NullFloat64
+	PageCount             sql.NullInt64
+	ImageFormat           sql.NullString
+	ColourDepth           sql.NullInt64
+	ChapterCount          sql.NullInt64
+	SampleRate            sql.NullInt64
+	BitDepth              sql.NullInt64
+	ReleaseGroup          string
+	RelPath               string
+	ReleaseTitle          sql.NullString
+	AttributeMismatchJson sql.NullString
 }
 
 // The files of a work with no parts (a movie): the primary files of its whole-work items, a version each.
@@ -1792,6 +1798,8 @@ func (q *Queries) ListWholeFilesForWork(ctx context.Context, workID int64) ([]Li
 			&i.BitDepth,
 			&i.ReleaseGroup,
 			&i.RelPath,
+			&i.ReleaseTitle,
+			&i.AttributeMismatchJson,
 		); err != nil {
 			return nil, err
 		}

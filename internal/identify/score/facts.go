@@ -13,9 +13,20 @@ type Facts struct {
 	File    FileFacts
 }
 
+// The fields a name's claim can be contradicted in.
+const (
+	ClaimResolution = "resolution"
+	ClaimBitrate    = "video_bitrate"
+)
+
+// Contradiction is one thing a release name claims that the measured file does not bear out.
+type Contradiction struct{ Field, Claimed, Measured string }
+
 // ReleaseFacts are claims about the candidate itself -- title, group, swarm health
 // -- not about the media the release contains.
 type ReleaseFacts struct {
+	// Contradicted is where the measured file does not bear the name out; only a file that arrived has any.
+	Contradicted []Contradiction
 	Title        string
 	ReleaseGroup string
 	Seeders      int

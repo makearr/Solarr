@@ -16427,6 +16427,12 @@ export interface components {
             /** @example studio */
             role: string;
         };
+        NameContradiction: {
+            /** @description resolution, video_bitrate, audio_codec, lossless, bit_depth, sample_rate or bitrate_kbps. */
+            field: string;
+            claimed: string;
+            measured: string;
+        };
         /** @description The file covering one part, and what probing measured of it. */
         PartFile: {
             /** Format: int64 */
@@ -16497,6 +16503,8 @@ export interface components {
              * @description How many chapter marks the file carries; absent for a file never probed for them
              */
             chapter_count?: number;
+            /** @description What the release name claims that the measured file does not bear out; absent when it does. */
+            contradicted?: components["schemas"]["NameContradiction"][];
             /**
              * Format: int64
              * @description The file's bitrate as a percentage of the bitrate a file on the library's target would have (its video and audio bitrates plus container and subtitle overhead): 100 on it, 618 for six times as large, 50 for half. Absent when the target names no bitrate or the file's is unknown.
