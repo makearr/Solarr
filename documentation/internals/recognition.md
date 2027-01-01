@@ -99,7 +99,27 @@ refuses a suggestion (`POST /learned-rules/{id}/answer`). A refused suggestion i
 or franchise with, or is related to, a work recognised in the same folder or the one above gets a `relation` signal; one
 by the same author or studio a `siblings` signal. It is placed only if that lifts it over the threshold and clear of the
 other candidates. Only units placed on their own evidence support others, the source's root folder counts as no
-neighbourhood, and a person's own collections say nothing.
+neighbourhood, and a person's own collections say nothing, nor do two series a person called unrelated.
+
+The same work recognised beside it counts as a relation when the held unit would not be a second copy: the work has
+parts (an issue beside issues, a season beside a season) or the neighbour is another kind of file (an audiobook beside
+the book). Units answered file by file are settled too while none of their files is on a work; the files then take the
+parts already read, and a refused file stays off.
+
+Music has no such ties between works. Instead a folder nothing identified, with a candidate by the artist of an album
+identified beside it, gets the `siblings` signal, and its files are read again with that release group (pass `beside`).
+
+| Relation | As evidence |
+|---|---|
+| Franchise, book series, stated related series | `relation`, between different works sharing a collection |
+| Season and series, comic issue and volume | `relation`, the same work with parts |
+| Audiobook and book | `relation`, the same work in another kind of file, when one request holds both |
+| Same author, studio or artist | `siblings` |
+| Second edition of one kind | none: it cannot be told from a second copy |
+| Comic volumes of one title (runs) | only through a shared collection: the library records no link between runs |
+| Soundtrack and film | only through a shared franchise within one request; separate libraries are matched separately |
+
+A library scan's series folders are each a unit directly under the root, so they are never neighbours of each other.
 
 ## Films: the file's length beside its name
 

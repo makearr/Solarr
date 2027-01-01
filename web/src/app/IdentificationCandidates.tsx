@@ -65,6 +65,8 @@ export function IdentificationCandidates({
               )}
             </div>
             {facts.release_type && <div className="text-ink-muted">{facts.release_type}</div>}
+            {facts.related && <div className="text-ink-muted">{t("identificationCandidates.relatedToWhatLiesBesideIt")}</div>}
+            {facts.learned && <div className="text-ink-muted">{t("identificationCandidates.matchesYourCorrection")}</div>}
             {facts.other_type && <div className="text-ink-muted">{t("identificationCandidates.otherType", { type: facts.other_type })}</div>}
             {(facts.date || facts.studio) && (
               <div className="text-ink-muted">{[facts.date && t("identify.dated", { date: facts.date }), facts.studio].filter(Boolean).join(", ")}</div>

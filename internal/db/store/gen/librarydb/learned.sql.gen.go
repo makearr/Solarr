@@ -602,11 +602,11 @@ JOIN collection_member s ON s.collection_id = m.collection_id AND s.work_id <> m
 WHERE m.work_id IN (SELECT value FROM json_each(?1)) AND s.work_id IN (SELECT value FROM json_each(?2))
 UNION
 SELECT from_id FROM relationship
-WHERE from_type = 'work' AND to_type = 'work' AND from_id IN (SELECT value FROM json_each(?1))
+WHERE kind = 'related_series' AND from_type = 'work' AND to_type = 'work' AND from_id IN (SELECT value FROM json_each(?1))
   AND to_id IN (SELECT value FROM json_each(?2))
 UNION
 SELECT to_id FROM relationship
-WHERE to_type = 'work' AND from_type = 'work' AND to_id IN (SELECT value FROM json_each(?1))
+WHERE kind = 'related_series' AND to_type = 'work' AND from_type = 'work' AND to_id IN (SELECT value FROM json_each(?1))
   AND from_id IN (SELECT value FROM json_each(?2))
 `
 
@@ -619,6 +619,33 @@ type WorksRelatedToParams struct {
 // collections say nothing of kinship.
 func (q *Queries) WorksRelatedTo(ctx context.Context, arg WorksRelatedToParams) ([]int64, error) {
 	rows, err := q.db.QueryContext(ctx, worksRelatedTo, arg.Works, arg.Others)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var work_id int64
+		if err := rows.Scan(&work_id); err != nil {
+			return nil, err
+		}
+		items = append(items, work_id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const worksWithParts = `-- name: WorksWithParts :many
+SELECT DISTINCT work_id FROM work_part WHERE work_id IN (SELECT value FROM json_each(?1))
+`
+
+func (q *Queries) WorksWithParts(ctx context.Context, works any) ([]int64, error) {
+	rows, err := q.db.QueryContext(ctx, worksWithParts, works)
 	if err != nil {
 		return nil, err
 	}

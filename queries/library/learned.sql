@@ -82,12 +82,15 @@ JOIN collection_member s ON s.collection_id = m.collection_id AND s.work_id <> m
 WHERE m.work_id IN (SELECT value FROM json_each(sqlc.arg('works'))) AND s.work_id IN (SELECT value FROM json_each(sqlc.arg('others')))
 UNION
 SELECT from_id FROM relationship
-WHERE from_type = 'work' AND to_type = 'work' AND from_id IN (SELECT value FROM json_each(sqlc.arg('works')))
+WHERE kind = 'related_series' AND from_type = 'work' AND to_type = 'work' AND from_id IN (SELECT value FROM json_each(sqlc.arg('works')))
   AND to_id IN (SELECT value FROM json_each(sqlc.arg('others')))
 UNION
 SELECT to_id FROM relationship
-WHERE to_type = 'work' AND from_type = 'work' AND to_id IN (SELECT value FROM json_each(sqlc.arg('works')))
+WHERE kind = 'related_series' AND to_type = 'work' AND from_type = 'work' AND to_id IN (SELECT value FROM json_each(sqlc.arg('works')))
   AND from_id IN (SELECT value FROM json_each(sqlc.arg('others')));
+
+-- name: WorksWithParts :many
+SELECT DISTINCT work_id FROM work_part WHERE work_id IN (SELECT value FROM json_each(sqlc.arg('works')));
 
 -- name: WorksOfTheSameMaker :many
 SELECT DISTINCT w.id FROM work w

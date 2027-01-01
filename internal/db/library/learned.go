@@ -507,10 +507,14 @@ func (l Learned) Kin(ctx context.Context, candidates []model.Identification, oth
 	if err != nil {
 		return nil, fmt.Errorf("read works of one maker: %w", err)
 	}
+	parted, err := queries.WorksWithParts(ctx, string(wanted))
+	if err != nil {
+		return nil, fmt.Errorf("read the works with parts: %w", err)
+	}
 	ties := make([]learned.Tie, len(candidates))
 	for index, work := range works {
 		if work != 0 {
-			ties[index] = learned.Tie{Related: slices.Contains(related, work), Maker: slices.Contains(made, work)}
+			ties[index] = learned.Tie{Work: work, Parted: slices.Contains(parted, work), Related: slices.Contains(related, work), Maker: slices.Contains(made, work)}
 		}
 	}
 	return ties, nil

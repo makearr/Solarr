@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/identify/learned"
 	"github.com/makearr/Solarr/internal/identify/model"
 	"github.com/makearr/Solarr/internal/importing/inspect"
@@ -104,6 +105,60 @@ func TestRecallSettle(t *testing.T) {
 	// A neighbour that was itself held supports nothing.
 	if got := settle(kin{"b": {Related: true}}, UnitMatch{WorkID: 1, Confidence: 0.5}, candidate("b", 0.85)); got.External != nil {
 		t.Errorf("an unrecognised neighbour supported: %+v", got)
+	}
+}
+
+func TestRecallSettle_TheSameWorkBesideIt(t *testing.T) {
+	book := func(second string) MatchRequest {
+		return MatchRequest{Units: []inspect.Unit{
+			{Media: []inspect.File{{RelPath: "Writer/Tale/tale.epub"}}}, {Media: []inspect.File{{RelPath: "Writer/Tale/" + second}}},
+		}}
+	}
+	found := func() []UnitMatch {
+		candidate := model.Identification{ExternalID: &model.ExternalID{Provider: "p", ExternalID: "a"}, Confidence: 0.8}
+		return []UnitMatch{{WorkID: 1, Confidence: 1}, {Candidates: []model.Identification{candidate}, Confidence: 0.8}}
+	}
+	for name, test := range map[string]struct {
+		tie    learned.Tie
+		second string
+		placed bool
+	}{
+		"another format of it":   {learned.Tie{Work: 1}, "tale.m4b", true},
+		"another part of it":     {learned.Tie{Work: 1, Parted: true}, "tale 2.epub", true},
+		"a second copy of it":    {learned.Tie{Work: 1}, "tale (2).epub", false},
+		"another work, unstated": {learned.Tie{Work: 7, Parted: true}, "other.m4b", false},
+	} {
+		got := Recall{Relatives: kin{"a": test.tie}}.Settle(context.Background(), book(test.second), found(), 0.9)[1]
+		if (got.External != nil) != test.placed {
+			t.Errorf("%s: %+v", name, got)
+		}
+	}
+}
+
+func TestRecallSettle_FilesAnsweredOneByOne(t *testing.T) {
+	request := MatchRequest{CategoryID: 1, Units: []inspect.Unit{
+		{Media: []inspect.File{{RelPath: "Saga/one/a.mkv"}}}, {Media: []inspect.File{{RelPath: "Saga/two/b.mkv"}, {RelPath: "Saga/two/c.mkv"}, {RelPath: "Saga/two/d.mkv"}}},
+	}}
+	held := UnitMatch{
+		Candidates: []model.Identification{{ExternalID: &model.ExternalID{Provider: "p", ExternalID: "a"}, Confidence: 0.8}}, Confidence: 0.8,
+		Files: map[string]FileMatch{
+			"Saga/two/b.mkv": {Unplaced: true, Parts: []library.PartKey{{MediaRef: "issue:1"}}},
+			"Saga/two/c.mkv": {Unplaced: true},
+			"Saga/two/d.mkv": {Unplaced: true, Parts: []library.PartKey{{MediaRef: "issue:2"}}},
+		},
+	}
+	work := int64(9)
+	held.Candidates[0].WorkID = &work
+	rules := &taught{rules: []learned.Rule{{ID: 4, Kind: learned.KindName, Key: "d", WorkID: work, Refuses: true}}}
+	recall := Recall{Relatives: kin{"a": {Related: true}}, Rules: rules, Clock: clock.NewFake(time.Unix(0, 0))}
+	got := recall.Settle(context.Background(), request, []UnitMatch{{WorkID: 1, Confidence: 1}, held}, 0.9)[1]
+	if got.WorkID != work || got.Files["Saga/two/b.mkv"].Unplaced || !got.Files["Saga/two/c.mkv"].Unplaced || !got.Files["Saga/two/d.mkv"].Unplaced {
+		t.Errorf("placed = %+v", got)
+	}
+	// A file already on a work keeps its unit out of it.
+	held.Files = map[string]FileMatch{"Saga/two/b.mkv": {Parts: []library.PartKey{{MediaRef: "issue:1"}}}}
+	if got := recall.Settle(context.Background(), request, []UnitMatch{{WorkID: 1, Confidence: 1}, held}, 0.9)[1]; got.WorkID != 0 {
+		t.Errorf("a unit with a placed file was moved: %+v", got)
 	}
 }
 

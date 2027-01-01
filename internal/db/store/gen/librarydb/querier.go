@@ -2240,6 +2240,7 @@ type Querier interface {
 	// Works of the first list that share a series or franchise with one of the second, or are related to it. A person's own
 	// collections say nothing of kinship.
 	WorksRelatedTo(ctx context.Context, arg WorksRelatedToParams) ([]int64, error)
+	WorksWithParts(ctx context.Context, works any) ([]int64, error)
 }
 
 var _ Querier = (*Queries)(nil)

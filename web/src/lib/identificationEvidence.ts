@@ -36,6 +36,7 @@ const PASS_LABELS: Record<string, string> = {
   track_match: t("identificationEvidence.theTrackOnItsOwnThen"),
   folder_siblings: t("identificationEvidence.otherFilesInTheSameFolder"),
   learned: t("identificationEvidence.yourEarlierCorrection"),
+  beside: t("identificationEvidence.whatLiesBesideIt"),
   clear_lead: t("identificationEvidence.placedAsTheMatchClearlyAhead"),
   other_type: t("identificationEvidence.alsoReadAsAnotherMediaType"),
 };

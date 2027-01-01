@@ -55,6 +55,9 @@ func (m Matcher) identifyBatch(ctx context.Context, request inPlaceRequest, pass
 	if request.said != nil && len(pending) > 0 {
 		pending = out.learned(*request.said, pending)
 	}
+	if request.beside != nil && len(pending) > 0 {
+		pending = out.place(PassBeside, *request.beside, pending)
+	}
 	if m.albums != nil && len(pending) > 0 {
 		pending = m.identifyAlbums(ctx, out, pending)
 	}
@@ -114,11 +117,16 @@ func (m Matcher) identifyBatch(ctx context.Context, request inPlaceRequest, pass
 
 // learned places every waiting file on the release group a person's correction names, and answers none left.
 func (r *batchResult) learned(said learned.Rule, files []pendingFile) []pendingFile {
+	return r.place(PassLearned, model.ExternalID{Provider: said.Provider, ExternalID: said.ExternalID, Confidence: batch.SaidConfidence(said)}, files)
+}
+
+// place puts every waiting file on one release group, as the named pass, and answers none left.
+func (r *batchResult) place(pass string, group model.ExternalID, files []pendingFile) []pendingFile {
 	for _, file := range files {
 		one := r.observed[file.index]
-		r.note(file.index, library.AttemptPass{Pass: PassLearned, Outcome: PassOutcomeIdentified})
+		r.note(file.index, library.AttemptPass{Pass: pass, Outcome: PassOutcomeIdentified})
 		r.identify(file.index, library.WorkLink{
-			Provider: said.Provider, ExternalID: said.ExternalID, Confidence: batch.SaidConfidence(said),
+			Provider: group.Provider, ExternalID: group.ExternalID, Confidence: group.Confidence,
 			Work: newWorkIdentity(one), RootFolderID: r.rootFolderID, MediaObjectID: r.mediaObjectIDs[file.index],
 		}, ReadTrackFile(r.mediaObjectIDs[file.index], one.File.RelPath, one.Probe.Tags))
 	}

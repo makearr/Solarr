@@ -100,6 +100,8 @@ type inPlaceRequest struct {
 	at             int64
 	// said is a person's earlier correction of these names, nil for none.
 	said *learned.Rule
+	// beside is the release group the neighbouring folders point at, nil for none.
+	beside *model.ExternalID
 }
 
 // matchInPlace identifies a unit of the library's own files in passes: embedded MBIDs, the media server, whole-album
@@ -179,6 +181,7 @@ func unitMatchOf(decision library.UnitDecision, result model.ChainResult) batch.
 func (m Matcher) matchUnitsInPlace(ctx context.Context, request batch.MatchRequest) []batch.UnitMatch {
 	matches := make([]batch.UnitMatch, len(request.Units))
 	root := settings.RootFolder{ID: request.RootFolderID, Path: request.SourcePath}
+	questions := make([]inPlaceRequest, len(request.Units))
 	for index, unit := range request.Units {
 		if isVideoUnit(unit) {
 			matches[index] = m.matchVideoUnit(ctx, request, unit)
@@ -198,12 +201,14 @@ func (m Matcher) matchUnitsInPlace(ctx context.Context, request batch.MatchReque
 		if said, ok := batch.Said(rules); ok && said.Provider == ProviderReleaseGroup && said.ExternalID != "" {
 			asked.said = &said
 		}
+		questions[index] = asked
 		out := m.matchInPlace(ctx, asked)
 		if asked.said != nil && out.usedRule() {
 			m.Recall.Count(ctx, asked.said.ID)
 		}
 		matches[index] = withoutRefused(out.unitMatch(), rules)
 	}
+	m.settleBeside(ctx, request, questions, matches)
 	return matches
 }
 

@@ -3,6 +3,7 @@ package batch
 import (
 	"context"
 	"log/slog"
+	"maps"
 	"math"
 	"path"
 	"slices"
@@ -13,6 +14,7 @@ import (
 	"github.com/makearr/Solarr/internal/identify/model"
 	"github.com/makearr/Solarr/internal/importing/inspect"
 	"github.com/makearr/Solarr/internal/platform/clock"
+	"github.com/makearr/Solarr/internal/platform/filekind"
 )
 
 // The evidence of a candidate a person's earlier correction named or ruled out, and of one its neighbours support.
@@ -395,21 +397,24 @@ func (r Recall) Settle(ctx context.Context, request MatchRequest, matches []Unit
 	if r.Relatives == nil || len(matches) < 2 {
 		return matches
 	}
-	beside := map[string][]int64{}
+	beside := map[string][]neighbour{}
 	for index, found := range matches {
 		if found.WorkID > 0 && found.Confidence >= floor && index < len(request.Units) {
-			for _, folder := range neighbourhoods(request.Units[index]) {
-				beside[folder] = append(beside[folder], found.WorkID)
+			for _, folder := range Neighbourhoods(request.Units[index]) {
+				beside[folder] = append(beside[folder], neighbour{work: found.WorkID, kind: unitKind(request.Units[index])})
 			}
 		}
 	}
 	for index, found := range matches {
-		if found.WorkID != 0 || found.External != nil || found.Files != nil || len(found.Candidates) == 0 || index >= len(request.Units) {
+		if found.WorkID != 0 || found.External != nil || !unplaced(found.Files) || len(found.Candidates) == 0 || index >= len(request.Units) {
 			continue
 		}
+		var near []neighbour
 		var others []int64
-		for _, folder := range neighbourhoods(request.Units[index]) {
-			others = append(others, beside[folder]...)
+		for _, folder := range Neighbourhoods(request.Units[index]) {
+			for _, one := range beside[folder] {
+				near, others = append(near, one), append(others, one.work)
+			}
 		}
 		if len(others) == 0 {
 			continue
@@ -421,13 +426,59 @@ func (r Recall) Settle(ctx context.Context, request MatchRequest, matches []Unit
 			}
 			continue
 		}
-		matches[index] = settle(found, ties, floor)
+		// The same work beside it is kin when this is another part of it, or another format of it, not a second copy.
+		held := unitKind(request.Units[index])
+		for at, tie := range ties {
+			if tie.Work != 0 && slices.ContainsFunc(near, func(one neighbour) bool { return one.work == tie.Work && (tie.Parted || one.kind != held) }) {
+				ties[at].Related = true
+			}
+		}
+		matches[index] = r.placeFiles(ctx, request, Beside(found, ties, floor))
 	}
 	return matches
 }
 
-// neighbourhoods are the folder a unit lies in and the one above it, never the source's own root.
-func neighbourhoods(unit inspect.Unit) []string {
+type neighbour struct {
+	work int64
+	kind filekind.Kind
+}
+
+func unitKind(unit inspect.Unit) filekind.Kind {
+	if len(unit.Media) == 0 {
+		return filekind.Other
+	}
+	return filekind.Of(unit.Media[0].RelPath)
+}
+
+// unplaced says no file of a unit answered per file is on any work yet.
+func unplaced(files map[string]FileMatch) bool {
+	for _, file := range files {
+		if !file.Unplaced || file.Work != nil {
+			return false
+		}
+	}
+	return true
+}
+
+// placeFiles lets the files of a unit just placed take the parts already read for them.
+func (r Recall) placeFiles(ctx context.Context, request MatchRequest, match UnitMatch) UnitMatch {
+	if match.WorkID == 0 && match.External == nil {
+		return match
+	}
+	files := maps.Clone(match.Files)
+	for relPath, file := range files {
+		if r.RefusesFile(ctx, request, relPath, match.WorkID) {
+			file.Parts = nil
+		}
+		file.Unplaced = len(file.Parts) == 0
+		files[relPath] = file
+	}
+	match.Files = files
+	return match
+}
+
+// Neighbourhoods are the folder a unit lies in and the one above it, never the source's own root.
+func Neighbourhoods(unit inspect.Unit) []string {
 	if len(unit.Media) == 0 {
 		return nil
 	}
@@ -438,7 +489,9 @@ func neighbourhoods(unit inspect.Unit) []string {
 	return folders
 }
 
-func settle(found UnitMatch, ties []learned.Tie, floor float64) UnitMatch {
+// Beside weighs each candidate by what it shares with its neighbours, ties in candidate order, and places the unit when
+// that puts one over floor and clear of the others.
+func Beside(found UnitMatch, ties []learned.Tie, floor float64) UnitMatch {
 	candidates := slices.Clone(found.Candidates)
 	boosted := false
 	for index, candidate := range candidates {

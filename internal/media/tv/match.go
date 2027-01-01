@@ -84,7 +84,20 @@ func (m Matcher) MatchUnits(ctx context.Context, request batch.MatchRequest) []b
 		matches[index] = m.Recall.Apply(ctx, request, unit, batch.UnitMatchOfResolved(resolver.ResolveFolder(ctx, request.CategoryID, folder, []string{firstMedia(unit)}, named)).Lead(
 			works.LeadRule(resolver.Categories, request.CategoryID, m.Resolver.Threshold, request)))
 	})
-	return m.Recall.Settle(ctx, request, matches, resolver.Threshold())
+	var held []int
+	for index, match := range matches {
+		if request.InPlace && match.WorkID == 0 && match.External == nil {
+			held = append(held, index)
+		}
+	}
+	matches = m.Recall.Settle(ctx, request, matches, resolver.Threshold())
+	// A library's series folder placed by its neighbours still needs its files' episodes read.
+	for _, index := range held {
+		if matches[index].WorkID > 0 {
+			matches[index] = m.MatchFiles(ctx, request, index, matches[index])
+		}
+	}
+	return matches
 }
 
 // matchInPlace is one series folder of a library, or the loose files naming one series: the series, then each file's episodes.

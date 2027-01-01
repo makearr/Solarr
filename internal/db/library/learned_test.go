@@ -91,6 +91,10 @@ func TestLearned_Kin(t *testing.T) {
 		`INSERT INTO work_external_id (provider, external_id, work_id, first_seen_at) VALUES ('p', '2', 2, 0)`,
 		`INSERT INTO collection (id, media_type, name, kind, source, added_at) VALUES (1, 'movie', 'Saga', 'franchise', 's', 0),
 			(2, 'movie', 'Mine', 'custom', 'user', 0)`,
+		// Two works a person said are unrelated, and two stated related.
+		`INSERT INTO relationship (from_type, from_id, to_type, to_id, kind) VALUES ('work', 3, 'work', 1, 'unrelated_series'),
+			('work', 4, 'work', 1, 'related_series')`,
+		`INSERT INTO work_part (work_id, media_ref) VALUES (4, 's01e01')`,
 		`INSERT INTO collection_member (collection_id, work_id, part_id, ord) VALUES (1, 1, 0, 1), (1, 2, 0, 2), (2, 1, 0, 1), (2, 3, 0, 2)`,
 	} {
 		if _, err := opened.WriteDB().ExecContext(context.Background(), statement); err != nil {
@@ -107,7 +111,7 @@ func TestLearned_Kin(t *testing.T) {
 		t.Fatal(err)
 	}
 	// A person's own collection (2) says nothing; the maker is shared with another work only.
-	if want := []learned.Tie{{Related: true}, {Maker: true}, {}, {}}; !reflect.DeepEqual(got, want) {
+	if want := []learned.Tie{{Work: 2, Related: true}, {Work: 3, Maker: true}, {Work: 4, Parted: true, Related: true}, {}}; !reflect.DeepEqual(got, want) {
 		t.Errorf("ties = %+v, want %+v", got, want)
 	}
 }

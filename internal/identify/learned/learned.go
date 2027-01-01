@@ -87,4 +87,7 @@ type Tie struct {
 	Related bool
 	// Maker is the same author, artist or studio.
 	Maker bool
+	// Work is the library work the candidate is, 0 for none; Parted says it holds parts, so another file of it is no duplicate.
+	Work   int64
+	Parted bool
 }
