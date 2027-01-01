@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"log/slog"
 	"path"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -349,8 +350,8 @@ func namedAfterOwner(owners []Owner, rel string) string {
 	if owner == nil {
 		owner, suffix = ownerOf(owners, outOfSubsFolder(rel))
 	}
-	if owner == nil && len(owners) == 1 {
-		owner, suffix = loneVideoSubtitle(owners[0], rel)
+	if owner == nil {
+		owner, suffix = languageSubtitle(owners, rel)
 	}
 	if owner == nil {
 		return ""
@@ -396,15 +397,24 @@ func outOfSubsFolder(rel string) string {
 	return rel
 }
 
-// loneVideoSubtitle is the owner of a "Subs/English.srt" that names only a language, when the unit holds one video.
-func loneVideoSubtitle(owner Owner, rel string) (*Owner, string) {
-	if outOfSubsFolder(rel) == rel {
-		return nil, ""
-	}
+// trackNumber is the stream number a release puts before a subtitle's language ("2_English.srt").
+var trackNumber = regexp.MustCompile(`^\d{1,3}_`)
+
+// languageSubtitle is the owner of a subtitle that names only a language: "Subs/English.srt" where the unit holds one
+// video, "Subs/<video>/2_English.srt" the video its folder is named after.
+func languageSubtitle(owners []Owner, rel string) (*Owner, string) {
 	name := path.Base(rel)
-	stem := strings.TrimSuffix(name, path.Ext(name))
+	stem := strings.ReplaceAll(trackNumber.ReplaceAllString(strings.TrimSuffix(name, path.Ext(name)), ""), "_", ".")
 	if stem == "" || !parsetv.IsSubtitleSuffix(stem) {
 		return nil, ""
 	}
-	return &owner, "." + stem + path.Ext(name)
+	suffix := "." + stem + path.Ext(name)
+	if len(owners) == 1 && outOfSubsFolder(rel) != rel {
+		return &owners[0], suffix
+	}
+	if folder := path.Dir(rel); outOfSubsFolder(folder) != folder {
+		owner, _ := ownerOf(owners, outOfSubsFolder(folder)+".")
+		return owner, suffix
+	}
+	return nil, ""
 }

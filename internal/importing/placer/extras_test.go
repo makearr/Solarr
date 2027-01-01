@@ -115,3 +115,51 @@ func TestExtras_FolderFilesGoBesideTheirTracks(t *testing.T) {
 		t.Errorf("without Folder extras = %+v, want only the lyrics", got)
 	}
 }
+
+// A release numbers its subtitles by track, in "Subs" or in a folder per episode there.
+func TestExtrasCarrySubtitlesNumberedByTrack(t *testing.T) {
+	film := []placer.Owner{{SourceRel: "Film/Film.mkv", DestRel: "Film (2001)/Film (2001).mkv"}}
+	episodes := []placer.Owner{
+		{SourceRel: "Show/Show.S01E01.mkv", DestRel: "Show/S01E01.mkv"},
+		{SourceRel: "Show/Show.S01E01E02.mkv", DestRel: "Show/S01E01E02.mkv"},
+	}
+	for name, tc := range map[string]struct {
+		owners []placer.Owner
+		file   string
+		want   string
+	}{
+		"film":                         {film, "Film/Subs/2_English.srt", "Film (2001)/Film (2001).en.srt"},
+		"film, two words":              {film, "Film/Subs/3_English_SDH.srt", "Film (2001)/Film (2001).en.sdh.srt"},
+		"a number alone":               {film, "Film/Subs/2_.srt", ""},
+		"not a language":               {film, "Film/Subs/2_Commentary.srt", ""},
+		"beside the film":              {film, "Film/2_English.srt", ""},
+		"an episode's folder":          {episodes, "Show/Subs/Show.S01E01/2_English.srt", "Show/S01E01.en.srt"},
+		"the longer episode's folder":  {episodes, "Show/Subs/Show.S01E01E02/2_English.srt", "Show/S01E01E02.en.srt"},
+		"a folder of no episode":       {episodes, "Show/Subs/Show.S01E03/2_English.srt", ""},
+		"two episodes, no folder":      {episodes, "Show/Subs/2_English.srt", ""},
+		"a film's folder of that name": {film, "Film/Subs/Film/2_English.srt", "Film (2001)/Film (2001).en.srt"},
+	} {
+		fsys := fsx.NewMem(clock.NewFakeAtEpoch())
+		for _, dir := range []string{"/in/" + tc.file[:len(tc.file)-len(baseOf(tc.file))-1], "/lib/Film (2001)", "/lib/Show"} {
+			if err := fsys.MkdirAll(dir, 0o755); err != nil {
+				t.Fatal(err)
+			}
+		}
+		w, err := fsys.Create("/in/" + tc.file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, _ = w.Write([]byte("x"))
+		_ = w.Close()
+		p := placer.New(placer.Config{FS: fsys})
+		got, _ := p.Extras(t.Context(), placer.ExtraFiles{Extensions: []string{"srt"}}, "/in", settings.RootFolder{ID: 7, Path: "/lib"},
+			[]inspect.File{{RelPath: tc.file, SizeBytes: 1}}, tc.owners, []mover.PlaceMethod{mover.PlaceCopy})
+		var want []library.UnitExtra
+		if tc.want != "" {
+			want = []library.UnitExtra{{RootFolderID: 7, RelPath: tc.want}}
+		}
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("%s: extras = %+v, want %+v", name, got, want)
+		}
+	}
+}
