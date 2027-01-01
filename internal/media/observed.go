@@ -64,6 +64,8 @@ func observed[T any](o observer, capability T) T {
 		*slot = observedRenaming{*slot, o}
 	case *Feeding:
 		*slot = observedFeeding{*slot, o}
+	case *Narrating:
+		*slot = observedNarrating{*slot, o}
 	case *Upgrading:
 		*slot = observedUpgrading{*slot, o}
 	case *cutoff.Previewing:
@@ -301,6 +303,16 @@ func (w observedFeeding) FeedIndexers(ctx context.Context) (indexers []judge.Con
 func (w observedFeeding) OfferFeed(ctx context.Context, conn judge.Conn, raws []indexer.RawItem, at time.Time) (tally rss.Tally) {
 	w.o.quiet("feed offer", func() { tally = w.Feeding.OfferFeed(ctx, conn, raws, at) })
 	return tally
+}
+
+type observedNarrating struct {
+	Narrating
+	o observer
+}
+
+func (w observedNarrating) Narration(ctx context.Context, categoryID, workID int64) (narration Narration, err error) {
+	err = w.o.run("narration", func() (e error) { narration, e = w.Narrating.Narration(ctx, categoryID, workID); return })
+	return narration, err
 }
 
 type observedUpgrading struct {

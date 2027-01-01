@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"path"
 	"slices"
 	"strings"
@@ -35,6 +36,8 @@ type ImporterConfig struct {
 	Resolver Resolver
 	// Matcher is the format's IDENTIFY, the one its library scan asks in place.
 	Matcher Matcher
+	// Replace recycles a file a better reading replaced, keeperID the file that did; nil never replaces an audiobook.
+	Replace func(ctx context.Context, mediaObjectID, categoryID, keeperID int64, replaced bool) error
 }
 
 // TagReader reads the tags of audio files, one result per path, as mediatool.Tool does.
@@ -161,8 +164,31 @@ func (p placing) Place(ctx context.Context, request batch.Request, unit inspect.
 		return nil, fmt.Errorf("book %d: find existing roots: %w", workID, err)
 	}
 	// A show keeps taking episodes; any other book that has files takes more only as an upgrade.
-	if len(roots) > 0 && !episodes && (!upgrade || format.ByFolder) {
+	if len(roots) > 0 && !episodes && !upgrade {
 		return nil, batch.ErrNothingToPlace
+	}
+	// An audiobook is one set: it is replaced only by a reading of a wanted narrator, and then as a whole.
+	var readBy string
+	var replaced []int64
+	if format.ByFolder && !episodes {
+		preferred, _, err := p.config.Reader.Narrators(ctx, workID, RoleNarrator)
+		if err != nil {
+			return nil, fmt.Errorf("book %d: %w", workID, err)
+		}
+		facts, err := NamingFacts(ctx, p.config.Reader, format, request.CategoryID, workID, now)
+		if err != nil {
+			return nil, err
+		}
+		var asked bool
+		readBy, asked = p.heardIn(ctx, request, files, preferred, facts)
+		if len(roots) > 0 {
+			if !asked || p.config.Replace == nil {
+				return nil, batch.ErrNothingToPlace
+			}
+			if replaced, err = p.filesOf(ctx, request.CategoryID, workID); err != nil {
+				return nil, err
+			}
+		}
 	}
 	for _, file := range files {
 		if rejection := rules.Unpacking(path.Join(request.SourcePath, file.RelPath), false); rejection != nil {
@@ -191,6 +217,9 @@ func (p placing) Place(ctx context.Context, request batch.Request, unit inspect.
 	facts, err := NamingFacts(ctx, p.config.Reader, format, request.CategoryID, workID, now)
 	if err != nil {
 		return nil, err
+	}
+	if readBy != "" {
+		facts.Narrator = readBy
 	}
 	var episodeOf []EpisodePlacement
 	if episodes {
@@ -262,10 +291,45 @@ func (p placing) Place(ctx context.Context, request batch.Request, unit inspect.
 		}
 		placement.ItemID = attached.ItemID
 	}
+	if readBy != "" {
+		if err := p.config.Series.SetHeldNarrators(ctx, now, workID, []string{readBy}); err != nil {
+			return undo(err)
+		}
+	}
+	for _, old := range replaced {
+		// A file that cannot be recycled stays beside the new reading; the import stands.
+		if err := p.config.Replace(ctx, old, request.CategoryID, placement.MediaObjectIDs[0], true); err != nil && p.config.Logger != nil {
+			p.config.Logger.Warn("the replaced reading was not recycled", slog.Int64("work_id", workID), slog.Any("error", err))
+		}
+	}
 	if p.config.ExtraFiles != nil {
 		placement.Extras, _, placement.Left = p.config.Placer.Extras(ctx, placer.ExtraFiles{Extensions: p.config.ExtraFiles(request.CategoryID), WorkID: workID, CategoryID: request.CategoryID}, request.SourcePath, destRoot, unit.Other, owners[:1], methods)
 	}
 	return placement, nil
+}
+
+// filesOf are the media objects the book's item in a library has now.
+func (p placing) filesOf(ctx context.Context, categoryID, workID int64) ([]int64, error) {
+	items, err := p.config.Desired.AlbumItemsForWork(ctx, workID)
+	if err != nil {
+		return nil, fmt.Errorf("book %d: %w", workID, err)
+	}
+	var out []int64
+	for _, item := range items {
+		if item.CategoryID != categoryID {
+			continue
+		}
+		files, err := p.config.Reader.ItemFiles(ctx, item.ID)
+		if err != nil {
+			return nil, fmt.Errorf("book %d: %w", workID, err)
+		}
+		for _, file := range files {
+			if !slices.Contains(out, file.File.MediaObjectID) {
+				out = append(out, file.File.MediaObjectID)
+			}
+		}
+	}
+	return out, nil
 }
 
 func (p placing) namingFor(categoryID int64) (Naming, settings.FileManagement) {

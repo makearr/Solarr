@@ -658,6 +658,27 @@ var ErrQueryTooShort = Refusal("media: the search is too short")
 // ErrNotWired reports a capability whose module was built without what it needs.
 var ErrNotWired = Refusal("media: not wired in this build")
 
+// Narrating is the capability of a media type whose works are read aloud: who reads the recordings there are.
+type Narrating interface {
+	// HasNarrators is false for a format of the type that nobody reads.
+	HasNarrators() bool
+	Narration(ctx context.Context, categoryID, workID int64) (Narration, error)
+}
+
+// Narration is a work's readers: who is wanted, who reads the held files, and the recordings there are.
+type Narration struct {
+	Preferred, Held []string
+	Readings        []Reading
+}
+
+// Reading is one recording on sale.
+type Reading struct {
+	ID, Title, Language string
+	Narrators           []string
+	RuntimeMin          int
+	Abridged, Synthetic bool
+}
+
 // ReleaseFiltering is the capability of a media type whose works carry their own release filters (required, denied and
 // preferred words, allowed and denied groups) that its search and RSS judge hold every release against.
 type ReleaseFiltering interface {

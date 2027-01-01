@@ -17935,6 +17935,22 @@ type WorkMergeSuggestion struct {
 	Title      string  `json:"title"`
 }
 
+// WorkNarrators defines model for WorkNarrators.
+type WorkNarrators struct {
+	// Held Who reads the files the library has
+	Held      []string `json:"held"`
+	Preferred []string `json:"preferred"`
+	Readings  []struct {
+		Abridged   bool     `json:"abridged"`
+		Asin       string   `json:"asin"`
+		Language   string   `json:"language"`
+		Narrators  []string `json:"narrators"`
+		RuntimeMin int      `json:"runtime_min"`
+		Synthetic  bool     `json:"synthetic"`
+		Title      string   `json:"title"`
+	} `json:"readings"`
+}
+
 // WorkOrganisation defines model for WorkOrganisation.
 type WorkOrganisation struct {
 	Id   int64  `json:"id"`
@@ -20109,6 +20125,11 @@ type MoveWorkJSONBody struct {
 	RootFolderId int64 `json:"root_folder_id"`
 }
 
+// SetWorkNarratorsJSONBody defines body for SetWorkNarrators for application/json ContentType.
+type SetWorkNarratorsJSONBody struct {
+	Preferred []string `json:"preferred"`
+}
+
 // SetWorkNumberingJSONBody defines body for SetWorkNumbering for application/json ContentType.
 type SetWorkNumberingJSONBody struct {
 	Basis string `json:"basis"`
@@ -20887,6 +20908,9 @@ type SetWorkMonitoredJSONRequestBody SetWorkMonitoredJSONBody
 
 // MoveWorkJSONRequestBody defines body for MoveWork for application/json ContentType.
 type MoveWorkJSONRequestBody MoveWorkJSONBody
+
+// SetWorkNarratorsJSONRequestBody defines body for SetWorkNarrators for application/json ContentType.
+type SetWorkNarratorsJSONRequestBody SetWorkNarratorsJSONBody
 
 // SetWorkNumberingJSONRequestBody defines body for SetWorkNumbering for application/json ContentType.
 type SetWorkNumberingJSONRequestBody SetWorkNumberingJSONBody
@@ -22858,6 +22882,12 @@ type ServerInterface interface {
 	// MoveWork Move one work's files to another root folder of its library. Administrator only.
 	// (POST /works/{id}/move)
 	MoveWork(w http.ResponseWriter, r *http.Request, id int64)
+	// GetWorkNarrators An audiobook's narrators - who is wanted, who reads the held files, and the recordings Audible sells. Administrator only.
+	// (GET /works/{id}/narrators)
+	GetWorkNarrators(w http.ResponseWriter, r *http.Request, id int64)
+	// SetWorkNarrators Say which narrators an audiobook is wanted by. Administrator only.
+	// (PUT /works/{id}/narrators)
+	SetWorkNarrators(w http.ResponseWriter, r *http.Request, id int64)
 	// GetWorkNumbering The lists a work can be numbered by (a series by TheTVDB's DVD or absolute order) and the one it is.
 	// (GET /works/{id}/numbering)
 	GetWorkNumbering(w http.ResponseWriter, r *http.Request, id int64)
@@ -26799,6 +26829,18 @@ func (_ Unimplemented) SetWorkMonitored(w http.ResponseWriter, r *http.Request, 
 // MoveWork Move one work's files to another root folder of its library. Administrator only.
 // (POST /works/{id}/move)
 func (_ Unimplemented) MoveWork(w http.ResponseWriter, r *http.Request, id int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetWorkNarrators An audiobook's narrators - who is wanted, who reads the held files, and the recordings Audible sells. Administrator only.
+// (GET /works/{id}/narrators)
+func (_ Unimplemented) GetWorkNarrators(w http.ResponseWriter, r *http.Request, id int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SetWorkNarrators Say which narrators an audiobook is wanted by. Administrator only.
+// (PUT /works/{id}/narrators)
+func (_ Unimplemented) SetWorkNarrators(w http.ResponseWriter, r *http.Request, id int64) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -45212,6 +45254,58 @@ func (siw *ServerInterfaceWrapper) MoveWork(w http.ResponseWriter, r *http.Reque
 	handler.ServeHTTP(w, r)
 }
 
+// GetWorkNarrators operation middleware
+func (siw *ServerInterfaceWrapper) GetWorkNarrators(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetWorkNarrators(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetWorkNarrators operation middleware
+func (siw *ServerInterfaceWrapper) SetWorkNarrators(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetWorkNarrators(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetWorkNumbering operation middleware
 func (siw *ServerInterfaceWrapper) GetWorkNumbering(w http.ResponseWriter, r *http.Request) {
 
@@ -48078,6 +48172,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/works/{id}/release-filters", wrapper.SetWorkReleaseFilters)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/works/{id}/narrators", wrapper.GetWorkNarrators)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/works/{id}/narrators", wrapper.SetWorkNarrators)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/works/{id}/merge-suggestion", wrapper.GetWorkMergeSuggestion)

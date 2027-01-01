@@ -35,6 +35,13 @@ func (j CutoffJob) shared() works.Cutoff {
 		Page: func(ctx context.Context, afterID, limit int64) ([]library.CutoffItem, error) {
 			return j.Desired.CutoffPageOf(ctx, j.Format.MediaType, afterID, limit)
 		},
+		Lacks: func(ctx context.Context, item library.CutoffItem) (bool, error) {
+			if !j.Format.ByFolder {
+				return false, nil
+			}
+			preferred, held, err := j.Reader.Narrators(ctx, item.WorkID, RoleNarrator)
+			return readByOther(preferred, held), err
+		},
 		Files: func(ctx context.Context, itemID int64) ([]works.File, error) {
 			return fileFacts(ctx, j.Format, j.Reader, itemID)
 		},

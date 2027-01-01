@@ -114,16 +114,22 @@ func (p *process) afterDownloadImported(ctx context.Context, acquisition library
 	if _, err := probe.Enqueue(ctx, p.queue); err != nil {
 		p.logger.Warn("after import: probe not queued", slog.Any("error", err))
 	}
-	payload, err := json.Marshal(cutoff.Payload{WorkID: item.WorkID, CategoryID: item.CategoryID})
-	if err != nil {
-		return
-	}
-	if _, err := p.queue.Enqueue(ctx, jobs.Request{
-		Type: cutoff.JobType, ActionKey: fmt.Sprintf("%s:%d", cutoff.JobType, item.WorkID),
-		Priority: jobs.PriorityLow, Payload: payload,
-	}); err != nil {
+	if err := p.enqueueWorkCutoff(ctx, item.WorkID, item.CategoryID); err != nil {
 		p.logger.Warn("after import: cutoff check not queued", slog.Any("error", err))
 	}
+}
+
+// enqueueWorkCutoff queues the cutoff check of one work.
+func (p *process) enqueueWorkCutoff(ctx context.Context, workID, categoryID int64) error {
+	payload, err := json.Marshal(cutoff.Payload{WorkID: workID, CategoryID: categoryID})
+	if err != nil {
+		return err
+	}
+	_, err = p.queue.Enqueue(ctx, jobs.Request{
+		Type: cutoff.JobType, ActionKey: fmt.Sprintf("%s:%d", cutoff.JobType, workID),
+		Priority: jobs.PriorityLow, Payload: payload,
+	})
+	return err
 }
 
 // settleAfterImport measures what an import placed and queues the cutoff check, so a file that strictly beats an owned

@@ -129,8 +129,8 @@ type Service struct {
 	Spellings interface {
 		MergeSpellings(ctx context.Context, provider string, keys []string, key func(name string) string) (int, error)
 	}
-	Clock        clock.Clock
-	Logger       *slog.Logger
+	Clock  clock.Clock
+	Logger *slog.Logger
 }
 
 func (s Service) warn(source, id string, err error) {

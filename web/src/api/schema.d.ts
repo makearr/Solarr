@@ -9615,6 +9615,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/works/{id}/narrators": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        /** An audiobook's narrators - who is wanted, who reads the held files, and the recordings Audible sells. Administrator only. */
+        get: operations["getWorkNarrators"];
+        /**
+         * Say which narrators an audiobook is wanted by. Administrator only.
+         * @description A release naming one of them scores higher. When the held files are read by someone else, a release naming one is looked for and replaces them. An empty list forgets the wish.
+         */
+        put: operations["setWorkNarrators"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/works/{id}/merge-suggestion": {
         parameters: {
             query?: never;
@@ -13645,6 +13668,20 @@ export interface components {
             quality_profile_ids: number[];
             /** @description Webhooks limited to the tag: one limited to any tag hears of an item only if it carries one of its tags. Events of no item (health, a rename run) reach it regardless. */
             webhook_ids: number[];
+        };
+        WorkNarrators: {
+            preferred: string[];
+            /** @description Who reads the files the library has */
+            held: string[];
+            readings: {
+                asin: string;
+                title: string;
+                narrators: string[];
+                language: string;
+                runtime_min: number;
+                abridged: boolean;
+                synthetic: boolean;
+            }[];
         };
         ReleaseFilter: {
             /** @enum {string} */
@@ -37111,6 +37148,61 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ReleaseFilter"][];
                 };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    getWorkNarrators: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The narrators. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkNarrators"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    setWorkNarrators: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    preferred: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];

@@ -1,6 +1,7 @@
 package book
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"path"
@@ -66,6 +67,9 @@ type wanted struct {
 	others   []string
 	// runtimeMs is an audiobook's length, zero when unknown.
 	runtimeMs int64
+	// preferred are the narrators wanted; rereading is a search for one of them in place of the held reading.
+	preferred []string
+	rereading bool
 	// owned is, for an upgrade, the facts of the file the book has now: a release must strictly beat it.
 	owned *score.Facts
 }
@@ -101,10 +105,20 @@ func (b bookSpec) Wanted(ctx context.Context, item librarydb.DesiredItem, _ int,
 	if w.others, err = s.Reader.OtherTitles(ctx, item.WorkID, s.Format.MediaType, RoleAuthor); err != nil {
 		return wanted{}, false, err
 	}
+	var held []string
+	if s.Format.ByFolder {
+		if w.preferred, held, err = s.Reader.Narrators(ctx, item.WorkID, RoleNarrator); err != nil {
+			return wanted{}, false, err
+		}
+	}
 	if item.PresentCount == 0 {
 		return w, true, nil
 	}
-	if s.Settings == nil || s.Format.ByFolder {
+	if s.Format.ByFolder {
+		w.rereading = readByOther(w.preferred, held)
+		return w, w.rereading, nil
+	}
+	if s.Settings == nil {
 		return w, false, nil
 	}
 	files, err := fileFacts(ctx, s.Format, s.Reader, item.ID)
@@ -141,6 +155,12 @@ func (bookSpec) Queries(w wanted) [][]judge.Query {
 		}
 	}
 	if len(structured) > 0 {
+		// One query more asks for the wanted reader by name.
+		if len(w.preferred) > 0 {
+			if narrator := releasefacts.CleanQuery(w.preferred[0]); narrator != "" {
+				structured = append(structured, judge.Query{Function: "search", Text: releasefacts.CleanQuery(w.authors[0]) + " " + title + " " + narrator})
+			}
+		}
 		tiers = append(tiers, structured, withAuthor)
 	}
 	bare := []judge.Query{{Function: "search", Text: title}}
@@ -197,6 +217,31 @@ func (w wanted) judged(release works.Release, info parsebook.Info, raw indexer.R
 		release.Plausible = func(decision *model.Decision) {
 			decision.Components = append(decision.Components, model.ScoreComponent{Rule: "abridged", Label: "Abridged", Delta: abridgedCost})
 		}
+	}
+	return w.heard(release, raw.Title)
+}
+
+// heard ranks a release that names a wanted narrator first; a search to replace the held reading takes no other.
+func (w wanted) heard(release works.Release, name string) works.Release {
+	if len(w.preferred) == 0 {
+		return release
+	}
+	narrator, named := parsebook.NamesNarrator(name, w.preferred, slices.Concat(w.authorNames(), w.spellings()))
+	if !named && !w.rereading {
+		return release
+	}
+	earlier := release.Plausible
+	release.Plausible = func(decision *model.Decision) {
+		if earlier != nil {
+			earlier(decision)
+		}
+		if named {
+			decision.Components = append(decision.Components, model.ScoreComponent{Rule: ruleNarrator, Label: "Narrator " + narrator, Delta: preferredNarratorBonus})
+			return
+		}
+		decision.Outcome = model.OutcomeReject
+		decision.Rejections = append(decision.Rejections, model.Rejection{Rule: ruleNarrator, Field: "narrator",
+			Wanted: strings.Join(w.preferred, ", "), Got: cmp.Or(parsebook.Narrator(name), "not named")})
 	}
 	return release
 }

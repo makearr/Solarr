@@ -4,6 +4,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- Audiobooks can have preferred narrators: the book's page lists the recordings and their readers, a release by a chosen one ranks first, and a book you have with another reader is replaced when yours turns up (the old files go to the recycle bin).
 - A book takes the earliest year of first publication and the fullest description any of its sources has, not the first source's.
 - Authors are sorted by surname, with "Jr." and "III" kept last and "van", "von", "de" or "Le" kept with the surname (at each book's next refresh), and titles sort without the article of their own language ("Die", "Le", "El").
 - Two spellings of one author ("J. K. Marrow", "JK Marrow") become one person at a refresh; the merge can be undone.

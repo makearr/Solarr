@@ -84,5 +84,8 @@ func column(t *testing.T, opened *store.Store, query string) []string {
 		}
 		out = append(out, value)
 	}
+	if err := rows.Err(); err != nil {
+		t.Fatal(err)
+	}
 	return out
 }

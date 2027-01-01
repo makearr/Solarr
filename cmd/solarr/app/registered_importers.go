@@ -127,7 +127,7 @@ func (p *process) bookImporter(format book.Format) book.Importer {
 		Reader: library.NewSeriesReader(p.library), Identity: identity, Desired: library.NewDesired(p.library),
 		Acquisitions: library.NewAcquisitions(p.library),
 		Placer:       p.importPlacer(identity),
-		Resolver:     p.bookResolver(format), Matcher: p.bookMatcher(format),
+		Resolver:     p.bookResolver(format), Matcher: p.bookMatcher(format), Replace: p.recycleSuperseded,
 		Categories: categories, Clock: clock.NewSystem(), Logger: p.logger,
 		Exclusions:     workcatalog.WorkExclusions{Exclusions: library.NewExclusions(p.library)},
 		RenameOnImport: p.renameOnImport, ExtraFiles: p.extraFileExtensions, AfterPlacing: p.afterPlacing,

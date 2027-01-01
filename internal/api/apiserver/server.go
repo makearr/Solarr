@@ -263,6 +263,8 @@ type Config struct {
 	WorkCoverage WorkCoverage
 	// WorkReleaseFilters holds a series' own rules for the releases offered for it. Optional: without it, 503.
 	WorkReleaseFilters WorkReleaseFilters
+	// WorkNarrators holds an audiobook's wanted narrators. Optional: without it, 503.
+	WorkNarrators WorkNarrators
 	// TagPolicies holds what tags do beside release filters. Optional: without it, 503.
 	TagPolicies TagPolicies
 	// WorkMerger folds an album held twice into one. Optional: without it, MergeWork answers 503.
@@ -531,6 +533,7 @@ type Server struct {
 	workMerger              WorkMerger
 	workNumbering           WorkNumbering
 	workReleaseFilters      WorkReleaseFilters
+	workNarrators           WorkNarrators
 	tagPolicies             TagPolicies
 	workCoverage            WorkCoverage
 	fileSettingPreviews     FileSettingPreviews
@@ -735,6 +738,7 @@ func New(config Config) (*Server, error) {
 		workMerger:              config.WorkMerger,
 		workNumbering:           config.WorkNumbering,
 		workReleaseFilters:      config.WorkReleaseFilters,
+		workNarrators:           config.WorkNarrators,
 		tagPolicies:             config.TagPolicies,
 		workCoverage:            config.WorkCoverage,
 		fileSettingPreviews:     config.FileSettingPreviews,
@@ -1047,6 +1051,8 @@ func New(config Config) (*Server, error) {
 			secured.Get("/works/{id}/coverage", func(w http.ResponseWriter, r *http.Request) { server.routeWorkID(w, r, server.GetWorkCoverage) })
 			secured.Put("/works/{id}/coverage", func(w http.ResponseWriter, r *http.Request) { server.routeWorkID(w, r, server.SetWorkCoverage) })
 			secured.Get("/works/{id}/release-filters", func(w http.ResponseWriter, r *http.Request) { server.routeWorkID(w, r, server.GetWorkReleaseFilters) })
+			secured.Get("/works/{id}/narrators", wrapped.GetWorkNarrators)
+			secured.Put("/works/{id}/narrators", wrapped.SetWorkNarrators)
 			secured.Put("/works/{id}/release-filters", func(w http.ResponseWriter, r *http.Request) { server.routeWorkID(w, r, server.SetWorkReleaseFilters) })
 			secured.Post("/works/{id}/numbering", func(w http.ResponseWriter, r *http.Request) { server.routeWorkID(w, r, server.SetWorkNumbering) })
 			secured.Post("/works/{id}/parts/{partId}/remove", wrapped.RemovePart)

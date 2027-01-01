@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Disc3, FilePen, Filter, FolderInput, Layers, Library, ListChecks, ListOrdered, Pencil, RefreshCw, Search, Trash2 } from "lucide-react";
+import { Disc3, FilePen, Filter, FolderInput, Layers, Library, ListChecks, ListOrdered, Pencil, RefreshCw, Search, Trash2, Mic } from "lucide-react";
 
 import { api, ok } from "@/api/client";
 import type { components } from "@/api/schema";
@@ -31,6 +31,7 @@ import { LibraryMoveDialog } from "./LibraryMoveDialog";
 import { NumberingDialog, useNumberingChoices } from "./NumberingDialog";
 import { PinButton } from "./PinButton";
 import { ReleaseFiltersDialog } from "./ReleaseFiltersDialog";
+import { NarratorsDialog } from "./NarratorsDialog";
 import { RetagDialog } from "./RetagDialog";
 import { TakeBackMatch } from "./TakeBackMatch";
 import { isUnverified } from "./workFormat";
@@ -66,6 +67,7 @@ export function useWorkActions({ work, info, words, categoryId, interactive, onR
   const [numbering, setNumbering] = useState(false);
   const [filtering, setFiltering] = useState(false);
   const [covering, setCovering] = useState(false);
+  const [narrating, setNarrating] = useState(false);
   const numberings = useNumberingChoices(work.id, administrator);
   const [removal, setRemoval] = useState({ deleteFiles: false, exclude: true });
   const [note, setNote] = useState<string>();
@@ -215,6 +217,11 @@ export function useWorkActions({ work, info, words, categoryId, interactive, onR
           {t("releaseFilters.title")}
         </Button>
       )}
+      {!unsearched && administrator && info?.roles.some((role) => role.key === "narrator") && (
+        <Button icon={<Mic aria-hidden className="size-4" />} onClick={() => setNarrating(true)}>
+          {t("narrators.title")}
+        </Button>
+      )}
       {administrator && info?.part_coverage && (
         <Button icon={<Library aria-hidden className="size-4" />} onClick={() => setCovering(true)}>
           {t("coverage.action")}
@@ -238,6 +245,7 @@ export function useWorkActions({ work, info, words, categoryId, interactive, onR
       {editing && <EditWork work={work} info={info} onClose={() => setEditing(false)} />}
       {covering && <CoverageDialog workId={work.id} title={work.title} onClose={() => setCovering(false)} />}
       {filtering && <ReleaseFiltersDialog owner={{ kind: "work", id: work.id }} title={work.title} onClose={() => setFiltering(false)} />}
+      {narrating && <NarratorsDialog workId={work.id} title={work.title} onClose={() => setNarrating(false)} />}
       {numbering && <NumberingDialog workId={work.id} title={work.title} onClose={() => setNumbering(false)} />}
       {renaming && categoryId !== undefined && (
         <Dialog title={t("action.renamePreview")} description={work.title} width="wide" onClose={() => setRenaming(false)}>

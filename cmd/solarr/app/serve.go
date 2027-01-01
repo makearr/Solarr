@@ -1244,7 +1244,9 @@ func (p *process) newServer(authConfig apiserver.AuthConfig, prober *egress.Prob
 		FileSettingPreviews: storage.FileSettingPreviews{Cache: p.cache, Registry: p.media},
 		WorkCoverage:        acquire.WorkCoverage{Works: library.NewWorks(p.library), Coverage: library.NewCoverage(p.library), Registry: p.media},
 		WorkReleaseFilters:  acquire.WorkReleaseFilters{Works: library.NewWorks(p.library), Filters: library.NewReleaseFilters(p.library), Registry: p.media},
-		TagPolicies:         acquire.TagPolicies{Policies: library.NewTagPolicies(p.library), Tags: library.NewPeople(p.library), Settings: p.cache, Works: library.NewWorks(p.library), Filters: library.NewReleaseFilters(p.library), Store: p.library},
+		WorkNarrators: acquire.WorkNarrators{Works: library.NewWorks(p.library), Series: library.NewSeries(p.library), Desired: library.NewDesired(p.library),
+			Registry: p.media, Clock: clock.NewSystem(), Recheck: p.enqueueWorkCutoff},
+		TagPolicies: acquire.TagPolicies{Policies: library.NewTagPolicies(p.library), Tags: library.NewPeople(p.library), Settings: p.cache, Works: library.NewWorks(p.library), Filters: library.NewReleaseFilters(p.library), Store: p.library},
 		WorkMerger: workcatalog.WorkMerger{
 			Identity: library.NewIdentity(p.library), History: statistics.NewHistory(p.statistics), Registry: p.media, Logger: p.logger,
 		},

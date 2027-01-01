@@ -100,6 +100,19 @@ the book when it names one of its titles and one of its authors as whole words (
 search-criteria match), and is a file of the format it claims: an M4B release is no ebook. What the name claims (its
 format as the file's extension, an audiobook's bitrate) stands in for the file until it arrives (ADR-39).
 
+## Narrators
+
+An audiobook's page has **Narrators**: the recordings Audible lists under its title with who reads each, and a field for
+a name it does not list. For the narrators chosen there:
+
+- a release naming one ranks first among equals in quality (`parsebook.NamesNarrator`: the full name; a narrator who is
+  also the author, or whose name the title holds, only after "read by" or in `{braces}`), and one more query asks for it;
+- without such a release any other reading is taken;
+- when the held files are read by someone else (what the import saw in the download's names and `narrator`/`composer`
+  tags, else the narrators of the reading the book was added as) the book is wanted again, takes only a release naming
+  a chosen narrator, and moves the old files to the recycle bin once the new ones are placed. A book whose narrator
+  nobody knows is left alone, as is one already read by a chosen narrator.
+
 ## Naming
 
 Readarr's two slots, Author Folder Format and Standard Book Format, with its tokens (`{Author Name}`, `{Book Title}`,

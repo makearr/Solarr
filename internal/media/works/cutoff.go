@@ -53,6 +53,9 @@ type Cutoff struct {
 	Uncontested bool
 	// NeverUpgrades marks an item complete once it has its files: a set of chapters is replaced by hand.
 	NeverUpgrades bool
+	// Lacks says a complete item of a type that never upgrades by quality still wants another file: an audiobook read
+	// by other than the wanted narrator. Nil never does.
+	Lacks func(ctx context.Context, item library.CutoffItem) (bool, error)
 	// Quality is the library with the target and cutoff these items are judged by; nil is the library's own.
 	Quality func(snapshot *settings.Snapshot, category settings.Category) settings.Category
 }
@@ -244,6 +247,15 @@ func (c Cutoff) stateFor(
 	files []File, haveFiles bool,
 ) (string, bool, cutoff.Tally, error) {
 	if c.NeverUpgrades {
+		if c.Lacks != nil {
+			lacks, err := c.Lacks(ctx, item)
+			if err != nil {
+				return "", false, cutoff.Tally{}, fmt.Errorf("cutoff check item %d: %w", item.ID, err)
+			}
+			if lacks {
+				return StateUpgradable, true, cutoff.Tally{}, nil
+			}
+		}
 		return StateComplete, true, cutoff.Tally{}, nil
 	}
 	if !haveFiles {

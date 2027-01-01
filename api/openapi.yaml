@@ -14195,6 +14195,51 @@ paths:
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
 
+  /works/{id}/narrators:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: integer, format: int64 }
+    get:
+      operationId: getWorkNarrators
+      tags: [library]
+      summary: An audiobook's narrators - who is wanted, who reads the held files, and the recordings Audible sells. Administrator only.
+      responses:
+        "200":
+          description: The narrators.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WorkNarrators" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+    put:
+      operationId: setWorkNarrators
+      tags: [library]
+      summary: Say which narrators an audiobook is wanted by. Administrator only.
+      description: >-
+        A release naming one of them scores higher. When the held files are read by someone else, a release naming one is
+        looked for and replaces them. An empty list forgets the wish.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [preferred]
+              properties:
+                preferred:
+                  type: array
+                  maxItems: 10
+                  items: { type: string, maxLength: 200 }
+      responses:
+        "204": { description: Saved. }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
   /works/{id}/merge-suggestion:
     get:
       operationId: getWorkMergeSuggestion
@@ -18486,6 +18531,25 @@ components:
             Events of no item (health, a rename run) reach it regardless.
           items: { type: integer, format: int64 }
 
+    WorkNarrators:
+      type: object
+      required: [preferred, held, readings]
+      properties:
+        preferred: { type: array, items: { type: string } }
+        held: { type: array, items: { type: string }, description: Who reads the files the library has, or the reading it was added as. }
+        readings:
+          type: array
+          items:
+            type: object
+            required: [asin, title, narrators, language, runtime_min, abridged, synthetic]
+            properties:
+              asin: { type: string }
+              title: { type: string }
+              narrators: { type: array, items: { type: string } }
+              language: { type: string }
+              runtime_min: { type: integer }
+              abridged: { type: boolean }
+              synthetic: { type: boolean }
     ReleaseFilter:
       type: object
       required: [kind, value]
