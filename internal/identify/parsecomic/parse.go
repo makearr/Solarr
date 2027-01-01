@@ -71,7 +71,8 @@ func Parse(name string) Claim {
 		}
 	}
 	rest := downloadTail.ReplaceAllString(c.takeBrackets(base), "")
-	if !strings.Contains(rest, " ") {
+	// A bracket taken out of a dotted name leaves a space that says nothing about how the name is written.
+	if !strings.Contains(bracketPattern.ReplaceAllString(base, ""), " ") {
 		rest = dotsToSpaces(rest)
 	}
 	rest = markerDot.ReplaceAllString(rest, "$1 $2")

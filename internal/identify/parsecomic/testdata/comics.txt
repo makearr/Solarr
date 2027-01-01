@@ -109,3 +109,5 @@ Pale Comet -2 (2020).cbz => series=Pale Comet; year=2020; issue=-2; ext=cbz
 Pale Comet 99.9 (2020).cbz => series=Pale Comet; year=2020; issue=99.9; ext=cbz
 Night Harbor 252 Facsimile Edition.cbz => series=Night Harbor; issue=252; edition=facsimile; ext=cbz
 The Night Harbor 252 Facsimile Edition (2019) (Digital).cbz => series=The Night Harbor; year=2019; issue=252; source=digital; edition=facsimile; ext=cbz
+Night.Harbor.005.(2016).cbz => series=Night Harbor; year=2016; issue=5; ext=cbz
+Night.Harbor.002.(2015).(Digital).cbz => series=Night Harbor; year=2015; issue=2; source=digital; ext=cbz
