@@ -61,6 +61,10 @@ jobs:
         # Several packages take 5-10 minutes under -race; the 10m default kills them.
         run: go test -race -count=1 -timeout 40m ./...
 
+      # A latency figure under the race detector measures the detector, so the timed test runs again without it.
+      - name: Timed tests without the race detector
+        run: go test -count=1 -run=WarmAnswerOnALargeLibrary ./internal/media/knownfor/
+
       # The runner has no ffmpeg or mutagen, so the tag corpus and the audio hashes run on the image's base.
       - name: Media tool tests
         run: make test-media

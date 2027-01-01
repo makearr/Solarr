@@ -19,6 +19,7 @@ import (
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/jobs"
 	"github.com/makearr/Solarr/internal/platform/clock"
+	"github.com/makearr/Solarr/internal/platform/httpx"
 	"github.com/makearr/Solarr/internal/platform/mediatool"
 	"github.com/makearr/Solarr/internal/platform/paginate"
 )
@@ -115,6 +116,15 @@ func waitForTheQueue(t *testing.T, queue *jobs.Queue) {
 	}
 }
 
+// unreachableProviders stops asking a provider after its first failure, unpaced: nothing here can be reached, and the
+// real pacing and backoff took most of the run and made it time out on a loaded machine.
+func unreachableProviders(p *process) {
+	p.outboundOnce.Do(func() {
+		wall := clock.NewSystem()
+		p.outboundShared = outbound{limiter: httpx.NewLimiter(wall, httpx.Config{}, nil), breaker: httpx.NewBreaker(wall, httpx.BreakerConfig{FailureThreshold: 1})}
+	})
+}
+
 // Fresh databases over a library that is already in order move nothing: every registered task runs once and every
 // file keeps its path, its bytes and its time (SoulSync #904).
 func TestAFreshDatabaseOverAnOrganisedRootMovesNothing(t *testing.T) {
@@ -151,7 +161,7 @@ func TestAFreshDatabaseOverAnOrganisedRootMovesNothing(t *testing.T) {
 	write(seeded[1], nil)
 	before := filesUnder(t, root)
 
-	server := newGoldenServerUsing(t, tool)
+	server := newGoldenServerUsing(t, tool, unreachableProviders)
 	running, ctx := server.process, t.Context()
 	// Nothing may leave this test: every outbound call goes to a closed port.
 	if err := running.cache.SetNetworkSettings(ctx, clock.NewSystem(), settings.NetworkSettings{Port: 8686, ProxyEnabled: true, ProxyURL: "http://127.0.0.1:1"}, netip.MustParseAddr("127.0.0.1")); err != nil {

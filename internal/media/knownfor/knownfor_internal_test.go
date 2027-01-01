@@ -18,21 +18,18 @@ import (
 func TestKnownFor_WarmAnswerOnALargeLibraryStaysUnderTheBudget(t *testing.T) {
 	const libraryWorks, credits = 9000, 100
 	opened := openLibrary(t)
+	// Filled by the database itself, a statement per table: 36000 round trips take minutes under the race detector.
+	series := func(table, columns, values string) string {
+		return fmt.Sprintf(`WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM n WHERE i < %d - 1) INSERT INTO %s (%s) SELECT %s FROM n`, libraryWorks, table, columns, values)
+	}
 	err := opened.Write(t.Context(), store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
-		for i := 0; i < libraryWorks; i++ {
-			result, err := tx.ExecContext(ctx, `INSERT INTO work (media_type, canonical_title, sort_title, year, added_at, updated_at) VALUES ('tv', ?, ?, ?, 0, 0)`,
-				fmt.Sprintf("Held Series Number %d", i), fmt.Sprintf("held series number %d", i), 1990+i%30)
-			if err != nil {
-				return err
-			}
-			id, _ := result.LastInsertId()
-			if _, err := tx.ExecContext(ctx, `INSERT INTO desired_item (work_id, category_id, profile_id, state) VALUES (?, 2, 1, 'COMPLETE')`, id); err != nil {
-				return err
-			}
-			if _, err := tx.ExecContext(ctx, `INSERT INTO work_title (work_id, title, normalized, kind) VALUES (?, ?, ?, 'alias')`, id, fmt.Sprintf("Alias %d", i), fmt.Sprintf("alias %d", i)); err != nil {
-				return err
-			}
-			if _, err := tx.ExecContext(ctx, `INSERT INTO work_external_id (provider, external_id, work_id, first_seen_at) VALUES ('tmdb', ?, ?, 0)`, fmt.Sprint(100000+i), id); err != nil {
+		for _, statement := range []string{
+			series("work", "id, media_type, canonical_title, sort_title, year, added_at, updated_at", `i + 1, 'tv', 'Held Series Number ' || i, 'held series number ' || i, 1990 + i % 30, 0, 0`),
+			series("desired_item", "work_id, category_id, profile_id, state", `i + 1, 2, 1, 'COMPLETE'`),
+			series("work_title", "work_id, title, normalized, kind", `i + 1, 'Alias ' || i, 'alias ' || i, 'alias'`),
+			series("work_external_id", "provider, external_id, work_id, first_seen_at", `'tmdb', CAST(100000 + i AS TEXT), i + 1, 0`),
+		} {
+			if _, err := tx.ExecContext(ctx, statement); err != nil {
 				return err
 			}
 		}
@@ -59,7 +56,8 @@ func TestKnownFor_WarmAnswerOnALargeLibraryStaysUnderTheBudget(t *testing.T) {
 	got := profiling.knownFor(t.Context(), personID, 2, remote)
 	elapsed := time.Since(started)
 	t.Logf("warm knownFor over %d library series and %d credits: %v, %d titles", libraryWorks, credits, elapsed, len(got))
-	if elapsed > 400*time.Millisecond {
+	// Timed without the race detector only (make test, and a CI step of its own).
+	if !raceDetector && elapsed > 400*time.Millisecond {
 		t.Errorf("warm knownFor took %v, want well under 200 ms (400 ms allowed for a loaded machine)", elapsed)
 	}
 }

@@ -57,12 +57,18 @@ func newGoldenServerWith(t *testing.T, extra ...media.Module) goldenServer {
 }
 
 // newGoldenServerUsing reads and writes files through tool instead of the real programs.
-func newGoldenServerUsing(t *testing.T, tool mediatool.Tool) goldenServer {
+func newGoldenServerUsing(t *testing.T, tool mediatool.Tool, before ...func(*process)) goldenServer {
 	t.Helper()
-	return newGoldenProcess(t, tool)
+	return buildGoldenProcess(t, tool, before)
 }
 
 func newGoldenProcess(t *testing.T, tool mediatool.Tool, extra ...media.Module) goldenServer {
+	t.Helper()
+	return buildGoldenProcess(t, tool, nil, extra...)
+}
+
+// buildGoldenProcess lets a test set the process up before anything of it is built.
+func buildGoldenProcess(t *testing.T, tool mediatool.Tool, before []func(*process), extra ...media.Module) goldenServer {
 	t.Helper()
 	ctx := t.Context()
 	root := t.TempDir()
@@ -95,6 +101,9 @@ func newGoldenProcess(t *testing.T, tool mediatool.Tool, extra ...media.Module) 
 		timezone: "UTC", configPath: filepath.Join(root, "config.yml"), tool: tool, extraMedia: extra,
 	}
 	t.Cleanup(running.close)
+	for _, set := range before {
+		set(running)
+	}
 
 	if err := running.openDatabases(ctx); err != nil {
 		t.Fatalf("openDatabases: %v", err)
