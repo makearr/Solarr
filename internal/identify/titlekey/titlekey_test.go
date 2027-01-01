@@ -51,3 +51,21 @@ func TestSameButForForm(t *testing.T) {
 		}
 	}
 }
+
+func TestLaterPartOfAnUnnumberedTitle(t *testing.T) {
+	for name, want := range map[string]bool{
+		"Harbour Lights Part 5":      true,
+		"Harbour.Lights.Vol.2.1080p": true,
+		"Harbour Lights Part 1":      false,
+		"Harbour Lights Episode 5":   false,
+		"Harbour Lights":             false,
+		"Other Words Part 5":         false,
+	} {
+		if got := LaterPart(name, "Harbour Lights"); got != want {
+			t.Errorf("LaterPart(%q) = %v, want %v", name, got, want)
+		}
+	}
+	if LaterPart("Harbour Lights Part 5", "Harbour Lights Part 5") {
+		t.Error("the numbered title itself was read as a later part")
+	}
+}

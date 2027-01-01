@@ -150,7 +150,7 @@ func (w wanted) isTheScene(name string) bool {
 	hasTitle := titleKey != "" && strings.Contains(words, " "+titleKey+" ")
 	studio := compact(w.studio)
 	if info, dated := parseadult.ParseRelease(name); dated {
-		if w.date == "" || info.Date != w.date || titlekey.OtherPart(name, w.title) {
+		if w.date == "" || info.Date != w.date || titlekey.OtherPart(name, w.title) || titlekey.LaterPart(name, w.title) {
 			return false
 		}
 		// A bracketed listing writes the scene's own title, so a day's other scenes are told apart by it.

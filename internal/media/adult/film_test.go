@@ -297,3 +297,26 @@ func TestRefreshOfASceneRemovedMeanwhileStoresNothing(t *testing.T) {
 		t.Errorf("works after the refresh = %d (%v), want 0", works, err)
 	}
 }
+
+func TestAnotherPartsNameIsNotTheUnnumberedScene(t *testing.T) {
+	plain := []Candidate{{IDs: IDs{StashDB: "p1"}, Title: "Harbour Lights", Date: "2020-03-04"}}
+	if _, _, ok := pickCandidate(plain, parseadult.Info{Title: "Harbour Lights Part 5", Date: "2020-03-04"}); ok {
+		t.Error("a fifth part was read as the unnumbered scene")
+	}
+	numbered := append(plain, Candidate{IDs: IDs{StashDB: "p5"}, Title: "Harbour Lights Part 5", Date: "2020-03-04"})
+	if pick, _, ok := pickCandidate(numbered, parseadult.Info{Title: "Harbour Lights Part 5", Date: "2020-03-04"}); !ok || pick.IDs.StashDB != "p5" {
+		t.Errorf("picked %q, %v, want the fifth part", pick.IDs.StashDB, ok)
+	}
+}
+
+func TestSiteTitleUnderANetworkNameReadsAsTheSitesScene(t *testing.T) {
+	hits := []Candidate{{IDs: IDs{StashDB: "s1"}, Title: "Harbour Lights", Studio: "Quay Rooms", Date: "2020-03-04"}}
+	info := parseadult.Info{Studio: "Tideway Network", Title: "Quay Rooms - Harbour Lights", Date: "2020-03-04"}
+	if read, own := ofNamedStudio(hits, info); read.Studio != "Quay Rooms" || read.Title != "Harbour Lights" || len(own) != 1 {
+		t.Errorf("read %q %q with %d hits", read.Studio, read.Title, len(own))
+	}
+	hits = append(hits, Candidate{IDs: IDs{StashDB: "s2"}, Title: "Harbour Lights", Studio: "Tideway Network"})
+	if read, own := ofNamedStudio(hits, info); read.Title != info.Title || len(own) != 2 {
+		t.Errorf("a named studio that a hit carries was read over: %q, %d hits", read.Title, len(own))
+	}
+}

@@ -152,7 +152,11 @@ A file whose name says nothing is read with its folder's name, but a season dire
 
 "Studio - Title" has no brackets and no date, so the parser keeps it whole. When a candidate is of the studio before the
 dash, the rest is the title and only that studio's candidates are compared. A rest that names a performer of several of
-them says who is in the file rather than which scene it is, and decides nothing.
+them says who is in the file rather than which scene it is, and decides nothing. A studio the name carries that no
+candidate has is read the same way, as a network's name before the site's.
+
+A name that numbers a second or later part ("Title Part 5") is not the unnumbered scene or release "Title"
+(`titlekey.LaterPart`).
 
 ## Series: a number with no season
 

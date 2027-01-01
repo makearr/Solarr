@@ -17,6 +17,7 @@ import (
 	"github.com/makearr/Solarr/internal/identify/match"
 	"github.com/makearr/Solarr/internal/identify/model"
 	"github.com/makearr/Solarr/internal/identify/parseadult"
+	"github.com/makearr/Solarr/internal/identify/titlekey"
 	"github.com/makearr/Solarr/internal/importing/batch"
 	"github.com/makearr/Solarr/internal/media"
 	"github.com/makearr/Solarr/internal/media/works"
@@ -303,7 +304,9 @@ func (r Resolver) EnsureWork(ctx context.Context, categoryID int64, external mod
 // ofNamedStudio reads "Studio - Title" as that studio's title when a candidate is of that studio, and asks only its scenes.
 func ofNamedStudio(candidates []Candidate, info parseadult.Info) (parseadult.Info, []Candidate) {
 	head, rest, found := strings.Cut(info.Title, " - ")
-	if !found || info.Studio != "" || studioKey(head) == "" {
+	// A name's own studio none of the hits carry is a network's, and the words before the dash then name the site.
+	named := info.Studio != "" && slices.ContainsFunc(candidates, func(candidate Candidate) bool { return studioKey(candidate.Studio) == studioKey(info.Studio) })
+	if !found || named || studioKey(head) == "" {
 		return info, candidates
 	}
 	own := slices.DeleteFunc(slices.Clone(candidates), func(candidate Candidate) bool { return studioKey(candidate.Studio) != studioKey(head) })
@@ -587,7 +590,7 @@ func titleMatches(found, wanted string, sameDay bool) bool {
 	if sameDay && cutShort(wanted) && len(wantedKey) >= minCutTitleKey && strings.HasPrefix(foundKey, wantedKey) {
 		return true
 	}
-	return foundKey == wantedKey || (sameDay && (holdsTitle(foundKey, wantedKey) || holdsTitle(wantedKey, foundKey)))
+	return foundKey == wantedKey || (sameDay && !titlekey.LaterPart(wanted, found) && (holdsTitle(foundKey, wantedKey) || holdsTitle(wantedKey, foundKey)))
 }
 
 // numberedKey is NameKey with numbers unpadded: one source writes "Scene #01" where a file says "Scene 1".
