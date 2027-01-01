@@ -443,7 +443,18 @@ func writeSeriesMetadata(ctx context.Context, queries *librarydb.Queries, at tim
 	if err := writeMetadataMark(ctx, queries, workID, write.Mark); err != nil {
 		return err
 	}
+	var corrected *int64
+	if write.RefreshOf != 0 {
+		manualYear, err := queries.CountWorkFieldManual(ctx, librarydb.CountWorkFieldManualParams{WorkID: workID, Field: "year"})
+		if err != nil {
+			return fmt.Errorf("library: read manual year: %w", err)
+		}
+		if manualYear == 0 {
+			corrected = write.Year
+		}
+	}
 	if err := queries.UpdateWorkSeriesDetails(ctx, librarydb.UpdateWorkSeriesDetailsParams{
+		CorrectedYear:    nullInt64(corrected),
 		OriginalLanguage: languageCode(write.OriginalLanguage), Year: nullInt64(write.Year), RuntimeMs: nullInt64(write.RuntimeMs),
 		Description: nullString(write.Description), UpdatedAt: at.Unix(), ID: workID,
 	}); err != nil {

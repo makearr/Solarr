@@ -4,6 +4,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- Accepting a change under Review > Problems no longer talks about recycling files, and an accepted or refreshed series or film takes the new year along with the new title.
 - Correcting a match no longer learns the name of the folder you imported from or keep releases in (a correction in "downloads/movies" could make "movies" mean that film); only the folder that is the release itself is learned. A match taken from an earlier correction now says so.
 - A metadata source that stops answering (rate limit, outage) no longer reads as "nothing found": Review says which source was silent and until when, and those items are matched again by themselves once it is back. Nothing you decided in the meantime is overwritten.
 - A Best match import and a library scan ask only libraries that hold video about a video file: it is no longer searched as an audiobook, ebook or comic, or in a music library without music videos. That is faster and sends the file name to fewer services.

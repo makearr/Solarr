@@ -195,8 +195,22 @@ func TestSeriesUpsert_HoldsAnotherWorksTitle(t *testing.T) {
 		t.Fatal(err)
 	}
 	refresh()
-	if title() != "Paper Moth" {
-		t.Errorf("an accepted change is not applied: %q", title())
+	row := func() (got string) {
+		t.Helper()
+		if err := opened.Read().QueryRowContext(ctx, `SELECT canonical_title || '|' || sort_title || '|' || year FROM work WHERE id = ?`, created.WorkID).Scan(&got); err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+	if want := "Paper Moth|Paper Moth|2015"; row() != want {
+		t.Errorf("an accepted change wrote %q, want what the finding showed as new, %q", row(), want)
+	}
+	// A plain refresh corrects a year, which an add never does.
+	if _, err := series.Upsert(ctx, opened.Now(), write("Paper Moth", 2016, created.WorkID)); err != nil || row() != "Paper Moth|Paper Moth|2016" {
+		t.Errorf("a refresh with another year: %q, %v", row(), err)
+	}
+	if _, err := series.Upsert(ctx, opened.Now(), write("Paper Moth", 1999, 0)); err != nil || row() != "Paper Moth|Paper Moth|2016" {
+		t.Errorf("an add overwrote the year: %q, %v", row(), err)
 	}
 	if _, err := series.Upsert(ctx, opened.Now(), write("Quiet Orchard", 1950, created.WorkID)); err != nil {
 		t.Fatal(err)

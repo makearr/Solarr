@@ -1272,15 +1272,16 @@ func (q *Queries) StampPartGrace(ctx context.Context, arg StampPartGraceParams) 
 
 const updateWorkSeriesDetails = `-- name: UpdateWorkSeriesDetails :exec
 UPDATE work SET original_language = COALESCE(original_language, ?1),
-                year = COALESCE(year, ?2),
-                runtime_ms = COALESCE(?3, runtime_ms),
-                description = COALESCE(?4, description),
-                updated_at = ?5
-WHERE id = ?6
+                year = COALESCE(?2, year, ?3),
+                runtime_ms = COALESCE(?4, runtime_ms),
+                description = COALESCE(?5, description),
+                updated_at = ?6
+WHERE id = ?7
 `
 
 type UpdateWorkSeriesDetailsParams struct {
 	OriginalLanguage sql.NullString
+	CorrectedYear    sql.NullInt64
 	Year             sql.NullInt64
 	RuntimeMs        sql.NullInt64
 	Description      sql.NullString
@@ -1288,10 +1289,12 @@ type UpdateWorkSeriesDetailsParams struct {
 	ID               int64
 }
 
-// A provider fills what a work lacks and corrects what it measured; year and language, once set, stay.
+// A provider fills what a work lacks and corrects what it measured; the language, once set, stays, and the year only a
+// refresh corrects (corrected_year).
 func (q *Queries) UpdateWorkSeriesDetails(ctx context.Context, arg UpdateWorkSeriesDetailsParams) error {
 	_, err := q.db.ExecContext(ctx, updateWorkSeriesDetails,
 		arg.OriginalLanguage,
+		arg.CorrectedYear,
 		arg.Year,
 		arg.RuntimeMs,
 		arg.Description,

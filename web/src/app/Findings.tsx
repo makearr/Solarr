@@ -38,11 +38,19 @@ const evidence = (finding: Finding) =>
 /** The checks whose fix adds to what is there and removes no file. */
 const ADDING: ReadonlySet<string> = new Set(["tags_empty", "cover_missing", "metadata_gaps"]);
 
-const removes = (checks: readonly { check: string }[] | undefined) => (checks ?? []).some((one) => !ADDING.has(one.check));
+/** The checks whose fix is taking a source's change over, which touches no file of anyone's. */
+const ACCEPTING: ReadonlySet<string> = new Set(["title_changed", "parts_lost", "work_switched"]);
+
+const removes = (checks: readonly { check: string }[] | undefined) =>
+  (checks ?? []).some((one) => !ADDING.has(one.check) && !ACCEPTING.has(one.check));
+
+const acceptsOnly = (checks: readonly { check: string }[] | undefined) =>
+  !!checks?.length && checks.every((one) => ACCEPTING.has(one.check));
 
 /** What confirming does, said for the kinds of fix among the chosen checks. */
 const consequence = (checks: readonly string[]) =>
   [removes(checks.map((check) => ({ check }))) && t("findings.confirmConsequence"),
+    checks.some((check) => ACCEPTING.has(check)) && t("findings.confirmAccept"),
     checks.includes("tags_empty") && t("findings.confirmTags"),
     checks.some((check) => check === "cover_missing" || check === "metadata_gaps") && t("findings.confirmRefresh")].filter(Boolean).join(" ");
 
@@ -281,9 +289,10 @@ export function Findings() {
       </div>
       {asking && (
         <ConfirmDialog
-          title={t("findings.confirmTitle", { count: preview.data?.total ?? 0 })}
+          title={t(acceptsOnly(preview.data?.checks) ? "findings.confirmAcceptTitle" : "findings.confirmTitle", { count: preview.data?.total ?? 0 })}
           consequence={preview.data && preview.data.total === 0 ? t("findings.nothingToDo") : consequence(preview.data?.checks.map((one) => one.check) ?? [])}
-          confirmLabel={removes(preview.data?.checks) ? t("findings.confirm") : t("findings.confirmAdd")}
+          confirmLabel={removes(preview.data?.checks) ? t("findings.confirm")
+            : acceptsOnly(preview.data?.checks) ? t("findings.confirmAcceptButton") : t("findings.confirmAdd")}
           danger={removes(preview.data?.checks)}
           busy={fix.isPending}
           disabled={!preview.data || preview.data.total === 0}
@@ -291,7 +300,11 @@ export function Findings() {
           onCancel={() => setAsking(undefined)}
         >
           <ul className="text-sm">
-            {preview.data?.checks.map((one) => <li key={one.check}>{t("findings.confirmLine", { name: label(one.check), count: one.count })}</li>)}
+            {preview.data?.checks.map((one) => (
+              <li key={one.check}>
+                {t(ACCEPTING.has(one.check) ? "findings.confirmAcceptLine" : "findings.confirmLine", { name: label(one.check), count: one.count })}
+              </li>
+            ))}
           </ul>
         </ConfirmDialog>
       )}

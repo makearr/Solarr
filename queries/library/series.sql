@@ -27,10 +27,11 @@ ORDER BY id LIMIT 1;
 -- name: ClearWorkOrganisationRole :exec
 DELETE FROM work_organisation WHERE work_id = ? AND role = ?;
 
--- A provider fills what a work lacks and corrects what it measured; year and language, once set, stay.
+-- A provider fills what a work lacks and corrects what it measured; the language, once set, stays, and the year only a
+-- refresh corrects (corrected_year).
 -- name: UpdateWorkSeriesDetails :exec
 UPDATE work SET original_language = COALESCE(original_language, sqlc.narg(original_language)),
-                year = COALESCE(year, sqlc.narg(year)),
+                year = COALESCE(sqlc.narg(corrected_year), year, sqlc.narg(year)),
                 runtime_ms = COALESCE(sqlc.narg(runtime_ms), runtime_ms),
                 description = COALESCE(sqlc.narg(description), description),
                 updated_at = sqlc.arg(updated_at)

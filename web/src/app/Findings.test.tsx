@@ -6,6 +6,7 @@ import { Findings } from "./Findings";
 
 const toast = vi.fn();
 let report = { finished: true, lost: true, done: 1, asked: 0, kept: [] as never[] };
+let previewed = [{ check: "audio_corrupt", count: 2 }];
 vi.mock("@/lib/toast", () => ({ showToast: (input: unknown) => toast(input) }));
 vi.mock("@/lib/useAdministrator", () => ({ useIsAdministrator: () => true }));
 vi.mock("@tanstack/react-router", () => ({
@@ -26,7 +27,7 @@ vi.mock("@/api/client", async (importOriginal) => ({
       return Promise.resolve({ data: { items: [] } });
     },
     POST: (_path: string, options: { body: { preview?: boolean } }) =>
-      Promise.resolve({ data: options.body.preview ? { total: 2, checks: [{ check: "audio_corrupt", count: 2 }] } : { batch_id: "b1" } }),
+      Promise.resolve({ data: options.body.preview ? { total: 2, checks: previewed } : { batch_id: "b1" } }),
   },
 }));
 
@@ -56,4 +57,27 @@ test("a run that only asked the providers says so instead of claiming it fixed n
   report = { finished: true, lost: false, done: 0, asked: 3, kept: [] };
   await fixAllSafe();
   await waitFor(() => expect(toast).toHaveBeenCalledWith(expect.objectContaining({ message: "Asked again: 3." })));
+});
+
+test("accepting changes says nothing of recycling, and a mixed choice lists both kinds", async () => {
+  cleanup();
+  for (const [checks, button, lines] of [
+    [[{ check: "title_changed", count: 1 }, { check: "parts_lost", count: 1 }], "Accept", ["taken over", "taken over"]],
+    [[{ check: "work_switched", count: 1 }, { check: "audio_corrupt", count: 1 }], "Fix and recycle", ["taken over", "recycled"]],
+  ] as const) {
+    previewed = [...checks];
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <Findings />
+      </QueryClientProvider>,
+    );
+    const fixAll = await screen.findByRole("button", { name: "Fix all safe" });
+    await waitFor(() => expect(fixAll).toHaveProperty("disabled", false));
+    fireEvent.click(fixAll);
+    await screen.findByRole("button", { name: button });
+    const listed = screen.getByRole("list", {}).textContent ?? "";
+    for (const line of lines) expect(listed).toContain(line);
+    if (button === "Accept") expect(screen.queryByText(/go to the recycle bin/)).toBeNull();
+    cleanup();
+  }
 });

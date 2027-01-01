@@ -2180,7 +2180,8 @@ type Querier interface {
 	UpdateEdition(ctx context.Context, arg UpdateEditionParams) error
 	UpdateFindingSeen(ctx context.Context, arg UpdateFindingSeenParams) error
 	UpdateSubscriptionScope(ctx context.Context, arg UpdateSubscriptionScopeParams) error
-	// A provider fills what a work lacks and corrects what it measured; year and language, once set, stay.
+	// A provider fills what a work lacks and corrects what it measured; the language, once set, stays, and the year only a
+	// refresh corrects (corrected_year).
 	UpdateWorkSeriesDetails(ctx context.Context, arg UpdateWorkSeriesDetailsParams) error
 	// Same "enrichment fills a gap, never overwrites" rule as year: a work
 	// created before this column existed, or from a source with no MusicBrainz
