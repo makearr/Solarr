@@ -343,7 +343,25 @@ func evidenceOfNames(rel string, facts Facts) Evidence {
 	if folder := path.Dir(rel); ev.Series == "" && namesASeries(path.Base(folder)) && (path.Dir(folder) != "." || !releasename.FolderSaysNothing(folder)) {
 		ev.Series = path.Base(path.Dir(rel))
 	}
+	ev.Named = namedBy(rel, ev.Series, claimsOfPath(rel, facts))
 	return ev
+}
+
+// namedBy is every bracket word read as a group and every folder above the file, but the series' own name.
+func namedBy(rel, series string, claims []parsecomic.Claim) []string {
+	var named []string
+	for _, claim := range claims {
+		if claim.Group != "" {
+			named = append(named, claim.Group)
+		}
+	}
+	for folder := path.Dir(rel); folder != "." && folder != "/"; folder = path.Dir(folder) {
+		name := path.Base(folder)
+		if !sameSeriesTitle(name, series) && !sameSeriesTitle(parsecomic.Parse(name).Series, series) {
+			named = append(named, name)
+		}
+	}
+	return named
 }
 
 // embedded is the file's own metadata: MetronInfo, which carries ids, before ComicInfo.

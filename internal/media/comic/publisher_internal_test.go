@@ -66,3 +66,27 @@ func TestResolveReadsTheListsImprintsBeforeItPicks(t *testing.T) {
 		}
 	}
 }
+
+func TestAFolderOrBracketWordNarrowsSeriesOfOneTitleAndNeverExcludesTheOnlyOne(t *testing.T) {
+	series := func(id, publisher string) Candidate {
+		return Candidate{Provider: ProviderComicVine, ID: id, Title: "Harbour Lights", Year: 2019, Publisher: publisher}
+	}
+	both := []Candidate{series("1", "Northlight"), series("2", "Acme Comics")}
+	for name, test := range map[string]struct {
+		rel    string
+		found  []Candidate
+		want   string
+		commit bool
+	}{
+		"publisher folder":       {"Acme/Harbour Lights (2019)/Harbour Lights 001.cbz", both, "2", true},
+		"bracket word":           {"Harbour Lights (2019)/Harbour Lights 001 (Acme Comics).cbz", both, "2", true},
+		"nothing said":           {"Harbour Lights (2019)/Harbour Lights 001.cbz", both, "1", false},
+		"a word none carries":    {"Northwind/Harbour Lights (2019)/Harbour Lights 001.cbz", both, "1", false},
+		"wrong word, one series": {"Northlight/Harbour Lights (2019)/Harbour Lights 001.cbz", both[1:], "2", true},
+	} {
+		picked, confidence, ok := pick(test.found, evidenceOfPath(test.rel, Facts{}), nil)
+		if !ok || picked.ID != test.want || (confidence >= titleOnlyConfidence) != test.commit {
+			t.Errorf("%s: picked %s at %v, want %s", name, picked.ID, confidence, test.want)
+		}
+	}
+}

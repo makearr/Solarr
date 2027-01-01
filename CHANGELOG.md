@@ -4,6 +4,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- Comics: where several series share a title and year, the publisher or imprint a file, its metadata or a folder above it names picks between them instead of leaving the file in Review.
 - An audiobook found in several readings of one title and author takes the known one (a person's voice, unabridged, far more ratings), and files that play far longer or shorter than the found reading wait in Review.
 - A book or audiobook search also refuses sets named in other languages ("Colección Completa", "6 tomos", "L'Intégrale"), a "Chronicles" bundle, encyclopedias, companions, biographies and "secrets of" books, the comic adaptation, and a volume in roman numerals.
 - A book search also refuses another book of the author or series when the library does not hold it ("Title Reborn" for "Title"): the author's and the series' other titles are kept at each refresh.

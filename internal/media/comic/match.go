@@ -75,6 +75,7 @@ func (m Matcher) matchUnit(ctx context.Context, resolver Resolver, request batch
 			if ev.Year == 0 {
 				ev.Year = extra.Year
 			}
+			ev.Named = append(ev.Named, extra.Named...)
 		}
 	}
 	workID, external, candidates, answered := resolver.Resolve(ctx, request.CategoryID, ev)

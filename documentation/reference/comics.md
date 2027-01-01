@@ -45,6 +45,8 @@ A scan reads each archive (cbz, cbr, cb7, cbt, pdf) once: page count, median pag
    by its name without "Comics", "Publishing", "Entertainment", "Press" or "Media", by a short form or imprint the alias
    lists know, or by ComicInfo's `Imprint`),
    two series of one title and no year to tell them apart are not guessed between.
+   A publisher or imprint the file names (ComicInfo, a bracket, or else a folder above it such as `Publisher/Series (2019)/`)
+   narrows several series of the title to that publisher's first. It only narrows: a word no candidate carries excludes nothing.
 
 Anything below the threshold waits in Review with the candidates. A series added by a scan is unmonitored: its files, not
 the provider's whole back catalogue, are what you asked to keep; a file's issue becomes wanted once it has one.

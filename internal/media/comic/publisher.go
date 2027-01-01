@@ -69,7 +69,7 @@ func (r Resolver) withHouses(ctx context.Context, found []Candidate, ev Evidence
 		}
 		found[index].house = read
 	}
-	ev.house = r.houseOf(ctx, ev.Publisher, ev.Imprint)
+	ev.house = r.houseOf(ctx, ev.publisherWords()...)
 	return found, ev
 }
 
@@ -85,7 +85,26 @@ func (c Candidate) published() house {
 func (ev Evidence) publisherAgrees(c Candidate) bool {
 	from := ev.house
 	if len(from.names) == 0 {
-		from = house{names: append(houseKeys(ev.Publisher), houseKeys(ev.Imprint)...)}
+		for _, name := range ev.publisherWords() {
+			from.names = append(from.names, houseKeys(name)...)
+		}
 	}
 	return sameHouse(from, c.published())
+}
+
+// publisherWords are what may name the publisher: the metadata's or name's own, else the folder and bracket words.
+func (ev Evidence) publisherWords() []string {
+	if ev.Publisher != "" || ev.Imprint != "" {
+		return []string{ev.Publisher, ev.Imprint}
+	}
+	return ev.Named
+}
+
+// byPublisher keeps the candidates of the named publisher; a word none of them carries excludes nothing.
+func byPublisher(found []Candidate, ev Evidence) []Candidate {
+	agreeing := slices.DeleteFunc(slices.Clone(found), func(c Candidate) bool { return !ev.publisherAgrees(c) })
+	if len(agreeing) == 0 {
+		return found
+	}
+	return agreeing
 }
