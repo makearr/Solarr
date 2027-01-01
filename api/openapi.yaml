@@ -21325,7 +21325,7 @@ components:
       type: object
       required: [field, claimed, measured]
       properties:
-        field: { type: string, description: "resolution, video_bitrate, audio_codec, lossless, bit_depth, sample_rate or bitrate_kbps." }
+        field: { type: string, description: "resolution, video_codec, video_bitrate (unusually small, not disproved), audio_codec, lossless, bit_depth, sample_rate or bitrate_kbps." }
         claimed: { type: string }
         measured: { type: string }
 

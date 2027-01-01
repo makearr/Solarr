@@ -1,6 +1,7 @@
 package releasefacts
 
 import (
+	"slices"
 	"strconv"
 	"strings"
 
@@ -8,19 +9,16 @@ import (
 	"github.com/makearr/Solarr/internal/identify/score"
 )
 
-// leastKbps is the least video bitrate (h264) a source can have at a resolution; under it the name's source is not
-// borne out, the file being an upscale or a transcode of something smaller. h265 and AV1 need less.
-var leastKbps = map[string]map[int]int64{
-	"remux":  {2160: 15000, 1080: 7000},
-	"bluray": {2160: 3500, 1080: 1200, 720: 700},
-	"web":    {2160: 3000, 1080: 800, 720: 450},
+// leastKbps is the video bitrate under which a file of a source is unusually small for its size and codec, set below
+// what genuine low-motion, animated and old material reaches. Size alone proves nothing, so it only notes.
+var leastKbps = map[string]map[string]map[int]int64{
+	"remux":  {"": {2160: 15000, 1080: 7000}},
+	"bluray": {"": {2160: 3000, 1080: 800, 720: 500}, "new": {2160: 1000, 1080: 250, 720: 160}},
+	"web":    {"": {2160: 2500, 1080: 600, 720: 350}, "new": {2160: 800, 1080: 200, 720: 130}},
 }
 
-// efficientCodecShare is how much of h264's floor a newer codec needs.
-const efficientCodecShare = 0.6
-
-// Contradictions is what a release name claims that the measured file does not bear out: fewer lines than named, or a
-// video bitrate no file of the named source holds. videoKbps and measured values of 0 or "" are not known and not
+// Contradictions is what a release name claims that the measured file does not bear out: fewer lines than named,
+// another codec, or a video bitrate unusually small for the named source. videoKbps and measured values of 0 or "" are not known and not
 // compared.
 func Contradictions(releaseTitle, resolution, videoCodec string, videoKbps int64) []score.Contradiction {
 	claims := parsetv.ParseClaims(releaseTitle)
@@ -29,6 +27,10 @@ func Contradictions(releaseTitle, resolution, videoCodec string, videoKbps int64
 	// Below 720 the labels of one picture differ by cropping and region.
 	if claims.Resolution >= 720 && lines > 0 && lines < claims.Resolution {
 		found = append(found, score.Contradiction{Field: score.ClaimResolution, Claimed: strconv.Itoa(claims.Resolution) + "p", Measured: resolution})
+	}
+	// A codec other than the one named is another encode.
+	if named, is := codecFamily(claims.VideoCodec), codecFamily(videoCodec); named != "" && is != "" && named != is {
+		found = append(found, score.Contradiction{Field: score.ClaimCodec, Claimed: named, Measured: is})
 	}
 	kind := ""
 	switch {
@@ -44,12 +46,14 @@ func Contradictions(releaseTitle, resolution, videoCodec string, videoKbps int64
 	if lines > 0 && lines < at {
 		at = lines
 	}
-	least := leastKbps[kind][at]
-	switch strings.ToLower(videoCodec) {
-	case "hevc", "h265", "x265", "av1":
-		if kind != "remux" {
-			least = int64(float64(least) * efficientCodecShare)
-		}
+	codecs := ""
+	measured := codecFamily(videoCodec)
+	if measured == "h265" || measured == "av1" {
+		codecs = "new"
+	}
+	least, ok := leastKbps[kind][codecs][at]
+	if !ok {
+		least = leastKbps[kind][""][at]
 	}
 	if videoKbps > 0 && videoKbps < least {
 		source := claims.Source
@@ -64,9 +68,23 @@ func Contradictions(releaseTitle, resolution, videoCodec string, videoKbps int64
 	return found
 }
 
-// distrust takes back what only the name says of a file whose name is contradicted, so an upgrade is never won by it.
+// codecFamily is the codec as one spelling, empty for one that is not compared.
+func codecFamily(codec string) string {
+	switch strings.ToLower(codec) {
+	case "h264", "x264", "avc":
+		return "h264"
+	case "h265", "x265", "hevc":
+		return "h265"
+	case "av1":
+		return "av1"
+	}
+	return ""
+}
+
+// distrust takes back what only the name says of a file with other lines or another codec than named, so an upgrade is
+// never won by it.
 func distrust(facts *score.Facts) {
-	if len(facts.Release.Contradicted) == 0 {
+	if !slices.ContainsFunc(facts.Release.Contradicted, score.Contradiction.Disproves) {
 		return
 	}
 	facts.File.Source, facts.File.ProperRepack, facts.File.Revision = "", false, 0

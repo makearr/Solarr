@@ -96,6 +96,8 @@ type PartFile struct {
 	// ReleaseTitle is the release the file came as, empty without a record; MismatchJSON what probing found it
 	// claimed wrongly.
 	ReleaseTitle, MismatchJSON string
+	// Converted says Solarr transcoded the file, so a release name speaks of other bytes.
+	Converted bool
 }
 
 // Credit is one work-level credit, with the person's own name -- the work
@@ -420,7 +422,7 @@ func (w Works) Detail(ctx context.Context, id int64) (WorkDetail, error) {
 				FrameRate: row.FrameRate.Float64, CRF: row.Crf.Float64, HeightPx: row.Height.Int64, DurationMs: row.DurationMs.Int64,
 				PageCount: row.PageCount.Int64, PageShort: row.Width.Int64, PageLong: row.Height.Int64, ImageFormat: row.ImageFormat.String,
 				ColourDepth: row.ColourDepth.Int64, ChapterCount: chapterCountOrUnknown(row.ChapterCount), ReleaseGroup: row.ReleaseGroup,
-				ReleaseTitle: row.ReleaseTitle.String, MismatchJSON: row.AttributeMismatchJson.String,
+				ReleaseTitle: row.ReleaseTitle.String, MismatchJSON: row.AttributeMismatchJson.String, Converted: row.Converted == 1,
 			})
 		}
 	}
@@ -522,7 +524,7 @@ func detailParts(ctx context.Context, queries *librarydb.Queries, id int64, part
 			FrameRate: row.FrameRate.Float64, CRF: row.Crf.Float64, HeightPx: row.Height.Int64, DurationMs: row.DurationMs.Int64,
 			PageCount: row.PageCount.Int64, PageShort: row.Width.Int64, PageLong: row.Height.Int64, ImageFormat: row.ImageFormat.String,
 			ColourDepth: row.ColourDepth.Int64, ChapterCount: chapterCountOrUnknown(row.ChapterCount), ReleaseGroup: row.ReleaseGroup,
-			ReleaseTitle: row.ReleaseTitle.String, MismatchJSON: row.AttributeMismatchJson.String,
+			ReleaseTitle: row.ReleaseTitle.String, MismatchJSON: row.AttributeMismatchJson.String, Converted: row.Converted == 1,
 		}
 	}
 	partIDs := make([]int64, len(parts))

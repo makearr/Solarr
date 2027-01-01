@@ -3,6 +3,7 @@ package judge
 import (
 	"context"
 	"errors"
+	"slices"
 
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
@@ -36,8 +37,8 @@ func RefuseWorse(
 		return nil, err
 	}
 	// A release that is not what its name says is shown with both values.
-	if len(arrived.Release.Contradicted) > 0 {
-		claim := arrived.Release.Contradicted[0]
+	if at := slices.IndexFunc(arrived.Release.Contradicted, score.Contradiction.Disproves); at >= 0 {
+		claim := arrived.Release.Contradicted[at]
 		return &model.Rejection{Rule: RuleNotAnUpgrade, Field: claim.Field, Wanted: claim.Claimed + ", as named", Got: claim.Measured + " measured"}, nil
 	}
 	return &model.Rejection{Rule: RuleNotAnUpgrade, Field: "quality", Wanted: "strictly better than the owned file", Got: "no better"}, nil

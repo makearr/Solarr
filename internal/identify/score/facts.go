@@ -16,11 +16,15 @@ type Facts struct {
 // The fields a name's claim can be contradicted in.
 const (
 	ClaimResolution = "resolution"
+	ClaimCodec      = "video_codec"
 	ClaimBitrate    = "video_bitrate"
 )
 
 // Contradiction is one thing a release name claims that the measured file does not bear out.
 type Contradiction struct{ Field, Claimed, Measured string }
+
+// Disproves says the claim is shown false; a small bitrate only makes it unlikely.
+func (c Contradiction) Disproves() bool { return c.Field != ClaimBitrate }
 
 // ReleaseFacts are claims about the candidate itself -- title, group, swarm health
 // -- not about the media the release contains.

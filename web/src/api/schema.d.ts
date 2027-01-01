@@ -16428,7 +16428,7 @@ export interface components {
             role: string;
         };
         NameContradiction: {
-            /** @description resolution, video_bitrate, audio_codec, lossless, bit_depth, sample_rate or bitrate_kbps. */
+            /** @description resolution, video_codec, video_bitrate (unusually small, not disproved), audio_codec, lossless, bit_depth, sample_rate or bitrate_kbps. */
             field: string;
             claimed: string;
             measured: string;

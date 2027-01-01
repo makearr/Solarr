@@ -309,6 +309,9 @@ func PartFileRow(file *library.PartFile) apiserver.PartFileRow {
 
 // contradicted is what a file's release name claims of its picture and sound that the probe does not bear out.
 func contradicted(file *library.PartFile) []apiserver.NameContradiction {
+	if file.Converted {
+		return nil
+	}
 	var out []apiserver.NameContradiction
 	for _, one := range releasefacts.Contradictions(cmp.Or(file.ReleaseTitle, path.Base(file.RelPath)), file.Resolution, file.VideoCodec, cmp.Or(file.VideoBitrateKbps, file.BitrateKbps)) {
 		out = append(out, apiserver.NameContradiction{Field: one.Field, Claimed: one.Claimed, Measured: one.Measured})

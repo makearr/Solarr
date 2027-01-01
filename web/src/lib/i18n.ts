@@ -4958,6 +4958,8 @@ const catalogue = {
   "partWanted.search": "Search {work_title} {group_label}",
   "targetChip.misnamed": "Not what its name says",
   "targetChip.misnamedShort": "Misnamed",
+  "targetChip.small": "Unusually small",
+  "targetChip.smallShort": "Small",
   "targetChip.namedMeasured": "{field}: named {claimed}, measured {measured}",
   "targetChip.target": "target",
   "targetChip.meetsTheTarget": "meets the target",

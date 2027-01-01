@@ -12,11 +12,13 @@ export function TargetChip({ file, short = false }: { file: PartFile; short?: bo
   const detail = file.contradicted
     .map((one) => t("targetChip.namedMeasured", { field: CLAIM_FIELDS[one.field]?.() ?? one.field, claimed: one.claimed, measured: one.measured }))
     .join("\n");
+  // A small bitrate alone disproves nothing.
+  const disproved = file.contradicted.some((one) => one.field !== "video_bitrate");
   return (
     <>
       {chip}{" "}
-      <Chip tone="warn" title={detail}>
-        {short ? t("targetChip.misnamedShort") : t("targetChip.misnamed")}
+      <Chip tone={disproved ? "warn" : "neutral"} title={detail}>
+        {disproved ? (short ? t("targetChip.misnamedShort") : t("targetChip.misnamed")) : short ? t("targetChip.smallShort") : t("targetChip.small")}
       </Chip>
     </>
   );
@@ -24,7 +26,7 @@ export function TargetChip({ file, short = false }: { file: PartFile; short?: bo
 
 /** The claims a release name can be wrong in, worded here. */
 const CLAIM_FIELDS: Record<string, () => string> = {
-  resolution: () => t("release.claim.resolution"), video_bitrate: () => t("release.claim.bitrate"), bitrate_kbps: () => t("release.claim.bitrate"),
+  resolution: () => t("release.claim.resolution"), video_bitrate: () => t("release.claim.bitrate"), video_codec: () => t("release.claim.video_codec"), bitrate_kbps: () => t("release.claim.bitrate"),
   audio_codec: () => t("release.claim.audio_codec"), lossless: () => t("release.claim.lossless"), bit_depth: () => t("release.claim.bit_depth"),
   sample_rate: () => t("release.claim.sample_rate"),
 };

@@ -22,9 +22,11 @@ func TestContradictions(t *testing.T) {
 		"more lines than named": {"Invented.Film.2001.720p.WEB-DL-GRP", "1080p", "h264", 5000, nil},
 		"fewer lines": {"Invented.Film.2001.1080p.WEB-DL-GRP", "720p", "h264", 3000,
 			[]score.Contradiction{{Field: score.ClaimResolution, Claimed: "1080p", Measured: "720p"}}},
-		"a transcode": {"Invented.Film.2001.1080p.BluRay.x264-GRP", "1080p", "h264", 900,
-			[]score.Contradiction{{Field: score.ClaimBitrate, Claimed: "bluray 1080p, at least 1200 kbps", Measured: "900 kbps"}}},
-		"a newer codec needs less": {"Invented.Film.2001.1080p.BluRay.x265-GRP", "1080p", "hevc", 900, nil},
+		"unusually small": {"Invented.Film.2001.1080p.BluRay.x264-GRP", "1080p", "h264", 500,
+			[]score.Contradiction{{Field: score.ClaimBitrate, Claimed: "bluray 1080p, at least 800 kbps", Measured: "500 kbps"}}},
+		"a newer codec needs less": {"Invented.Film.2001.1080p.BluRay.x265-GRP", "1080p", "hevc", 300, nil},
+		"another codec": {"Invented.Film.2001.1080p.BluRay.x265-GRP", "1080p", "h264", 5000,
+			[]score.Contradiction{{Field: score.ClaimCodec, Claimed: "h265", Measured: "h264"}}},
 		"a remux that is none": {"Invented.Film.2001.2160p.BluRay.REMUX.HEVC-GRP", "2160p", "hevc", 8000,
 			[]score.Contradiction{{Field: score.ClaimBitrate, Claimed: "remux 2160p, at least 15000 kbps", Measured: "8000 kbps"}}},
 		"no source named": {"Invented.Film.2001.1080p-GRP", "1080p", "h264", 300, nil},
@@ -64,24 +66,10 @@ func TestArrived_AnUpgradeIsNeverWonByTheNameAlone(t *testing.T) {
 	}
 }
 
-// An owned file whose name is contradicted keeps no credit for it either, so an honest file can replace it.
-func TestFromFile_AContradictedNameGivesNoCredit(t *testing.T) {
-	facts := releasefacts.FromFile(library.EpisodeFile{
-		Resolution: "1080p", VideoCodec: "h264", VideoBitrate: 700_000, ReleaseSource: "bluray", Revision: 2,
-		ReleaseTitle: "Invented.Film.2001.1080p.BluRay.PROPER-GRP",
-	})
-	if facts.File.Source != "" || facts.File.ProperRepack || facts.File.Revision != 0 || len(facts.Release.Contradicted) != 1 {
-		t.Errorf("got source %q revision %d contradicted %+v", facts.File.Source, facts.File.Revision, facts.Release.Contradicted)
-	}
-}
-
-// Without a stated video bitrate the whole file's stands in for it.
-func TestFromFile_ReadsTheBitrateFromSizeAndLength(t *testing.T) {
-	facts := releasefacts.FromFile(library.EpisodeFile{
-		Resolution: "1080p", VideoCodec: "h264", SizeBytes: 300_000_000, DurationMs: 6_000_000, Revision: 1, ReleaseSource: "bluray",
-		ReleaseTitle: "Invented.Film.2001.1080p.BluRay.x264-GRP",
-	})
-	if len(facts.Release.Contradicted) != 1 || facts.Release.Contradicted[0].Measured != "400 kbps" {
-		t.Errorf("contradicted = %+v", facts.Release.Contradicted)
+// A small bitrate is a note: the file keeps what its name says.
+func TestArrived_ASmallBitrateTakesNoCredit(t *testing.T) {
+	facts := releasefacts.Arrived(mediatool.Measured{Width: 1920, Height: 1080, VideoCodec: "h264", VideoBitrate: 500_000}, "f.mkv", "Invented.Film.2001.1080p.BluRay.x264-GRP")
+	if facts.File.Source != "bluray" || len(facts.Release.Contradicted) != 1 || facts.Release.Contradicted[0].Disproves() {
+		t.Errorf("got source %q contradicted %+v", facts.File.Source, facts.Release.Contradicted)
 	}
 }

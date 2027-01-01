@@ -12945,7 +12945,7 @@ type MoveJobTypeChange struct {
 type NameContradiction struct {
 	Claimed string `json:"claimed"`
 
-	// Field resolution, video_bitrate, audio_codec, lossless, bit_depth, sample_rate or bitrate_kbps.
+	// Field resolution, video_codec, video_bitrate (unusually small, not disproved), audio_codec, lossless, bit_depth, sample_rate or bitrate_kbps.
 	Field    string `json:"field"`
 	Measured string `json:"measured"`
 }

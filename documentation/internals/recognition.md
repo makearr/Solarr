@@ -56,11 +56,12 @@ one image file for the record names no track, and an `.sfv` only says which file
 
 ## A claim against the measured file
 
-A name is a claim until the file is probed. `releasefacts.Contradictions` lists fewer lines than the name says, and a
-video bitrate under what the named source holds at that size (remux, Blu-ray, WEB; less for h265 and AV1): an upscale or a
-transcode. A contradicted file, owned or arriving, gets no credit for the named source or revision, the refusal of an
-import names claimed and measured values, and the file list shows them. Audio claims are compared by the probe
-(`attribute_mismatch_json`).
+A name is a claim until the file is probed. `releasefacts.Contradictions` lists fewer lines than the name says, another
+video codec, and a video bitrate unusually small for the named source at that size (remux, Blu-ray, WEB; far lower for
+h265 and AV1). Only the first two disprove a claim: such an arriving file gets no credit for the named source or
+revision, and the refusal of an import names claimed and measured values. A small bitrate is a note, since animation, old
+and low-motion material compress far below the rest. The file list shows all of them, except for a file Solarr converted.
+Owned files are ranked as before. Audio claims are compared by the probe (`attribute_mismatch_json`).
 
 ## Words and numbers that tell releases apart
 

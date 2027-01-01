@@ -1388,6 +1388,7 @@ SELECT f.media_ref, f.media_object_id, o.overall_bitrate, o.audio_bitrate,
                                          AND substr(sib.rel_path, 1, instr(lp.rel_path, '/')) = substr(lp.rel_path, 1, instr(lp.rel_path, '/'))) DESC,
                                lp.is_primary DESC, lp.id LIMIT 1), '') AS TEXT) AS rel_path,
        r.release_title, r.source AS release_source, r.release_group AS recorded_group, r.revision, o.attribute_mismatch_json,
+       CAST(EXISTS (SELECT 1 FROM transcode_item t WHERE t.media_object_id = o.id AND t.state = 'done') AS INTEGER) AS converted,
        CAST(CASE WHEN af.lossy_origin = 'suspect_128' THEN af.slices_json ELSE '' END AS TEXT) AS lossy_slices
 FROM desired_item d
 JOIN desired_item_file f ON f.desired_item_id = d.id
@@ -1436,6 +1437,7 @@ type ListPartFilesForWorkRow struct {
 	RecordedGroup         sql.NullString
 	Revision              sql.NullInt64
 	AttributeMismatchJson sql.NullString
+	Converted             int64
 	LossySlices           string
 }
 
@@ -1487,6 +1489,7 @@ func (q *Queries) ListPartFilesForWork(ctx context.Context, workID int64) ([]Lis
 			&i.RecordedGroup,
 			&i.Revision,
 			&i.AttributeMismatchJson,
+			&i.Converted,
 			&i.LossySlices,
 		); err != nil {
 			return nil, err
@@ -1716,7 +1719,8 @@ SELECT f.media_object_id, o.overall_bitrate, o.audio_bitrate,
        CAST(COALESCE((SELECT c.release_group FROM media_attributes c WHERE c.id = o.claimed_attributes_id), '') AS TEXT) AS release_group,
        CAST(COALESCE((SELECT lp.rel_path FROM library_path lp WHERE lp.media_object_id = o.id
                       ORDER BY lp.is_primary DESC, lp.id LIMIT 1), '') AS TEXT) AS rel_path,
-       r.release_title, o.attribute_mismatch_json
+       r.release_title, o.attribute_mismatch_json,
+       CAST(EXISTS (SELECT 1 FROM transcode_item t WHERE t.media_object_id = o.id AND t.state = 'done') AS INTEGER) AS converted
 FROM desired_item d
 JOIN desired_item_file f ON f.desired_item_id = d.id
 JOIN media_object o ON o.id = f.media_object_id
@@ -1758,6 +1762,7 @@ type ListWholeFilesForWorkRow struct {
 	RelPath               string
 	ReleaseTitle          sql.NullString
 	AttributeMismatchJson sql.NullString
+	Converted             int64
 }
 
 // The files of a work with no parts (a movie): the primary files of its whole-work items, a version each.
@@ -1800,6 +1805,7 @@ func (q *Queries) ListWholeFilesForWork(ctx context.Context, workID int64) ([]Li
 			&i.RelPath,
 			&i.ReleaseTitle,
 			&i.AttributeMismatchJson,
+			&i.Converted,
 		); err != nil {
 			return nil, err
 		}

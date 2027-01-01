@@ -162,22 +162,13 @@ func FromFile(file library.EpisodeFile) score.Facts {
 		source = file.ReleaseSource
 	}
 	// The release name and group are what a score by name reads, so an owned file is scored like the release it was.
-	facts := score.Facts{Release: score.ReleaseFacts{Title: file.ReleaseTitle, ReleaseGroup: file.ReleaseGroup}, File: score.FileFacts{
+	return score.Facts{Release: score.ReleaseFacts{Title: file.ReleaseTitle, ReleaseGroup: file.ReleaseGroup}, File: score.FileFacts{
 		Source: source, ReleaseGroup: file.ReleaseGroup, ProperRepack: file.Revision > 1, Revision: int(file.Revision), ReleaseKnown: file.ReleaseKnown(),
 		Resolution: file.Resolution, VideoCodec: file.VideoCodec, HDR: file.HDR, AudioCodec: file.AudioCodec,
 		AudioChannels: file.AudioChannels, Container: file.Container, AudioLanguages: file.Languages, SubtitleLanguages: file.Subtitles,
 		FrameRate: file.FrameRate, VideoBitrate: file.VideoBitrate, AudioBitrate: file.AudioBitrate, CRF: file.CRF,
 		ColourDepth: int(file.ColourDepth), ChapterCount: int(max(file.Chapters, 0)), ChaptersProbed: file.Chapters >= 0,
 	}}
-	named := cmp.Or(file.ReleaseTitle, path.Base(file.RelPath))
-	// A container often states no video bitrate; the whole file's is at least as high, so it never accuses wrongly.
-	kbps := file.VideoBitrate / 1000
-	if kbps == 0 && file.DurationMs > 0 {
-		kbps = file.SizeBytes * 8 / file.DurationMs
-	}
-	facts.Release.Contradicted = Contradictions(named, file.Resolution, file.VideoCodec, kbps)
-	distrust(&facts)
-	return facts
 }
 
 // FromMeasured is what the probe measured of a file not yet in the library, as the facts a profile or a target judges;
