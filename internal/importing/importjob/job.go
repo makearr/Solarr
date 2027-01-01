@@ -506,6 +506,9 @@ func (j *Job) runSession(ctx context.Context, job jobs.Job, payload Payload) err
 		result, err = inspect.NewWalker().Walk(ctx, j.fsys, root, inspect.WalkState{Cursor: cursor},
 			j.walkOptions(root, payload),
 			func(ctx context.Context, batch []inspect.Unit) error {
+				if payload.BestMatch && payload.CategoryID == nil {
+					batch = j.splitByFit(j.routableLibraries(), root, batch)
+				}
 				batch, err := j.undecided(ctx, done, batch)
 				if err != nil || len(batch) == 0 {
 					return err

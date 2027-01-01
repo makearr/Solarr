@@ -203,7 +203,7 @@ For a type whose unit is one work (films, scenes, ebooks) the importer gives the
 file's name (`media/works/splitnames.go`). Two readings are two units when their year or day differs, or their titles
 are not one continuing the other. A name without a year (ebooks: without an author) stands for no work, and neither
 does a video under 0.3 of the largest file: such files stay with the largest. Files named after another unit's media
-(its subtitles) leave a unit. A Best match import without a library does not split.
+(its subtitles) leave a unit. A Best match import without a library splits each unit once it knows which type takes it (`importjob.splitByFit`).
 
 ## Comic series
 

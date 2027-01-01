@@ -113,6 +113,23 @@ func (j *Job) routeByFit(libraries []Library, batch []inspect.Unit) []routed {
 	return routes
 }
 
+// splitByFit tells two works in one folder apart by their files' names for a Best match import, whose walk reads no
+// type's names: each unit is split as the type that takes it would. The same files always split the same, so a resumed
+// walk finds its units again.
+func (j *Job) splitByFit(libraries []Library, root string, batch []inspect.Unit) []inspect.Unit {
+	routes := j.routeByFit(libraries, batch)
+	units := make([]inspect.Unit, 0, len(batch))
+	for i, unit := range batch {
+		named, ok := routes[i].importer.(importbatch.NameEvidence)
+		if !ok || routes[i].skip != "" {
+			units = append(units, unit)
+			continue
+		}
+		units = append(units, inspect.SplitNamed(unit, named.InspectNames(root))...)
+	}
+	return units
+}
+
 // bestFit is the media type among the libraries' whose importer fits the unit best, "" when none does; tied says two
 // types fit it equally well.
 func (j *Job) bestFit(libraries []Library, unit inspect.Unit) (mediaType string, tied bool) {

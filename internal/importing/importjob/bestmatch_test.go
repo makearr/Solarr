@@ -388,3 +388,37 @@ func TestJob_BestMatchRecordsAUnitInTheLibraryItsRulesName(t *testing.T) {
 		t.Errorf("units = %+v, asked %v", got, asked)
 	}
 }
+
+// twoWorksImporter reads every file's name as a work of its own.
+type twoWorksImporter struct{ *fittingImporter }
+
+func (twoWorksImporter) InspectNames(string) inspect.TagGrouper {
+	return func(relPaths []string) (inspect.TagGroups, bool) {
+		var grouped inspect.TagGroups
+		for i := range relPaths {
+			grouped.Groups = append(grouped.Groups, []int{i})
+			grouped.Signals = append(grouped.Signals, inspect.Signal{Kind: inspect.SignalNameReading})
+		}
+		return grouped, true
+	}
+}
+
+// A Best match import splits a folder of two works once it knows which type takes it.
+func TestJob_BestMatchSplitsTwoWorksAsTheTypeThatTakesThemWould(t *testing.T) {
+	fx := newFixture(t, "Both/Harbour.mkv", "Both/Lantern.mkv")
+	films := &fittingImporter{fits: map[string]float64{".mkv": 0.9}, workID: seedWork(t, fx)}
+	job := importjob.NewJob(importjob.Config{
+		FS: fx.fsys, Sessions: fx.sessions(), Policy: fixedPolicy(0.9), Packs: library.NewPacks(fx.store),
+		Importers: map[string]batch.Importer{"movie": twoWorksImporter{films}}, Unassigned: "movie",
+		Libraries: func() []importjob.Library {
+			return []importjob.Library{{CategoryID: 2, MediaType: "movie", General: true}}
+		},
+		Clock: fx.clock, Logger: slog.New(slog.DiscardHandler),
+	})
+	if err := fx.run(t, job, importjob.Payload{SourcePath: root, Origin: library.ImportOriginManual, BestMatch: true}); err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if want := []handedUnit{{"Both", 2, 1}, {"Both", 2, 1}}; !reflect.DeepEqual(films.handed, want) {
+		t.Errorf("handed %+v, want each work as a unit of its own, %+v", films.handed, want)
+	}
+}

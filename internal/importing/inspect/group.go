@@ -220,6 +220,28 @@ func joinCopies(groups [][]File, copies map[string][]File) {
 	}
 }
 
+// SplitNamed is a walked unit as one unit for each work its files' names say, else the unit as it is: for a walk that did
+// not yet know which type's names to read.
+func SplitNamed(unit Unit, names TagGrouper) []Unit {
+	if names == nil || len(unit.Media) < 2 {
+		return []Unit{unit}
+	}
+	groups, signals, _, ok := splitByTags(unit.Media, names)
+	if !ok || len(groups) < 2 {
+		return []Unit{unit}
+	}
+	units := make([]Unit, len(groups))
+	for i, media := range groups {
+		units[i] = unit
+		units[i].Media = media
+		units[i].Evidence.Signals = append(slices.Clone(unit.Evidence.Signals), signals[i]...)
+	}
+	for i := range units {
+		units[i].Other = otherOf(units, i, unit.Other)
+	}
+	return units
+}
+
 // otherOf is the folder's other files a unit keeps: after a split by name, not those named after another unit's media.
 func otherOf(units []Unit, index int, others []File) []File {
 	if !slices.ContainsFunc(units[index].Evidence.Signals, func(signal Signal) bool { return signal.Kind == SignalNameReading }) {
