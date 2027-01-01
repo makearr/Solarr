@@ -32,7 +32,7 @@ func TestRefit_AsksTheBestFewForTheirOtherTitles(t *testing.T) {
 		}
 		return nil
 	}
-	match.Refit(claim, found, func(i int) match.Facts { return listings[i] }, others)
+	match.Refit(claim, found, func(i int) match.Facts { return listings[i] }, others, nil)
 	slices.Sort(asked)
 	if len(asked) != 3 || slices.Contains(asked, 2) {
 		t.Errorf("asked %v, want three, none of another year", asked)
@@ -47,7 +47,7 @@ func TestRefit_AsksTheBestFewForTheirOtherTitles(t *testing.T) {
 		t.Errorf("a title only near the name raised the score to %v", found[0].Fit.Score)
 	}
 	asked = nil
-	match.Refit(claim, found, func(i int) match.Facts { return listings[i] }, others)
+	match.Refit(claim, found, func(i int) match.Facts { return listings[i] }, others, nil)
 	if asked != nil {
 		t.Errorf("asked %v though one already fits", asked)
 	}

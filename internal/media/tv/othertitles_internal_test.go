@@ -33,7 +33,7 @@ func TestRefit_ATitleInAnotherLanguageKeepsTheRules(t *testing.T) {
 		"a silent source":                {candidates: []Candidate{{TVDBID: 11, TMDBID: 1, Title: "The Quiet Harbour"}}, silent: true, unsure: true},
 	} {
 		offered := fitted(test.candidates, guess, test.silent)
-		resolver.refit(t.Context(), test.candidates, guess, offered)
+		resolver.refit(t.Context(), test.candidates, guess, offered, noDoubt)
 		fit := offered[0].Fit
 		if fit.Score < model.ClearLeadFloor || fit.Unsure != test.unsure {
 			t.Errorf("%s: fit %.2f unsure %t, want a lead's score and unsure %t", name, fit.Score, fit.Unsure, test.unsure)
@@ -50,8 +50,10 @@ func TestRefit_TheProvidersFirstHitIsAskedWhateverItFits(t *testing.T) {
 		candidates = append(candidates, Candidate{TVDBID: int64(20 + i), TMDBID: int64(20 + i), Title: "Die Reise in die Berge"})
 	}
 	offered := fitted(candidates, guess, false)
-	resolver.refit(t.Context(), candidates, guess, offered)
+	resolver.refit(t.Context(), candidates, guess, offered, noDoubt)
 	if offered[0].Fit.Score < model.ClearLeadFloor {
 		t.Errorf("the first hit fits %.2f, want its translated title counted", offered[0].Fit.Score)
 	}
 }
+
+func noDoubt(Candidate) bool { return false }

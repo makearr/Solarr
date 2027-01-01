@@ -530,7 +530,7 @@ func (r Resolver) fitted(ctx context.Context, categoryID int64, candidates []Can
 			out[index].Fit.Contradiction = "id"
 		}
 	}
-	match.Refit(claim, out, listing, func(index int) []string { return r.Service.otherTitles(ctx, candidates[index].TMDBID) })
+	match.Refit(claim, out, listing, func(index int) []string { return r.Service.otherTitles(ctx, candidates[index].TMDBID) }, nil)
 	best := 0
 	for index := range out {
 		if out[index].Fit.Score > out[best].Fit.Score {

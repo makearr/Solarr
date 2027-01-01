@@ -12,10 +12,9 @@ import (
 // other titles, a request or two each.
 const askedForTitles = 3
 
-// Refit scores the provider's first and the best few candidates again with the other titles their provider knows, when no listed title settles
-// it: a name in another language matches none of the titles a search answers with. found[i].Fit is listing(i)'s, and the
-// answer is the candidates that one of their other titles names as the claim does.
-func Refit(claim Facts, found []model.Identification, listing func(int) Facts, others func(int) []string) []int {
+// Refit scores the provider's first and the best few candidates again with their other titles, when no listed one settles it:
+// a foreign name matches none a search answers with. It returns those so named; one raised that doubted refuses is unsure.
+func Refit(claim Facts, found []model.Identification, listing func(int) Facts, others func(int) []string, doubted func(int) bool) []int {
 	var ask []int
 	for i := range found {
 		fit := found[i].Fit
@@ -36,7 +35,7 @@ func Refit(claim Facts, found []model.Identification, listing func(int) Facts, o
 			ranked = append(ranked, i)
 		}
 	}
-	var named []int
+	var named, raised []int
 	for _, i := range ranked {
 		// Among dozens of translations one is near any name by chance, so only one that is the name counts.
 		names := slices.DeleteFunc(others(i), func(name string) bool { return !claims(claim, name) })
@@ -50,6 +49,13 @@ func Refit(claim Facts, found []model.Identification, listing func(int) Facts, o
 			// What made the candidate unsure or ruled it out, another title does not answer.
 			fit.Contradiction, fit.Unsure = cmp.Or(found[i].Fit.Contradiction, fit.Contradiction), found[i].Fit.Unsure
 			found[i].Fit = fit
+			raised = append(raised, i)
+		}
+	}
+	// Judged once every name was asked, so a source falling silent on a later one counts.
+	for _, i := range raised {
+		if doubted != nil && doubted(i) {
+			found[i].Fit.Unsure = true
 		}
 	}
 	return named

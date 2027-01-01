@@ -647,15 +647,17 @@ function reasonText(reason: string): string {
   return reason;
 }
 
-/** The subtitle files the quality profile left in the source, each with why. */
+/** The files a placed unit left in the source, each with why. */
 function leftText(listed: string): string {
   const left = JSON.parse(listed) as { file: string; reason: keyof typeof LEFT_REASON }[];
-  return t("importSessions.leftSubtitles", { files: left.map((one) => `${one.file} (${t(LEFT_REASON[one.reason])})`).join(", ") });
+  return t("importSessions.leftFiles", { files: left.map((one) => `${one.file} (${t(LEFT_REASON[one.reason])})`).join(", ") });
 }
 
 const LEFT_REASON = {
   identical: "importSessions.leftIdentical", forced_dropped: "importSessions.leftForced", hearing_dropped: "importSessions.leftHearing",
   hearing_unused: "importSessions.leftHearingUnused", normal_unused: "importSessions.leftNormalUnused",
+  unnumbered: "importSessions.leftUnnumbered", numbering_unclear: "importSessions.leftUnclear", not_listed: "importSessions.leftNotListed",
+  already_held: "importSessions.leftHeld", refused: "importSessions.leftRefused",
 } as const;
 
 /** Why placing several units at once could not take this one. */

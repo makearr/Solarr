@@ -835,3 +835,45 @@ func TestImportLeavesOutTheFileAPersonTookOffTheSeries(t *testing.T) {
 		t.Fatalf("placement = %+v of %+v, %v; want the second episode only", result.Placements[0], result.Decisions, err)
 	}
 }
+
+// A video of a unit that is not brought in is named on the unit, as a left subtitle is; a sample is not.
+func TestImportNamesTheEpisodesItLeftInTheSource(t *testing.T) {
+	service, opened := newService(t, searchSkyhook{series: fixtureSkyhook()}, fakeTVmaze{err: tvmaze.ErrNotFound})
+	fake := clock.NewFakeAtEpoch()
+	fake.Set(addNow)
+	fsys := fsx.NewMem(fake)
+	write := func(rel string) inspect.File {
+		abs := path.Join("/downloads", rel)
+		_ = fsys.MkdirAll(path.Dir(abs), 0o755)
+		file, err := fsys.Create(abs)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, _ = file.Write([]byte(rel))
+		_ = file.Close()
+		return inspect.File{RelPath: rel, SizeBytes: int64(len(rel)), Class: inspect.ClassMedia}
+	}
+	_ = fsys.MkdirAll("/library", 0o755)
+	unit := inspect.Unit{Directory: "Example.Show.S01", Media: []inspect.File{
+		write("Example.Show.S01/Example.Show.S01E01.720p.mkv"),
+		write("Example.Show.S01/Example.Show.S01E77.720p.mkv"),
+		write("Example.Show.S01/sample.mkv"),
+	}}
+	free := int64(1 << 40)
+	reader := library.NewSeriesReader(opened)
+	importer := tv.NewImporter(tv.ImporterConfig{
+		FS: fsys, Roots: oneRoot{settings.RootFolder{ID: 9, Path: "/library", Online: true, Writable: true, FreeBytes: &free, TotalBytes: &free}},
+		Affinity: memoryAffinity{}, Physical: library.NewPhysical(opened), Series: service.Series, Reader: reader,
+		Identity: library.NewIdentity(opened), Desired: library.NewDesired(opened), Acquisitions: noAcquisition{},
+		Resolver:   tv.Resolver{Service: service, Reader: reader, Clock: fake, DefaultProfileID: 1, Categories: categories{}},
+		Categories: categories{}, Clock: fake,
+	})
+	result, err := importer.ImportBatch(t.Context(), batch.Request{SessionID: 1, CategoryID: 3, SourcePath: "/downloads", Units: []inspect.Unit{unit}, UnitIDs: []int64{1}})
+	if err != nil || result.Placements[0] == nil {
+		t.Fatalf("import: %+v, %v", result.Decisions, err)
+	}
+	want := []library.LeftFile{{RelPath: "Example.Show.S01/Example.Show.S01E77.720p.mkv", Reason: "not_listed"}}
+	if got := result.Placements[0].Left; !slices.Equal(got, want) {
+		t.Errorf("left = %+v, want %+v", got, want)
+	}
+}

@@ -63,7 +63,8 @@ Solarr asks again every night (task **Identify waiting files**, 05:30) and on de
 the Review page. A folder named in another language, or a title TheTVDB lists twice, is settled by the episode
 numbers of its files when they clearly fit one series. A series called that in another language is also placed
 by itself when it is the only search result with that name, every source answered and it has every episode the files
-name (samples and extras aside); otherwise it waits.
+name (samples and extras aside); otherwise it waits, however far it leads the other results. A video an import leaves in
+the download (no such episode, already held, refused) is named on its entry on the Import page.
 
 ## Removing a series (🟢)
 

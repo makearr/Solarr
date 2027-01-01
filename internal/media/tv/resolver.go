@@ -281,9 +281,24 @@ func (c Resolver) resolveFolder(ctx context.Context, categoryID int64, folder st
 		}
 	}
 	offered := fitted(candidates, guess, silent)
-	// A name in another language places when it is one series' alone, every source answered and the episode is in it.
-	if sole, ok := c.refit(ctx, candidates, guess, offered); ok && len(titleMatches(candidates, guess)) == 0 && model.AcceptsFolderMatch(model.FolderLooseMatch, c.Threshold) {
-		if _, unheard := httpx.Unanswered(ctx); !unheard && c.holdsParts(ctx, sole, relPaths, judged) {
+	// A name in another language places when it is one series' alone, every source answered and the episode is in it;
+	// a series that name raised without both is left to a person, however far it leads.
+	checked := map[int64]parts{}
+	partsOf := func(candidate Candidate) parts {
+		held, done := checked[candidate.TVDBID]
+		if !done || candidate.TVDBID == 0 {
+			held = c.partsOf(ctx, candidate, relPaths, judged)
+			checked[candidate.TVDBID] = held
+		}
+		return held
+	}
+	doubted := func(candidate Candidate) bool {
+		held := partsOf(candidate)
+		_, unheard := httpx.Unanswered(ctx)
+		return unheard || held == partsMissing
+	}
+	if sole, ok := c.refit(ctx, candidates, guess, offered, doubted); ok && len(titleMatches(candidates, guess)) == 0 && model.AcceptsFolderMatch(model.FolderLooseMatch, c.Threshold) {
+		if partsOf(sole) == partsHeld {
 			if id, external := c.seriesByIDs(ctx, IDs{TVDB: sole.TVDBID, TMDB: sole.TMDBID}, model.FolderLooseMatch, sole.Title, sole.Year); id != 0 || external != nil {
 				return id, external, nil
 			}
@@ -292,12 +307,21 @@ func (c Resolver) resolveFolder(ctx context.Context, categoryID int64, folder st
 	return 0, nil, offered
 }
 
-// holdsParts says the series lists every episode the files are numbered as, and at least one is. Samples, extras and
-// files named as another show than the first do not count.
-func (c Resolver) holdsParts(ctx context.Context, candidate Candidate, relPaths, files []string) bool {
-	if candidate.TVDBID == 0 || c.Service.Skyhook == nil {
-		return false
-	}
+// parts is what a series says of the episodes a unit's files are numbered as.
+type parts int
+
+const (
+	// partsUnnumbered is files that name no episode.
+	partsUnnumbered parts = iota
+	// partsHeld is every numbered episode listed by the series.
+	partsHeld
+	// partsMissing is one it does not list, or a series that cannot be asked.
+	partsMissing
+)
+
+// partsOf looks the files' episode numbers up in the series. Samples, extras and files named as another show than the
+// first do not count.
+func (c Resolver) partsOf(ctx context.Context, candidate Candidate, relPaths, files []string) parts {
 	if len(files) == 0 {
 		files = relPaths
 	}
@@ -307,10 +331,27 @@ func (c Resolver) holdsParts(ctx context.Context, candidate Candidate, relPaths,
 			own = parsetv.CleanTitle(info.SeriesTitle)
 		}
 	}
+	var numbered []parsetv.Info
+	for _, relPath := range files {
+		info, ok := parsetv.ParsePath(relPath, c.Clock.Now())
+		if !ok || info.Special || !filekind.IsFeature(relPath) || len(info.EpisodeNumbers)+len(info.AbsoluteNumbers) == 0 {
+			continue
+		}
+		if title := parsetv.CleanTitle(info.SeriesTitle); title != "" && own != "" && title != own {
+			continue
+		}
+		numbered = append(numbered, info)
+	}
+	if len(numbered) == 0 {
+		return partsUnnumbered
+	}
+	if candidate.TVDBID == 0 || c.Service.Skyhook == nil {
+		return partsMissing
+	}
 	show, err := c.Service.Skyhook.Series(ctx, candidate.TVDBID)
 	if err != nil {
 		c.undecided(ctx, candidate, err)
-		return false
+		return partsMissing
 	}
 	type numbering struct{ season, episode int }
 	seen, absolute := map[numbering]bool{}, map[int]bool{}
@@ -320,31 +361,21 @@ func (c Resolver) holdsParts(ctx context.Context, candidate Candidate, relPaths,
 			absolute[*episode.AbsoluteEpisodeNumber] = true
 		}
 	}
-	numbered := 0
-	for _, relPath := range files {
-		info, ok := parsetv.ParsePath(relPath, c.Clock.Now())
-		if !ok || info.Special || !filekind.IsFeature(relPath) {
-			continue
-		}
-		if title := parsetv.CleanTitle(info.SeriesTitle); title != "" && own != "" && title != own {
-			continue
-		}
+	for _, info := range numbered {
 		for _, number := range info.EpisodeNumbers {
 			if !seen[numbering{info.SeasonNumber, number}] {
-				return false
+				return partsMissing
 			}
-			numbered++
 		}
 		if len(info.EpisodeNumbers) == 0 {
 			for _, number := range info.AbsoluteNumbers {
 				if !absolute[number] {
-					return false
+					return partsMissing
 				}
-				numbered++
 			}
 		}
 	}
-	return numbered > 0
+	return partsHeld
 }
 
 // yearsContradict says the series a media server suggests first aired years from the year the folder gives: servers file

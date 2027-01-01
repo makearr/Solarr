@@ -26,6 +26,7 @@ import (
 	"github.com/makearr/Solarr/internal/media/works"
 	"github.com/makearr/Solarr/internal/moving/mover"
 	"github.com/makearr/Solarr/internal/platform/clock"
+	"github.com/makearr/Solarr/internal/platform/filekind"
 	"github.com/makearr/Solarr/internal/platform/fsx"
 	"github.com/makearr/Solarr/internal/platform/mediatool"
 	"github.com/makearr/Solarr/internal/platform/parallel"
@@ -538,6 +539,15 @@ func (i Importer) nameFromRelease(request batch.Request, media inspect.File, now
 	return parsetv.Info{}, false
 }
 
+// Why a video of a placed unit stayed in the source (library.LeftFile).
+const (
+	leftUnnumbered = "unnumbered"
+	leftUnclear    = "numbering_unclear"
+	leftNotListed  = "not_listed"
+	leftHeld       = "already_held"
+	leftRefused    = "refused"
+)
+
 // placeUnit names and places the unit's files; picked are the episodes that settle a file's readings.
 func (i Importer) placeUnit(ctx context.Context, request batch.Request, unit inspect.Unit, workID int64, upgrade bool, picked []string) (*library.Placement, error) {
 	now := i.config.Clock.Now()
@@ -579,6 +589,12 @@ func (i Importer) placeUnit(ctx context.Context, request batch.Request, unit ins
 	}
 	together := bareUnitOf(detail, relPaths, nil, request.FolderName(), now)
 	named := map[string]bool{}
+	var left []library.LeftFile
+	leave := func(media inspect.File, reason string) {
+		if !media.Small && filekind.IsFeature(media.RelPath) {
+			left = append(left, library.LeftFile{RelPath: media.RelPath, Reason: reason})
+		}
+	}
 	for _, media := range ordered {
 		clip := hasFull && media.Small
 		info, ok := parsetv.ParsePath(media.RelPath, now)
@@ -587,6 +603,7 @@ func (i Importer) placeUnit(ctx context.Context, request batch.Request, unit ins
 		}
 		if !ok {
 			unparsed++
+			leave(media, leftUnnumbered)
 			continue
 		}
 		keys, rivals := numbers.read(info, media.RelPath, 0)
@@ -607,6 +624,7 @@ func (i Importer) placeUnit(ctx context.Context, request batch.Request, unit ins
 		if rivals != nil {
 			undecided = rivals
 			rejections = append(rejections, numbers.ambiguity(rivals))
+			leave(media, leftUnclear)
 			continue
 		}
 		parts, _, err := i.config.Series.ResolveParts(ctx, workID, keys)
@@ -631,6 +649,7 @@ func (i Importer) placeUnit(ctx context.Context, request batch.Request, unit ins
 			i.logger.Info("tv import: file is a copy of an episode the series holds", slog.String("file", media.RelPath), slog.Any("episodes", copied.refs))
 			if !copied.replaceable {
 				duplicates++
+				leave(media, leftHeld)
 				continue
 			}
 			parts = copied.parts
@@ -646,10 +665,16 @@ func (i Importer) placeUnit(ctx context.Context, request batch.Request, unit ins
 			return present[part.MediaRef] && !replaceableHere[part.MediaRef] && !titled
 		})
 		if len(fresh) == 0 {
+			if len(parts) == 0 {
+				leave(media, leftNotListed)
+			} else {
+				leave(media, leftHeld)
+			}
 			continue
 		}
 		if rejection := notInGrabbedRelease(request.ExpectedParts, fresh); rejection != nil {
 			rejections = append(rejections, *rejection)
+			leave(media, leftRefused)
 			continue
 		}
 		replacing := slices.ContainsFunc(fresh, func(part library.ResolvedPart) bool { return present[part.MediaRef] })
@@ -658,11 +683,13 @@ func (i Importer) placeUnit(ctx context.Context, request batch.Request, unit ins
 				return nil, err
 			} else if rejection != nil {
 				rejections = append(rejections, *rejection)
+				leave(media, leftRefused)
 				continue
 			}
 		}
 		if rejection := i.screen(ctx, sourceAbs, media.Small, info, fresh, runtimes); rejection != nil {
 			rejections = append(rejections, *rejection)
+			leave(media, leftRefused)
 			continue
 		}
 		files = append(files, fileEpisodes{media: media, info: info, parts: fresh, replacing: replacing, hash: hash})
@@ -770,6 +797,7 @@ func (i Importer) placeUnit(ctx context.Context, request batch.Request, unit ins
 
 	placement := &library.Placement{WorkID: workID}
 	placement.Extras, placement.Left = i.placeExtras(ctx, workID, request.CategoryID, request.SourcePath, destRoot, unit, placed, methods)
+	placement.Left = append(left, placement.Left...)
 	for index, p := range placed {
 		placement.MediaObjectIDs = append(placement.MediaObjectIDs, registered[index].MediaObjectID)
 		placement.LibraryPathIDs = append(placement.LibraryPathIDs, registered[index].LibraryPathID)
