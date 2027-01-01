@@ -1,4 +1,4 @@
-import { t } from "@/lib/i18n";
+import { plural, t } from "@/lib/i18n";
 import { PathPicker } from "./PathPicker";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -119,11 +119,14 @@ function DownloadFolderCard({
 
   const contents = useQuery({
     queryKey: ["downloadfolders", folder.id, "contents"],
-    enabled: expanded,
+    // A watched folder is read folded too, so that its row can say what is waiting.
+    enabled: expanded || folder.watch,
     queryFn: () => ok(api.GET("/downloadfolders/{id}/contents", {
       params: { path: { id: folder.id } },
     })),
   });
+
+  const waiting = folder.watch ? (contents.data?.filter((entry) => entry.unfinished_file).length ?? 0) : 0;
 
   return (
     <li className="flex flex-col gap-1.5 rounded-lg border border-border-subtle bg-surface px-3 py-2">
@@ -147,6 +150,9 @@ function DownloadFolderCard({
           >
             {t("downloadFolders.unreachable")}
           </span>
+        )}
+        {!expanded && waiting > 0 && (
+          <span className="text-xs text-warn">{t("downloadFolders.waitingUnfinished", { count: waiting, entries: plural(waiting, "entry", "entries") })}</span>
         )}
         <RemoveButton
           aria-label={t("downloadFolders.stopWatching", { path: folder.path })}

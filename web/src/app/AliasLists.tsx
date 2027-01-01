@@ -30,6 +30,11 @@ export function builtInFirst<T extends { kind: string }>(lists: T[]): T[] {
   return [...lists].sort((a, b) => Number(b.kind === "default") - Number(a.kind === "default"));
 }
 
+/** Says a list that is on has neither been read nor failed, which takes a second or so. */
+export function waitsForRead(list: Pick<AliasList, "enabled" | "loaded_at" | "failure">): boolean {
+  return list.enabled && !list.loaded_at && !list.failure;
+}
+
 /** What stops a list from being saved, as message keys. */
 export function aliasProblems(form: AliasForm): string[] {
   const problems: string[] = [];
@@ -46,7 +51,8 @@ export function AliasLists() {
   const { edit } = useSearch({ strict: false }) as { edit?: string };
   const queryClient = useQueryClient();
   // A read is a background job, so the list is asked again while one runs.
-  const lists = useQuery({ queryKey: KEY, queryFn: () => ok(api.GET("/alias-lists")), refetchInterval: 10_000 });
+  const lists = useQuery({ queryKey: KEY, queryFn: () => ok(api.GET("/alias-lists")),
+    refetchInterval: (query) => (query.state.data?.some(waitsForRead) ? 1_500 : 10_000) });
   const changed = () => void queryClient.invalidateQueries({ queryKey: KEY });
   const remove = useMutation({
     mutationFn: (id: number) => ok(api.DELETE("/alias-lists/{id}", { params: { path: { id } } })),

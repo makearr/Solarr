@@ -3344,6 +3344,7 @@ const catalogue = {
   "downloadFolders.label": "Label",
   "downloadFolders.collapseContents": "Collapse contents",
   "downloadFolders.heldUnfinished": "Not imported yet: {file} is still being written. Remove or finish it.",
+  "downloadFolders.waitingUnfinished": "{count} {entries} waiting for a file still being written.",
   "downloadFolders.showContents": "Show contents",
   "downloadFolders.chooseTheLibraryThisFolder": "Choose the library this folder's downloads go into first",
   "downloadFolders.watchFolder": "Watch folder",
