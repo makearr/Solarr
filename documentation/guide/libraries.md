@@ -17,7 +17,8 @@ another fits better.
 - An import that picks the library itself ([Best match](importing.md#best-match-)) puts a new album where the rules
   say; one already held or wanted goes to the library that has it. A download keeps the library it was grabbed for.
 - **Files → Belongs elsewhere** lists what a library holds that belongs in another, to move there, and says when
-  a kind of library is missing ("No Documentary library: 4 here would go there").
+  a kind of library is missing ("No Documentary library: 4 here would go there"). The Review figure counts each
+  suggestion once, also for a library holding several kinds.
 
 Reference: [library-suggestions.md](../reference/library-suggestions.md).
 

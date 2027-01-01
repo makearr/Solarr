@@ -296,6 +296,8 @@ func (s Suggester) Check(ctx context.Context, categoryID int64) (apiserver.Libra
 	snapshot := s.Settings.Snapshot()
 	var result apiserver.LibraryCheck
 	missing := map[string]*apiserver.MissingKind{}
+	// A work in two categories of the library is one suggestion.
+	seen := map[int64]bool{}
 	for _, category := range snapshot.LibraryCategories(categoryID) {
 		works, err := s.Works.TraitsInCategory(ctx, category.ID)
 		if err != nil {
@@ -307,6 +309,10 @@ func (s Suggester) Check(ctx context.Context, categoryID int64) (apiserver.Libra
 		}
 		own := s.rulesOf(snapshot, category)
 		for _, work := range works {
+			if seen[work.WorkID] {
+				continue
+			}
+			seen[work.WorkID] = true
 			if suggestion, isClaimed := claimed[work.WorkID]; isClaimed {
 				result.Misplaced = append(result.Misplaced, apiserver.MisplacedWork{
 					WorkID: work.WorkID, Title: work.Title, MediaType: work.MediaType, FromCategoryID: category.ID, Suggestion: suggestion,

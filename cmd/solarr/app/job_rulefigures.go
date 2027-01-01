@@ -72,8 +72,15 @@ func (j ruleFiguresJob) Run(ctx context.Context, _ jobs.Job) error {
 				}
 			}
 		}
+		// The check answers for the whole library and the figures are summed over categories: each records its own.
 		if done {
-			figures[library.MetricFilesBelongsElsewhere] = int64(len(check.Misplaced))
+			var own int64
+			for _, work := range check.Misplaced {
+				if work.FromCategoryID == category.ID {
+					own++
+				}
+			}
+			figures[library.MetricFilesBelongsElsewhere] = own
 		}
 		if _, err := j.counters.Record(ctx, category.ID, figures); err != nil {
 			j.logger.Warn("record check figures", slog.Int64("category", category.ID), slog.Any("error", err))
