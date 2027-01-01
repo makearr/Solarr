@@ -656,7 +656,14 @@ func parseDaily(m *regexp2.Match, year int, now time.Time) (Info, error) {
 	return info, nil
 }
 
+// fillTitleInfo reads the year and the alternative titles out of the series title; a language and dub tail stays in the
+// title and is read without it as well, since a series may end in such a word.
 func fillTitleInfo(info *Info, first *regexp2.Match) {
+	defer func() {
+		if cut := releasename.WithoutLanguageTail(info.TitleWithoutYear); cut != info.TitleWithoutYear && len(info.AllTitles) == 0 && !articles[strings.ToLower(cut)] {
+			info.AllTitles = []string{info.TitleWithoutYear, cut}
+		}
+	}()
 	info.TitleWithoutYear = info.SeriesTitle
 	if m := firstMatch(yearInTitleRe, info.SeriesTitle); m != nil {
 		info.TitleWithoutYear, _ = groupValue(m, "title")
@@ -863,3 +870,6 @@ func CleanTitleSet(title string, aliases []string) map[string]bool {
 	}
 	return names
 }
+
+// articles are no title on their own.
+var articles = map[string]bool{"a": true, "an": true, "the": true, "der": true, "die": true, "das": true, "le": true, "la": true}

@@ -136,7 +136,7 @@ func parse(name string, thisYear int) (Info, bool) {
 		title = versionTailRe.ReplaceAllString(title, "")
 	}
 	if year == 0 {
-		title = withoutTrailingLanguageTags(title)
+		title = releasename.WithoutLanguageTail(title)
 	}
 	if title == "" {
 		return info, false
@@ -323,8 +323,8 @@ func withoutLeadingGroup(work string, thisYear int) (string, fansubName) {
 	return rest, fansubName{name: work}
 }
 
-// addCutTitles keeps the title as typed and adds it without the edition words it ends in: "Film EXTENDED 2013" names
-// either a film called so or the extended cut of "Film", and matching decides.
+// addCutTitles keeps the title as typed and adds it without the edition and language words it ends in: "Film EXTENDED
+// 2013" names either a film called so or the extended cut of "Film", and matching decides.
 func (info *Info) addCutTitles() {
 	titles := info.AllTitles
 	if len(titles) == 0 {
@@ -333,6 +333,11 @@ func (info *Info) addCutTitles() {
 	var cut []string
 	for _, title := range titles {
 		bare, edition := withoutEditionTail(title)
+		if spoken := releasename.WithoutLanguageTail(bare); spoken != bare {
+			var before string
+			bare, before = withoutEditionTail(spoken)
+			edition = cmp.Or(edition, before)
+		}
 		if bare == title || leftOver[strings.ToLower(bare)] {
 			continue
 		}
@@ -364,31 +369,6 @@ func withoutEditionTail(title string) (string, string) {
 			return title, edition
 		}
 	}
-}
-
-// languageTags are the words a release adds after a yearless title to say which language it carries.
-var languageTags = map[string]bool{
-	"french": true, "truefrench": true, "vof": true, "vff": true, "vfq": true, "vfi": true, "vostfr": true, "german": true, "nordic": true,
-	"swedish": true, "danish": true, "norwegian": true, "finnish": true, "dutch": true, "italian": true, "spanish": true,
-	"latino": true, "castellano": true, "portuguese": true, "dual": true, "multi": true, "russian": true, "polish": true, "turkish": true,
-}
-
-// soundTags follow a language word in a name's technical tail ("German DL AC3"); alone they may be a title's word.
-var soundTags = map[string]bool{"dl": true, "ml": true, "ac3": true, "ac3d": true, "eac3": true, "dts": true, "md": true, "ld": true, "dubbed": true}
-
-// withoutTrailingLanguageTags cuts the language words a name ends its title with when no year ends it ("Title FRENCH").
-func withoutTrailingLanguageTags(title string) string {
-	words := strings.Fields(title)
-	cut := len(words)
-	for at := len(words) - 1; at > 0; at-- {
-		word := strings.ToLower(strings.Trim(words[at], ".-_()[]"))
-		if languageTags[word] {
-			cut = at
-		} else if !soundTags[word] {
-			break
-		}
-	}
-	return strings.Join(words[:cut], " ")
 }
 
 // yearTokens are the spans of the four-digit years in text that stand alone, so "2049.2017" holds two.

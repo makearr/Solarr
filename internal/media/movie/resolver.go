@@ -48,6 +48,8 @@ type Resolver struct {
 	Enrich func(ctx context.Context, workID int64)
 	// Aliases are the names an alias list gives a work of a title; nil knows none.
 	Aliases func(ctx context.Context, mediaType string, categoryID int64, title string) []string
+	// Lists say what a name the library does not hold stands for; nil knows nothing.
+	Lists works.ListedLookup
 	// Threshold is import.auto_commit_confidence; nil takes its default.
 	Threshold func() float64
 }
@@ -98,6 +100,19 @@ func (r Resolver) Resolve(ctx context.Context, categoryID int64, info parsemovie
 			candidates = append(candidates, more...)
 		}
 	}
+	standing := works.ListsSay(ctx, r.Lists, MediaType, categoryID, works.ListedWork, append([]string{info.Title}, info.AllTitles...)...)
+	for _, name := range standing.Names() {
+		if more, err := r.Service.Search(ctx, name, info.Year, searchLimit); err == nil {
+			for _, hit := range more {
+				if !slices.ContainsFunc(candidates, hit.is) {
+					candidates = append(candidates, hit)
+				}
+			}
+		}
+	}
+	standing.Mark(len(candidates), func(i int) works.Candidate { return candidates[i].listedAs() }, func(i int, said string) {
+		candidates[i].Known = append(candidates[i].Known, said)
+	})
 	if r.Aliases != nil {
 		for i := range candidates {
 			candidates[i].Listed = r.Aliases(ctx, MediaType, categoryID, candidates[i].Title)
@@ -394,7 +409,7 @@ func pickCandidate(candidates []Candidate, info parsemovie.Info) (Candidate, flo
 	}
 	named := func(candidate Candidate) bool {
 		return wanted[parsetv.CleanTitle(candidate.Title)] || wanted[titleKey(candidate.Title)] || namesOriginalTitle(candidate, info) ||
-			match.NamesOneWork(info.Title, candidate.names())
+			len(candidate.Known) > 0 || match.NamesOneWork(info.Title, candidate.names())
 	}
 	if info.Year == 0 {
 		var sole Candidate
@@ -518,7 +533,7 @@ func (r Resolver) fitted(ctx context.Context, categoryID int64, candidates []Can
 	}
 	listing := func(index int) match.Facts {
 		candidate := candidates[index]
-		facts := match.Facts{Titles: []string{candidate.Title, candidate.OriginalTitle}, Also: candidate.Listed}
+		facts := match.Facts{Titles: append([]string{candidate.Title, candidate.OriginalTitle}, candidate.Known...), Also: candidate.Listed}
 		if candidate.Year > 0 {
 			facts.Date = strconv.Itoa(candidate.Year)
 		}

@@ -415,3 +415,23 @@ func (l ListAliases) AliasesOf(ctx context.Context, mediaType string, categoryID
 	}
 	return aliases
 }
+
+// Standing is one work or person a list says a name stands for: its name, its id at a source, or both.
+type Standing struct{ Name, Provider, ExternalID string }
+
+// StandingFor are what the lists say a name stands for; none when they cannot be read, which only costs a match.
+func (l ListAliases) StandingFor(ctx context.Context, mediaType string, categoryID int64, entity, name string) []Standing {
+	key := AliasKey(name)
+	if key == "" {
+		return nil
+	}
+	rows, err := librarydb.New(l.store.Read()).ListListedStandingFor(ctx, librarydb.ListListedStandingForParams{Entity: entity, AliasKey: key, MediaType: mediaType, CategoryID: categoryID})
+	if err != nil {
+		return nil
+	}
+	out := make([]Standing, len(rows))
+	for i, row := range rows {
+		out[i] = Standing{Name: row.Name, Provider: row.Provider, ExternalID: row.ExternalID}
+	}
+	return out
+}

@@ -4,7 +4,9 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- Alias lists now also help with titles you do not have yet: a file or folder that goes by a listed other name (a stylised spelling, a romanised title, a pen name) is searched under the listed name too and recognised as that title, unless the name is shared or is another title's own.
 - Comic search no longer answers with an unrelated thing's name when it looks up how a run-together title is spelt.
+- Film and series names that carry a language before the year or episode ("Title German DL 1927") are also read without it.
 - A book or audiobook release saying its language (`-DE-`, "German") is judged by the language profile, and an abridged reading ranks behind a whole one.
 - An audiobook release far too small for the book's length (a sample or a single part) is listed as refused.
 - A book search also asks for a translated title and one pen name together with the author.

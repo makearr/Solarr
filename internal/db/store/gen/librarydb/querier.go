@@ -1224,6 +1224,8 @@ type Querier interface {
 	ListListedOrganisationNames(ctx context.Context, arg ListListedOrganisationNamesParams) ([]ListListedOrganisationNamesRow, error)
 	// The music people a list says go by a name, by their id or by the name the list knows them by.
 	ListListedPersonAliases(ctx context.Context, aliasKey string) ([]ListListedPersonAliasesRow, error)
+	// The works or people a list says a name stands for, whether the library holds them or not.
+	ListListedStandingFor(ctx context.Context, arg ListListedStandingForParams) ([]ListListedStandingForRow, error)
 	// Every live path of a work's files, with how each was placed.
 	ListLivePathsForWork(ctx context.Context, workID int64) ([]ListLivePathsForWorkRow, error)
 	// Identified files under the given roots that were never asked about, or asked and not found before the cutoff.

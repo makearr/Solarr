@@ -589,6 +589,8 @@ type Candidate struct {
 	Overview    string
 	Cover       string
 	Traits      media.Traits
+	// Known are the names of the folder that a list says this book goes by.
+	Known []string
 }
 
 // Search finds books by title and, when given, author: an audiobook in Audible's catalog first, a book in Open Library,

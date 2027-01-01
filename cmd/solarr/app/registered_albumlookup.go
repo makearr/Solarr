@@ -23,6 +23,14 @@ type albumLookup struct {
 	logger    *slog.Logger
 	catalogue music.Catalogues
 	people    library.People
+	lists     library.ListAliases
+}
+
+// Search is MusicBrainz's search widened by the alias lists.
+func (l albumLookup) Search(ctx context.Context, priority musicbrainz.Priority, artist, title string, limit int) ([]musicbrainz.ReleaseGroupMatch, error) {
+	return music.SearchListed(ctx, l.lists, artist, title, func(ctx context.Context, artist, title string) ([]musicbrainz.ReleaseGroupMatch, error) {
+		return l.Provider.Search(ctx, priority, artist, title, limit)
+	})
 }
 
 // Album answers a release of the other catalogue there, and any other at MusicBrainz.
@@ -73,6 +81,7 @@ func (p *process) albumLookup() albumLookup {
 		logger:    p.logger,
 		catalogue: p.musicCatalogue(),
 		people:    library.NewPeople(p.library),
+		lists:     library.NewListAliases(p.library),
 	}
 }
 

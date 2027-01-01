@@ -13,6 +13,7 @@ import (
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/media"
+	"github.com/makearr/Solarr/internal/media/works"
 	"github.com/makearr/Solarr/internal/mediaserver"
 	"github.com/makearr/Solarr/internal/metadata/fanart"
 	"github.com/makearr/Solarr/internal/metadata/imdbdata"
@@ -379,10 +380,23 @@ type Candidate struct {
 	Traits media.Traits
 	// Listed are the names an alias list gives a film of this title.
 	Listed []string
+	// Known are the names of the folder or file that a list says this film goes by.
+	Known []string
 }
 
 // names are every title the film goes by here, the listed ones included.
-func (c Candidate) names() []string { return append([]string{c.Title, c.OriginalTitle}, c.Listed...) }
+func (c Candidate) names() []string {
+	return slices.Concat([]string{c.Title, c.OriginalTitle}, c.Known, c.Listed)
+}
+
+// listedAs is what an alias list compares the film with.
+func (c Candidate) listedAs() works.Candidate {
+	ids := map[string]string{ProviderIMDb: c.IMDbID}
+	if c.TMDBID > 0 {
+		ids[ProviderTMDB] = strconv.FormatInt(c.TMDBID, 10)
+	}
+	return works.Candidate{IDs: ids, Titles: []string{c.Title, c.OriginalTitle}}
+}
 
 // ref is the provider and id the film is stored and added under: TMDB's, else IMDb's.
 func (c Candidate) ref() (provider, externalID string) {

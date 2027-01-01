@@ -4,7 +4,10 @@
 
 Solarr keeps the other names its metadata sources list (translations, original and short titles) and uses them to
 recognise files and releases. **Settings > Alias lists** adds more. A listed name that several works are given, or that
-is another work's own name, decides nothing. Removing a list removes only the names it brought; a list turned off loses
+is another work's own name, decides nothing. A title the library does not hold yet is found by a listed name too, in scans
+and imports of every media type: the name the list says it stands for is searched as well, and the result it means
+(by id, else by name) counts as going by the file's name. An artist's or author's listed other name does the same for
+the maker. A music list limited to one library category does not take part in this identification. Removing a list removes only the names it brought; a list turned off loses
 its names at once. A read that fails keeps the names of the last good one.
 
 ## The list Solarr ships

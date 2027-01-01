@@ -118,3 +118,11 @@ SELECT a.name, a.alias, a.kind FROM list_alias a
 WHERE a.entity = sqlc.arg(entity) AND (a.alias_key = sqlc.arg(key) OR a.name_key = sqlc.arg(key))
   AND (a.builtin = 0 OR NOT EXISTS (SELECT 1 FROM list_alias u WHERE u.entity = a.entity AND u.alias_key = a.alias_key AND u.media_type = a.media_type AND u.builtin = 0))
 LIMIT 200;
+
+-- The works or people a list says a name stands for, whether the library holds them or not.
+-- name: ListListedStandingFor :many
+SELECT DISTINCT a.name, a.provider, a.external_id FROM list_alias a
+WHERE a.entity = sqlc.arg(entity) AND a.alias_key = sqlc.arg(alias_key) AND a.media_type IN (sqlc.arg(media_type), 'any')
+  AND a.category_id IN (0, sqlc.arg(category_id))
+  AND (a.builtin = 0 OR NOT EXISTS (SELECT 1 FROM list_alias u WHERE u.entity = a.entity AND u.alias_key = a.alias_key AND u.media_type = a.media_type AND u.builtin = 0))
+ORDER BY a.name, a.provider, a.external_id LIMIT 20;

@@ -133,6 +133,8 @@ type Resolver struct {
 	Threshold func() float64
 	// Languages are the editions the library prefers, best first (ISO 639-1); nil prefers none.
 	Languages func(categoryID int64) []string
+	// Lists say what a name the library does not hold stands for; nil knows nothing.
+	Lists works.ListedLookup
 	// Searched, when set, answers a title already searched; nil has each match batch keep its own.
 	Searched *SearchMemo
 	// Named keeps what IDENTIFY read of a series it names for ENSURE; nil keeps nothing.
@@ -257,6 +259,7 @@ func (r Resolver) Resolve(ctx context.Context, categoryID int64, ev Evidence) (w
 		r.warn("search", ev.Series, err)
 		return 0, nil, nil, false
 	}
+	found = r.listed(ctx, categoryID, ev, found)
 	var preferred []string
 	if r.Languages != nil {
 		preferred = r.Languages(categoryID)
@@ -331,7 +334,7 @@ func (r Resolver) yearInName(ctx context.Context, categoryID int64, ev Evidence)
 	full := ev
 	full.Series, full.Year, full.SeriesWithYear = ev.SeriesWithYear, 0, ""
 	found, err := r.search(ctx, categoryID, full.Series)
-	if err != nil || !slices.ContainsFunc(found, func(c Candidate) bool { return sameSeriesTitle(c.Title, full.Series) }) {
+	if err != nil || !slices.ContainsFunc(found, func(c Candidate) bool { return c.goesBy(full.Series) }) {
 		return ev
 	}
 	return full
@@ -346,7 +349,7 @@ func yearsAgree(wanted, held int) bool {
 func pick(found []Candidate, ev Evidence, preferred []string) (Candidate, float64, bool) {
 	var same []Candidate
 	for _, candidate := range found {
-		if sameSeriesTitle(candidate.Title, ev.Series) && yearsAgree(ev.Year, candidate.Year) {
+		if candidate.goesBy(ev.Series) && yearsAgree(ev.Year, candidate.Year) {
 			same = append(same, candidate)
 		}
 	}
@@ -420,7 +423,7 @@ func issueOfRun(c Candidate, ev Evidence) bool {
 func pickByIssue(found []Candidate, ev Evidence, preferred []string) (Candidate, bool) {
 	var runs []Candidate
 	for _, candidate := range found {
-		if sameSeriesTitle(candidate.Title, ev.Series) && issueOfRun(candidate, ev) && !edition.Foreign(candidate.Language, ev.Language, preferred) {
+		if candidate.goesBy(ev.Series) && issueOfRun(candidate, ev) && !edition.Foreign(candidate.Language, ev.Language, preferred) {
 			runs = append(runs, candidate)
 		}
 	}
@@ -460,7 +463,7 @@ func severalRuns(same []Candidate) bool {
 func pickOnlyRun(found []Candidate, ev Evidence, preferred []string) (Candidate, float64, bool) {
 	var titled []Candidate
 	for _, candidate := range found {
-		if sameSeriesTitle(candidate.Title, ev.Series) && !edition.Foreign(candidate.Language, ev.Language, preferred) {
+		if candidate.goesBy(ev.Series) && !edition.Foreign(candidate.Language, ev.Language, preferred) {
 			titled = append(titled, candidate)
 		}
 	}
@@ -482,7 +485,7 @@ const lesserSignal = 0.03
 func pickBeyondForeignYear(found, atYear []Candidate, ev Evidence, preferred []string) (Candidate, bool) {
 	var sameTitled []Candidate
 	for _, candidate := range found {
-		if sameSeriesTitle(candidate.Title, ev.Series) {
+		if candidate.goesBy(ev.Series) {
 			sameTitled = append(sameTitled, candidate)
 		}
 	}
@@ -515,6 +518,40 @@ func numbersFit(numbers []int, count int) bool {
 // yearSuffix is the "(1966)" providers append to tell series of one title apart.
 var yearSuffix = regexp.MustCompile(`\s*\((?:19|20)\d\d\)\s*$`)
 
+// listed adds what the alias lists say the series' name stands for: that name's hits, and the name for those it means.
+func (r Resolver) listed(ctx context.Context, categoryID int64, ev Evidence, found []Candidate) []Candidate {
+	standing := works.ListsSay(ctx, r.Lists, MediaType, categoryID, works.ListedWork, ev.Series)
+	// A remembered search answers the same slice to every file.
+	found = slices.Clone(found)
+	for _, name := range standing.Names() {
+		more, err := r.search(ctx, categoryID, name)
+		if err != nil {
+			r.warn("search", name, err)
+		}
+		for _, hit := range more {
+			if !slices.ContainsFunc(found, func(have Candidate) bool { return have.Provider == hit.Provider && have.ID == hit.ID }) {
+				found = append(found, hit)
+			}
+		}
+	}
+	standing.Mark(len(found), func(i int) works.Candidate {
+		ids := maps.Clone(found[i].IDs)
+		if ids == nil {
+			ids = map[string]string{}
+		}
+		ids[found[i].Provider] = found[i].ID
+		return works.Candidate{IDs: ids, Titles: []string{found[i].Title, yearSuffix.ReplaceAllString(found[i].Title, "")}}
+	}, func(i int, said string) {
+		found[i].Known = append(slices.Clone(found[i].Known), said)
+	})
+	return found
+}
+
+// goesBy says the series is called so, by its source or by a list.
+func (c Candidate) goesBy(series string) bool {
+	return sameSeriesTitle(c.Title, series) || slices.ContainsFunc(c.Known, func(known string) bool { return sameName(known, series) })
+}
+
 // sameName is sameTitle with a leading article ignored, which file names drop as often as not.
 func sameName(a, b string) bool {
 	return sameTitle(a, b) || sameTitle(titlekey.Fold(a, titlekey.WordsNoArticle), titlekey.Fold(b, titlekey.WordsNoArticle))
@@ -532,7 +569,7 @@ func scoreOf(c Candidate, ev Evidence, preferred []string) float64 {
 	switch {
 	case sameTitle(c.Title, ev.Series):
 		score = 0.8
-	case sameName(c.Title, ev.Series) || sameTitle(yearSuffix.ReplaceAllString(c.Title, ""), ev.Series):
+	case sameName(c.Title, ev.Series) || sameTitle(yearSuffix.ReplaceAllString(c.Title, ""), ev.Series) || len(c.Known) > 0:
 		score = 0.75
 	case sameSeriesTitle(c.Title, ev.Series):
 		score = 0.6
@@ -592,7 +629,7 @@ func identifications(found []Candidate, ev Evidence, preferred []string) []model
 		}
 		score := scoreOf(candidate, ev, preferred)
 		evidence := model.ExternalID{Title: detail, Date: model.YearDate(candidate.Year)}.Evidence()
-		if ev.Year > 0 && candidate.Year == ev.Year && sameSeriesTitle(candidate.Title, ev.Series) {
+		if ev.Year > 0 && candidate.Year == ev.Year && candidate.goesBy(ev.Series) {
 			evidence = append(evidence, model.MatchEvidence{Kind: model.EvidenceExactTitleYear, Detail: detail})
 		}
 		out = append(out, model.Identification{
@@ -618,7 +655,7 @@ func fitted(found []Candidate, ev Evidence, preferred []string) []model.Identifi
 			if out[index].ExternalID == nil || out[index].ExternalID.Provider != candidate.Provider || out[index].ExternalID.ExternalID != candidate.ID {
 				continue
 			}
-			listing := match.Facts{Titles: []string{candidate.Title, yearSuffix.ReplaceAllString(candidate.Title, "")}}
+			listing := match.Facts{Titles: append([]string{candidate.Title, yearSuffix.ReplaceAllString(candidate.Title, "")}, candidate.Known...)}
 			switch {
 			// A run that had this issue out in the named year does not contradict it.
 			case issueOfRun(candidate, ev):

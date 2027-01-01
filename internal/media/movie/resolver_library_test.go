@@ -219,3 +219,27 @@ func TestAFilmNamedInAnotherLanguageIsFoundByItsOtherTitles(t *testing.T) {
 		t.Errorf("candidates = %+v, want the film at a fit a lead can place", candidates)
 	}
 }
+
+type listedFilm struct{ stands library.Standing }
+
+func (l listedFilm) StandingFor(_ context.Context, _ string, _ int64, _, name string) []library.Standing {
+	if library.AliasKey(name) != library.AliasKey("Examp1e") {
+		return nil
+	}
+	return []library.Standing{l.stands}
+}
+
+// A stylised spelling a list knows places a film the library does not hold, and only the film the row's id names.
+func TestAListedSpellingPlacesAFilmTheLibraryLacks(t *testing.T) {
+	info := parsemovie.Info{Title: "Examp1e", Year: 1998}
+	service, opened := newService(t, fakeTMDB{configured: true, movie: theExample()}, nil)
+	resolver := movie.Resolver{Service: service, Reader: library.NewSeriesReader(opened), DefaultProfileID: 1, Categories: categories{},
+		Lists: listedFilm{library.Standing{Name: "The Example Film", Provider: movie.ProviderTMDB, ExternalID: "9999"}}}
+	if id, external, _ := resolver.Resolve(t.Context(), 5, info, movie.IDs{}); id != 0 || external != nil {
+		t.Fatalf("a namesake was placed: work %d, external %+v", id, external)
+	}
+	resolver.Lists = listedFilm{library.Standing{Name: "The Example Film", Provider: movie.ProviderTMDB, ExternalID: "603"}}
+	if id, _ := resolveAdded(t, resolver, 5, info, movie.IDs{}); id <= 0 {
+		t.Errorf("work = %d, want the film placed", id)
+	}
+}

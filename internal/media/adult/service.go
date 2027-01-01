@@ -467,6 +467,8 @@ type Candidate struct {
 	Rank int
 	// Listed is the scene as its provider listed it, which adding the candidate need not ask for again.
 	Listed Scene
+	// Known are the names of the file that a list says this scene goes by.
+	Known []string
 }
 
 // Query is what a search is for: the words and, when known, the studio and day.

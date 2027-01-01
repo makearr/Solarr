@@ -54,6 +54,8 @@ type Resolver struct {
 	Threshold func() float64
 	// Languages are the editions the library prefers, best first (ISO 639-1); nil prefers none.
 	Languages func(categoryID int64) []string
+	// Lists say what a name the library does not hold stands for; nil knows nothing.
+	Lists works.ListedLookup
 	// TitleOfIDs answers the title the providers give an id; nil asks the service. It exists so a test needs no provider.
 	TitleOfIDs func(ctx context.Context, categoryID int64, ids IDs) (title string, ok bool)
 	// Named keeps what IDENTIFY read of a book it names for ENSURE; nil keeps nothing.
@@ -245,6 +247,7 @@ func (r Resolver) find(ctx context.Context, categoryID int64, info parsebook.Inf
 			return out
 		}
 	}
+	candidates = r.listed(ctx, categoryID, info, candidates)
 	candidates = r.editionsOf(candidates, categoryID, info)
 	out.candidates = candidates
 	out.picked, out.confidence, out.ok = pickCandidate(candidates, info)
@@ -272,6 +275,55 @@ func (r Resolver) find(ctx context.Context, categoryID int64, info parsebook.Inf
 	}
 	return out
 }
+
+// listed adds what the alias lists say the title and the author stand for: those searches' hits, and the names for the
+// books and authors they mean.
+func (r Resolver) listed(ctx context.Context, categoryID int64, info parsebook.Info, found []Candidate) []Candidate {
+	mediaType := r.Service.Format.MediaType
+	titles := works.ListsSay(ctx, r.Lists, mediaType, categoryID, works.ListedWork, nameReadings(info)...)
+	authors := works.ListsSay(ctx, r.Lists, mediaType, categoryID, works.ListedPerson, info.Author)
+	found = slices.Clone(found)
+	search := func(title, author string) {
+		hits, err := r.Service.Search(ctx, categoryID, title, author, searchLimit)
+		if err != nil {
+			r.warn("book lookup failed", title, err)
+		}
+		for _, hit := range hits {
+			if !slices.ContainsFunc(found, func(have Candidate) bool { return have.IDs == hit.IDs }) {
+				found = append(found, hit)
+			}
+		}
+	}
+	for _, title := range titles.Names() {
+		search(title, info.Author)
+	}
+	for _, author := range authors.Names() {
+		search(info.Title, author)
+	}
+	titles.Mark(len(found), func(i int) works.Candidate {
+		return works.Candidate{IDs: r.listedIDs(found[i].IDs), Titles: []string{found[i].Title, trailingEdition.ReplaceAllString(found[i].Title, "")}}
+	}, func(i int, said string) {
+		found[i].Known = append(slices.Clone(found[i].Known), said)
+	})
+	// The folder's name for an author counts as one of the book's, so the author comparisons take it.
+	authors.Mark(len(found), func(i int) works.Candidate {
+		return works.Candidate{Titles: append([]string{found[i].Author}, found[i].CoAuthors...)}
+	}, func(i int, said string) {
+		found[i].CoAuthors = append(slices.Clone(found[i].CoAuthors), said)
+	})
+	return found
+}
+
+// listedIDs are a book's ids by the names a list gives its sources.
+func (r Resolver) listedIDs(ids IDs) map[string]string {
+	return map[string]string{
+		ProviderOpenLibrary: ids.OpenLibrary, ProviderAudible: ids.ASIN, ProviderGoogleBooks: ids.GoogleBooks, ProviderISBN: ids.ISBN,
+		ProviderHardcover: ids.Hardcover, ProviderITunes: ids.ITunes,
+	}
+}
+
+// goesBy are the titles of a book: its source's and the listed ones.
+func (c Candidate) goesBy() []string { return append([]string{c.Title}, c.Known...) }
 
 // editionsOf keeps, of the candidates that are one book (the same title and author) in several languages, the edition the
 // file's own language says, then the library's preferred one; the same rule the comic resolver applies.
@@ -475,7 +527,9 @@ func pickCandidate(candidates []Candidate, info parsebook.Info) (Candidate, floa
 		if rank >= rankedWell && info.Author == "" {
 			break
 		}
-		if wanted[parsebook.CleanTitle(candidate.Title)] || wanted[parsebook.CleanTitle(trailingEdition.ReplaceAllString(candidate.Title, ""))] {
+		if slices.ContainsFunc(candidate.goesBy(), func(title string) bool {
+			return wanted[parsebook.CleanTitle(title)] || wanted[parsebook.CleanTitle(trailingEdition.ReplaceAllString(title, ""))]
+		}) {
 			named = append(named, candidate)
 		}
 	}
@@ -537,6 +591,14 @@ func (c Candidate) namesAuthor(wanted string) bool {
 	return false
 }
 
+// makerOf is the author a book is compared by: the folder's own name for one where a list or the source names it a co-author.
+func (r Resolver) makerOf(c Candidate, info parsebook.Info) string {
+	if slices.Contains(c.CoAuthors, info.Author) {
+		return info.Author
+	}
+	return c.Author
+}
+
 func othersThanFirst(names []string) []string {
 	if len(names) < 2 {
 		return nil
@@ -590,7 +652,7 @@ func (r Resolver) fitted(f found, info parsebook.Info, ids IDs) []model.Identifi
 		if _, externalID := r.Service.Format.CandidateID(candidate.IDs); externalID == "" {
 			continue
 		}
-		out[next].Fit = match.Fit(claim, match.Facts{Titles: []string{candidate.Title, trailingEdition.ReplaceAllString(candidate.Title, "")}, Maker: candidate.Author})
+		out[next].Fit = match.Fit(claim, match.Facts{Titles: append(candidate.goesBy(), trailingEdition.ReplaceAllString(candidate.Title, "")), Maker: r.makerOf(candidate, info)})
 		switch {
 		case f.unbacked:
 			out[next].Fit.Contradiction = "embedded"

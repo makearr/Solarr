@@ -18,6 +18,7 @@ import (
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/jobs"
 	"github.com/makearr/Solarr/internal/media"
+	"github.com/makearr/Solarr/internal/media/works"
 	"github.com/makearr/Solarr/internal/mediaserver"
 	"github.com/makearr/Solarr/internal/metadata/anidb"
 	"github.com/makearr/Solarr/internal/metadata/anilist"
@@ -1193,12 +1194,26 @@ type Candidate struct {
 	Traits media.Traits
 	// Listed are the names an alias list gives a series of this title.
 	Listed []string
+	// Known are the names of the folder that a list says this series goes by.
+	Known []string
 }
 
 // names are every title the series goes by here, the listed ones included.
 func (c Candidate) names() []string {
 	names := append([]string{c.Title, trailingBrackets.ReplaceAllString(c.Title, "")}, c.AltTitles...)
-	return append(names, c.Listed...)
+	return append(append(names, c.Known...), c.Listed...)
+}
+
+// listedAs is what an alias list compares the series with.
+func (c Candidate) listedAs() works.Candidate {
+	ids := map[string]string{}
+	if c.TVDBID > 0 {
+		ids[ProviderTVDB] = strconv.FormatInt(c.TVDBID, 10)
+	}
+	if c.TMDBID > 0 {
+		ids[ProviderTMDB] = strconv.FormatInt(c.TMDBID, 10)
+	}
+	return works.Candidate{IDs: ids, Titles: []string{c.Title, trailingBrackets.ReplaceAllString(c.Title, "")}}
 }
 
 // Search finds series by name (and premiere year, when known) through Skyhook, and through TMDB when a key is stored for shows TheTVDB does not list

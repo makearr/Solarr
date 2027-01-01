@@ -651,6 +651,56 @@ func (q *Queries) ListListedPersonAliases(ctx context.Context, aliasKey string) 
 	return items, nil
 }
 
+const listListedStandingFor = `-- name: ListListedStandingFor :many
+SELECT DISTINCT a.name, a.provider, a.external_id FROM list_alias a
+WHERE a.entity = ?1 AND a.alias_key = ?2 AND a.media_type IN (?3, 'any')
+  AND a.category_id IN (0, ?4)
+  AND (a.builtin = 0 OR NOT EXISTS (SELECT 1 FROM list_alias u WHERE u.entity = a.entity AND u.alias_key = a.alias_key AND u.media_type = a.media_type AND u.builtin = 0))
+ORDER BY a.name, a.provider, a.external_id LIMIT 20
+`
+
+type ListListedStandingForParams struct {
+	Entity     string
+	AliasKey   string
+	MediaType  string
+	CategoryID int64
+}
+
+type ListListedStandingForRow struct {
+	Name       string
+	Provider   string
+	ExternalID string
+}
+
+// The works or people a list says a name stands for, whether the library holds them or not.
+func (q *Queries) ListListedStandingFor(ctx context.Context, arg ListListedStandingForParams) ([]ListListedStandingForRow, error) {
+	rows, err := q.db.QueryContext(ctx, listListedStandingFor,
+		arg.Entity,
+		arg.AliasKey,
+		arg.MediaType,
+		arg.CategoryID,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListListedStandingForRow{}
+	for rows.Next() {
+		var i ListListedStandingForRow
+		if err := rows.Scan(&i.Name, &i.Provider, &i.ExternalID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listNamesByListedAlias = `-- name: ListNamesByListedAlias :many
 SELECT DISTINCT a.name FROM list_alias a
 WHERE a.entity = 'work' AND a.alias_key = ? AND a.media_type = ? AND a.name <> '' AND a.category_id IN (0, ?)

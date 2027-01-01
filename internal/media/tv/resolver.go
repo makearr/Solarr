@@ -19,6 +19,7 @@ import (
 	"github.com/makearr/Solarr/internal/identify/match"
 	"github.com/makearr/Solarr/internal/identify/model"
 	"github.com/makearr/Solarr/internal/identify/parsetv"
+	"github.com/makearr/Solarr/internal/identify/releasename"
 	"github.com/makearr/Solarr/internal/identify/titlekey"
 	"github.com/makearr/Solarr/internal/importing/batch"
 	"github.com/makearr/Solarr/internal/media"
@@ -42,6 +43,8 @@ type Resolver struct {
 	Enrich func(ctx context.Context, workID int64)
 	// Aliases are the names an alias list gives a work of a title; nil knows none.
 	Aliases func(ctx context.Context, mediaType string, categoryID int64, title string) []string
+	// Lists say what a name the library does not hold stands for; nil knows nothing.
+	Lists works.ListedLookup
 	// Locks serialises the folders of one name, so the season directories of a series a scan reads side by side ask
 	// the providers once between them; nil means no serialising.
 	Locks *keyedlock.Locks
@@ -459,6 +462,14 @@ func (c Resolver) search(ctx context.Context, categoryID int64, guess FolderGues
 	if failed == asked {
 		return nil, err
 	}
+	standing := works.ListsSay(ctx, c.Lists, MediaType, categoryID, works.ListedWork, guess.Title).
+		And(guess.Title, releasename.WithoutLanguageTail(guess.Title))
+	for _, name := range standing.Names() {
+		merge(name)
+	}
+	standing.Mark(len(found), func(i int) works.Candidate { return found[i].listedAs() }, func(i int, said string) {
+		found[i].Known = append(found[i].Known, said)
+	})
 	if c.Aliases != nil {
 		for i := range found {
 			found[i].Listed = c.Aliases(ctx, MediaType, categoryID, trailingBrackets.ReplaceAllString(found[i].Title, ""))
@@ -724,7 +735,7 @@ func yearsAgree(candidate Candidate, year int) bool {
 
 // hasTitle reports whether a title of the candidate, with or without TheTVDB's qualifier, is the wanted one.
 func hasTitle(candidate Candidate, want string) bool {
-	for _, title := range append([]string{candidate.Title}, candidate.AltTitles...) {
+	for _, title := range slices.Concat([]string{candidate.Title}, candidate.AltTitles, candidate.Known) {
 		if parsetv.CleanTitle(title) == want || parsetv.CleanTitle(trailingBrackets.ReplaceAllString(title, "")) == want {
 			return true
 		}
@@ -984,7 +995,7 @@ func claimOf(guess FolderGuess) match.Facts {
 
 // listingOf is what a search hit lists of itself.
 func listingOf(candidate Candidate) match.Facts {
-	listing := match.Facts{Titles: append([]string{candidate.Title}, candidate.AltTitles...), Also: candidate.Listed}
+	listing := match.Facts{Titles: slices.Concat([]string{candidate.Title}, candidate.AltTitles, candidate.Known), Also: candidate.Listed}
 	if candidate.Year > 0 {
 		listing.Date = strconv.Itoa(candidate.Year)
 	}

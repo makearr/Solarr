@@ -107,7 +107,7 @@ func (p *process) musicModule() music.Module {
 		Unidentified: library.NewUnidentified(p.library),
 		Attempts:     &attempts,
 		Matcher: music.NewMatcher(music.MatcherConfig{
-			Search: provider, Servers: musicServerAsker{asker: p.localMetadata()}, Albums: p.albumLookup(),
+			Search: p.albumLookup(), Servers: musicServerAsker{asker: p.localMetadata()}, Albums: p.albumLookup(),
 			Fingerprints: p.tool, AcoustID: p.acoustIDLookup(), Tracks: provider, Logger: p.logger,
 			// One identification threshold for scan and import (2026-09-24).
 			Threshold: p.acceptThreshold, Categories: settingsview.Categories{Cache: p.cache}, Recall: p.recall(),
@@ -831,7 +831,7 @@ func (p *process) tvResolver() tv.Resolver {
 	return tv.Resolver{
 		Service: p.tvService(), Reader: library.NewSeriesReader(p.library), Clock: clock.NewSystem(), Logger: p.logger,
 		DefaultProfileID: p.defaultQualityProfileID, Categories: settingsview.Categories{Cache: p.cache}, Threshold: p.acceptThreshold,
-		Locks: p.locksFor("tv"), Enrich: p.enrichAfterAdd("tv"), Aliases: library.NewListAliases(p.library).AliasesOf,
+		Locks: p.locksFor("tv"), Enrich: p.enrichAfterAdd("tv"), Aliases: library.NewListAliases(p.library).AliasesOf, Lists: library.NewListAliases(p.library),
 	}
 }
 
@@ -844,7 +844,7 @@ func (p *process) movieResolver() movie.Resolver {
 	return movie.Resolver{
 		Service: p.movieService(), Reader: library.NewSeriesReader(p.library), Logger: p.logger,
 		DefaultProfileID: p.defaultQualityProfileID, Categories: settingsview.Categories{Cache: p.cache}, Threshold: p.acceptThreshold,
-		Locks: p.locksFor("movie"), Enrich: p.enrichAfterAdd("movie"), Aliases: library.NewListAliases(p.library).AliasesOf,
+		Locks: p.locksFor("movie"), Enrich: p.enrichAfterAdd("movie"), Aliases: library.NewListAliases(p.library).AliasesOf, Lists: library.NewListAliases(p.library),
 	}
 }
 
@@ -858,6 +858,7 @@ func (p *process) bookResolver(format book.Format) book.Resolver {
 		Service: p.bookService(format), Logger: p.logger, DefaultProfileID: p.defaultQualityProfileID,
 		Categories: settingsview.Categories{Cache: p.cache}, Threshold: p.acceptThreshold, Locks: p.locksFor("book"), Enrich: p.enrichAfterAdd(format.MediaType),
 		Languages: p.bookLanguages, Named: book.NewNamedBooks(),
+		Lists: library.NewListAliases(p.library),
 	}
 }
 
@@ -875,6 +876,7 @@ func (p *process) adultResolver() adult.Resolver {
 	return adult.Resolver{
 		Service: p.adultService(), Logger: p.logger, DefaultProfileID: p.defaultQualityProfileID,
 		Categories: settingsview.Categories{Cache: p.cache}, Threshold: p.acceptThreshold, Locks: p.locksFor("adult"), Enrich: p.enrichAfterAdd("adult"), Listed: adult.NewListedScenes(),
+		Lists: library.NewListAliases(p.library),
 	}
 }
 
@@ -980,6 +982,7 @@ func (p *process) comicResolver() comic.Resolver {
 		Service: p.comicService(), Logger: p.logger, Categories: settingsview.Categories{Cache: p.cache}, DefaultProfileID: p.defaultQualityProfileID,
 		Locks: p.locksFor("comic"), Enrich: p.enrichAfterAdd("comic"), Threshold: p.acceptThreshold, Named: comic.NewNamedSeries(),
 		Searched: p.comicSearches(),
+		Lists:    library.NewListAliases(p.library),
 		Languages: func(categoryID int64) []string {
 			category, found := p.cache.Snapshot().Category(categoryID)
 			return settings.LanguageProfileFor(p.cache.Snapshot().DefaultLanguages(), found && category.Kind == "manga").AudioPreferred

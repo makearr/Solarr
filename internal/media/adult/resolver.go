@@ -51,6 +51,8 @@ type Resolver struct {
 	Threshold func() float64
 	// Listed keeps what IDENTIFY read of a scene it names for ENSURE, which then adds it without asking a provider again; nil keeps nothing.
 	Listed *works.PendingAdds[ListedScene]
+	// Lists say what a name the library does not hold stands for; nil knows nothing.
+	Lists works.ListedLookup
 }
 
 var _ batch.WorkAdder = Resolver{}
@@ -137,6 +139,7 @@ func (r Resolver) ResolveKnown(ctx context.Context, categoryID int64, info parse
 		r.warn("scene lookup failed", info.Title, err)
 		return 0, nil, byPhash
 	}
+	candidates = r.listed(ctx, categoryID, info, candidates)
 	// A whole film beside its numbered scenes is a person's call, however well one scene's title fits.
 	film, isFilm := filmOf(candidates, info)
 	if pick, confidence, ok := pickCandidate(candidates, info); !isFilm && ok && model.AcceptsFolderMatch(confidence, r.Threshold) {
@@ -381,7 +384,7 @@ func pickCandidate(candidates []Candidate, info parseadult.Info) (Candidate, flo
 	// A title that only continues the file's ("Title, Scene #01") is a listing of the same scene, but the plain title is it.
 	var onTheDay, plain []Candidate
 	for _, candidate := range candidates {
-		if info.Date == "" || candidate.Date != info.Date || !namesTitle(candidate.Title, info, true) {
+		if info.Date == "" || candidate.Date != info.Date || !candidate.named(info, true) {
 			continue
 		}
 		onTheDay = append(onTheDay, candidate)
@@ -395,7 +398,7 @@ func pickCandidate(candidates []Candidate, info parseadult.Info) (Candidate, flo
 	}
 	// One of the other sort alone is never exact, so no list of it ends the search before the scene itself may be heard of.
 	for _, candidate := range alike {
-		if namesTitle(candidate.Title, info, false) {
+		if candidate.named(info, false) {
 			plain = append(plain, candidate)
 		}
 	}
@@ -416,13 +419,13 @@ func pickCandidate(candidates []Candidate, info parseadult.Info) (Candidate, flo
 		if info.Date != "" && candidate.Date != "" && info.Date != candidate.Date {
 			// A site's date and a file's differ by a day or two across time zones; only an identical title may bridge it,
 			// and not when the studio has the same title on other days: the file's own day is then missing, not off.
-			if siblingDays || !withinDays(info.Date, candidate.Date, dateToleranceDays) || !namesTitle(candidate.Title, info, false) {
+			if siblingDays || !withinDays(info.Date, candidate.Date, dateToleranceDays) || !candidate.named(info, false) {
 				continue
 			}
 			near = true
 		}
 		sameDay := info.Date != "" && info.Date == candidate.Date
-		if namesTitle(candidate.Title, info, sameDay) {
+		if candidate.named(info, sameDay) {
 			named = append(named, candidate)
 			offByDays = offByDays || near
 		}
@@ -735,7 +738,7 @@ func (r Resolver) fitted(candidates []Candidate, info parseadult.Info) []model.I
 		if _, externalID := CandidateID(candidate.IDs); externalID == "" {
 			continue
 		}
-		listing := match.Facts{Titles: []string{candidate.Title}, Date: candidate.Date, Maker: candidate.Studio, Seconds: candidate.DurationSec}
+		listing := match.Facts{Titles: append([]string{candidate.Title}, candidate.Known...), Date: candidate.Date, Maker: candidate.Studio, Seconds: candidate.DurationSec}
 		if listing.Date == "" && candidate.Year > 0 {
 			listing.Date = strconv.Itoa(candidate.Year)
 		}
@@ -863,4 +866,33 @@ func (r Resolver) logPick(info parseadult.Info, candidates []Candidate, reason s
 		slog.String("date", info.Date), slog.String("reason", diagnosis.Reason), slog.Int("days_off", diagnosis.DaysOff),
 		slog.Bool("studio_differs", diagnosis.StudioDiffers), slog.Int("rank", diagnosis.Rank),
 		slog.Int("title_matches", diagnosis.TitleMatches), slog.Int("hits", len(candidates)))
+}
+
+// listed adds what the alias lists say the title stands for: that title's hits, and the name for those it means.
+func (r Resolver) listed(ctx context.Context, categoryID int64, info parseadult.Info, found []Candidate) []Candidate {
+	standing := works.ListsSay(ctx, r.Lists, MediaType, categoryID, works.ListedWork, info.Title)
+	found = slices.Clone(found)
+	for _, name := range standing.Names() {
+		more, err := r.Service.SearchUntil(ctx, categoryID, Query{Title: name, Studio: info.Studio, Date: info.Date, ScenesOnly: !r.wantsFilms(categoryID)}, searchLimit, nil)
+		if err != nil {
+			r.warn("scene lookup failed", name, err)
+		}
+		for _, hit := range more {
+			if !slices.ContainsFunc(found, func(have Candidate) bool { return have.IDs == hit.IDs }) {
+				found = append(found, hit)
+			}
+		}
+	}
+	standing.Mark(len(found), func(i int) works.Candidate {
+		ids := found[i].IDs
+		return works.Candidate{IDs: map[string]string{ProviderStashDB: ids.StashDB, ProviderThePornDB: ids.ThePornDB, ProviderFansDB: ids.FansDB}, Titles: []string{found[i].Title}}
+	}, func(i int, said string) {
+		found[i].Known = append(slices.Clone(found[i].Known), said)
+	})
+	return found
+}
+
+// named says the file's title names the scene, by its source's title or a listed one.
+func (c Candidate) named(info parseadult.Info, sameDay bool) bool {
+	return namesTitle(c.Title, info, sameDay) || slices.ContainsFunc(c.Known, func(known string) bool { return namesTitle(known, info, sameDay) })
 }
