@@ -17152,6 +17152,8 @@ export interface components {
         HuntBudget: {
             /** @description The budget; 0 means automatic searching is off. */
             per_hour: number;
+            /** @description Automatic searching is paused because every download client's queue is at its limit. */
+            queues_full: boolean;
             /** @description Searches spent on recent releases. */
             new_release: number;
             /** @description Searches spent on missing older items. */

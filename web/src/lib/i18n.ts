@@ -1029,6 +1029,7 @@ const catalogue = {
   "searching.splitHelp": "Each run's searches are split over new releases, gaps and upgrades in these proportions (2-2-1 by default); what one kind leaves unused goes to the others.",
   "searching.libraryMayOverride": "A library can follow this or decide for itself in the table below.",
   "searching.spent": "Last hour: {spent} of {budget} searches spent ({fresh} new releases, {gaps} gaps, {upgrades} upgrades).",
+  "searching.queuesFull": "Automatic searching is paused: every download client already has as many downloads as its “Downloads at once” allows. It goes on as soon as one has room. RSS and manual searches still run.",
   "searching.libraries": "Libraries",
   "searching.libraryHelp": "Each library's part in the automatic search. The share is weighed against the other libraries': 2 gets twice as many searches as 1. Inside its part a library splits its searches over new releases, gaps and upgrades; with Use default on it follows the general split and old-missing choice above. What one library cannot use goes to the others, and a library switched off keeps its settings for when it comes back.",
   "searching.shareColumn": "Share",

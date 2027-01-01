@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/makearr/Solarr/cmd/solarr/adapters/monitoring"
 	"github.com/makearr/Solarr/internal/acquiring/judge"
 	"github.com/makearr/Solarr/internal/acquiring/plan"
 	"github.com/makearr/Solarr/internal/acquiring/rss"
@@ -32,7 +33,7 @@ func (p *process) registerPlanJobs(registry *jobs.Registry, executor *jobs.Execu
 		Searchable: func(item library.PlanInput) bool { return plan.SearchedOnItsOwn(item.SatisfactionKind) },
 	}))
 	p.hunt = plan.NewHuntJob(plan.HuntConfig{
-		Hunt: hunt, PerHour: p.searchesPerHour, Search: p.huntSearch,
+		Hunt: hunt, PerHour: p.searchesPerHour, Search: p.huntSearch, QueuesFull: p.downloadQueuesFull,
 		Lane: func(ctx context.Context, share string) context.Context {
 			if share == plan.ShareNewRelease {
 				return httpx.WithPriority(ctx, httpx.PriorityFresh)
@@ -83,6 +84,15 @@ func (p *process) registerPlanJobs(registry *jobs.Registry, executor *jobs.Execu
 		return feed.Run(httpx.WithPriority(ctx, httpx.PriorityFresh), job)
 	})))
 	return nil
+}
+
+// downloadQueuesFull is what holds the hunt: no enabled client takes another automatic send.
+func (p *process) downloadQueuesFull(ctx context.Context) (bool, error) {
+	downloaders, err := p.cache.Downloaders(ctx)
+	if err != nil {
+		return false, err
+	}
+	return monitoring.AllQueuesFull(ctx, downloaders, library.NewAcquisitions(p.library).QueuedOn)
 }
 
 // feedSources lists the media types that take part in the RSS sync, in registration order.
@@ -267,7 +277,11 @@ func (p *process) huntBudget(ctx context.Context) (apiserver.HuntBudgetView, err
 	if err != nil {
 		return apiserver.HuntBudgetView{}, err
 	}
-	return apiserver.HuntBudgetView{PerHour: use.PerHour, NewRelease: use.Spent[plan.ShareNewRelease], Gap: use.Spent[plan.ShareGap], Upgrade: use.Spent[plan.ShareUpgrade]}, nil
+	full, err := p.downloadQueuesFull(ctx)
+	if err != nil {
+		return apiserver.HuntBudgetView{}, err
+	}
+	return apiserver.HuntBudgetView{QueuesFull: full, PerHour: use.PerHour, NewRelease: use.Spent[plan.ShareNewRelease], Gap: use.Spent[plan.ShareGap], Upgrade: use.Spent[plan.ShareUpgrade]}, nil
 }
 
 // kindUnsearched says the library's kind (podcasts, news) is never searched for: the hunt leaves it out.

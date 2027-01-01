@@ -114,3 +114,26 @@ func TestSwitchedOffPeers_WarnOnlyWithFilesStillToCome(t *testing.T) {
 		t.Errorf("checks = %+v, want %+v", got, want)
 	}
 }
+
+// The hunt is held only when no enabled client takes another automatic send.
+func TestAllQueuesFull_OneClientWithRoomKeepsSearching(t *testing.T) {
+	queued := func(_ context.Context, id int64) (int, error) { return int(id), nil }
+	full := settings.Downloader{ID: settings.DefaultMaxQueued, Enabled: true}
+	room := settings.Downloader{ID: settings.DefaultMaxQueued - 1, Enabled: true}
+	off := settings.Downloader{ID: 1}
+	for name, one := range map[string]struct {
+		downloaders []settings.Downloader
+		want        bool
+	}{
+		"no client":                 {nil, false},
+		"none switched on":          {[]settings.Downloader{off}, false},
+		"the one client is full":    {[]settings.Downloader{full, off}, true},
+		"another still has room":    {[]settings.Downloader{full, room}, false},
+		"the full one comes second": {[]settings.Downloader{room, full}, false},
+	} {
+		got, err := AllQueuesFull(t.Context(), one.downloaders, queued)
+		if err != nil || got != one.want {
+			t.Errorf("%s: %t, %v, want %t", name, got, err, one.want)
+		}
+	}
+}

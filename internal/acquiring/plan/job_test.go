@@ -522,3 +522,37 @@ func TestHuntBudgetsTheKindsByTheLibrariesOwnSplit(t *testing.T) {
 		t.Errorf("searches in the upgrading and the missing library = %v, want [2 4]", got)
 	}
 }
+
+// With every download queue full the hunt searches nothing, and stops the run that fills them.
+func TestHuntPausesWhileTheDownloadQueuesAreFull(t *testing.T) {
+	e := newEnv(t)
+	e.perHour = 8
+	for _, title := range []string{"A", "B", "C"} {
+		e.album(t, title, true)
+	}
+	e.planPass(t)
+	room := 0
+	hunt := plan.NewHuntJob(plan.HuntConfig{
+		Hunt: library.NewHunt(e.store), Clock: e.clock, Logger: slog.New(slog.DiscardHandler),
+		PerHour:    func(context.Context) (int, error) { return e.perHour, nil },
+		QueuesFull: func(context.Context) (bool, error) { return len(e.searched) >= room, nil },
+		Search: func(ctx context.Context, itemID int64) (plan.Outcome, error) {
+			e.searched = append(e.searched, itemID)
+			return plan.OutcomeSearched, library.NewDesired(e.store).RecordSearched(ctx, itemID, e.clock.Now().Unix())
+		},
+	})
+	run(t, hunt)
+	if len(e.searched) != 0 {
+		t.Fatalf("searched %d with the queues full, want none", len(e.searched))
+	}
+	room = 2
+	run(t, hunt)
+	if len(e.searched) != 2 {
+		t.Fatalf("searched %d, want the 2 there was room for", len(e.searched))
+	}
+	room = 10
+	run(t, hunt)
+	if len(e.searched) != 3 {
+		t.Fatalf("searched %d in all, want the third once there is room: nothing was put off", len(e.searched))
+	}
+}

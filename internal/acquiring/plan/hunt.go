@@ -60,9 +60,11 @@ type HuntConfig struct {
 	// Search searches one item and sends what it finds, re-checking first that it is still wanted.
 	Search func(ctx context.Context, itemID int64) (Outcome, error)
 	// Lane marks the context a share's searches run under, so outbound requests queue by what the search is for; nil leaves it.
-	Lane   func(ctx context.Context, share string) context.Context
-	Clock  clock.Clock
-	Logger *slog.Logger
+	Lane func(ctx context.Context, share string) context.Context
+	// QueuesFull says no download client has room, so nothing a search found could be sent; nil never pauses.
+	QueuesFull func(ctx context.Context) (bool, error)
+	Clock      clock.Clock
+	Logger     *slog.Logger
 }
 
 // LibraryShare is a library's weight in each kind of search of a run: its share of the total budget spread over its own
@@ -160,6 +162,12 @@ func (j *HuntJob) Run(ctx context.Context, job jobs.Job) error {
 	left := min(perHour-j.spentSince(now.Add(-budgetWindow)), j.perRun(perHour))
 	if left <= 0 {
 		return nil
+	}
+	if full, err := j.queuesFull(ctx); err != nil || full {
+		if full {
+			j.config.Logger.Info("plan: hunt paused: every download queue is at its limit")
+		}
+		return err
 	}
 	libraries := []LibraryShare{{New: 2, Gap: 2, Upgrade: 1}}
 	if j.config.Libraries != nil {
@@ -264,6 +272,17 @@ func exhaustedCount(exhausted []map[int64]bool) int {
 	return count
 }
 
+func (j *HuntJob) queuesFull(ctx context.Context) (bool, error) {
+	if j.config.QueuesFull == nil {
+		return false, nil
+	}
+	full, err := j.config.QueuesFull(ctx)
+	if err != nil {
+		return false, fmt.Errorf("plan: hunt: download queues: %w", err)
+	}
+	return full, nil
+}
+
 // perRun is one run's part of the hourly budget, rounded up so a small budget still searches.
 func (j *HuntJob) perRun(perHour int) int {
 	if j.config.Interval == nil {
@@ -334,6 +353,10 @@ func (j *HuntJob) huntShare(
 		job.Progress.SetTotal(int64(lookedBefore + looked + len(ids)))
 		for _, itemID := range ids {
 			if err := ctx.Err(); err != nil {
+				return searched, looked, err
+			}
+			// The run's own sends fill the queues too.
+			if full, err := j.queuesFull(ctx); err != nil || full {
 				return searched, looked, err
 			}
 			searched += j.huntOne(ctx, itemID, one.name)

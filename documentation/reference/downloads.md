@@ -155,6 +155,10 @@ rest **held**, in its own order, until a download finishes or is removed.
 | **RSS** | a release an RSS sync found for a wanted album | sent anyway, unless **Always send RSS grabs** is off |
 | **Automatic** | Wanted's *Search all*, the search after a failed download, the planner | held |
 
+When every enabled client is full, automatic searching (the hunt) pauses too, since it could send
+nothing: **Settings → Searching**, the bell and the Health page say so, and it goes on once one client
+has room. The RSS sync keeps reading and manual searches work.
+
 Both boxes are on by default (2026-09-29). An interactive pick counts as yours.
 
 ## The order held releases go in

@@ -22143,9 +22143,10 @@ components:
     HuntBudget:
       type: object
       description: The hourly search budget and what the last hour spent of it.
-      required: [per_hour, new_release, gap, upgrade]
+      required: [per_hour, new_release, gap, upgrade, queues_full]
       properties:
         per_hour: { type: integer, description: The budget; 0 means automatic searching is off. }
+        queues_full: { type: boolean, description: Automatic searching is paused because every download client's queue is at its limit. }
         new_release: { type: integer, description: Searches spent on recent releases. }
         gap: { type: integer, description: Searches spent on missing older items. }
         upgrade: { type: integer, description: Searches spent on upgrades. }

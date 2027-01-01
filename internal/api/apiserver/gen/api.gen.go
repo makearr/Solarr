@@ -10724,6 +10724,9 @@ type HuntBudget struct {
 	// PerHour The budget; 0 means automatic searching is off.
 	PerHour int `json:"per_hour"`
 
+	// QueuesFull Automatic searching is paused because every download client's queue is at its limit.
+	QueuesFull bool `json:"queues_full"`
+
 	// Upgrade Searches spent on upgrades.
 	Upgrade int `json:"upgrade"`
 }

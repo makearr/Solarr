@@ -109,6 +109,8 @@ func (s *Server) prioritySettingsView() gen.PrioritySettings {
 // HuntBudgetView is the hourly search budget and what the last hour spent of it, by share.
 type HuntBudgetView struct {
 	PerHour, NewRelease, Gap, Upgrade int
+	// QueuesFull says the hunt is paused because no download client has room.
+	QueuesFull bool
 }
 
 // GetHuntBudget answers where the last hour's searches went.
@@ -126,7 +128,7 @@ func (s *Server) GetHuntBudget(w http.ResponseWriter, r *http.Request) {
 		writeError(w, s.logger, err)
 		return
 	}
-	writeJSON(w, s.logger, http.StatusOK, gen.HuntBudget{PerHour: view.PerHour, NewRelease: view.NewRelease, Gap: view.Gap, Upgrade: view.Upgrade})
+	writeJSON(w, s.logger, http.StatusOK, gen.HuntBudget{QueuesFull: view.QueuesFull, PerHour: view.PerHour, NewRelease: view.NewRelease, Gap: view.Gap, Upgrade: view.Upgrade})
 }
 
 // DownloaderSpeedView is one client's average over the window (F34).

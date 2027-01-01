@@ -260,6 +260,27 @@ func (a SystemHealth) pausedTasks() []apiserver.HealthCheck {
 		"Resume them in the scheduler.", "/settings/scheduler")}
 }
 
+// AllQueuesFull says every enabled client already holds as many of Solarr's downloads as its queue length limit allows,
+// so a search could send nothing.
+func AllQueuesFull(ctx context.Context, downloaders []settings.Downloader, queued func(context.Context, int64) (int, error)) (bool, error) {
+	full := false
+	for _, downloader := range downloaders {
+		if !downloader.Enabled {
+			continue
+		}
+		limit := downloader.Options().MaxQueuedDownloads()
+		if limit <= 0 {
+			return false, nil
+		}
+		held, err := queued(ctx, downloader.ID)
+		if err != nil || held < limit {
+			return false, err
+		}
+		full = true
+	}
+	return full, nil
+}
+
 // fullQueues names the clients whose queue depth holds automatic sends back (ADR-57).
 func (a SystemHealth) fullQueues(ctx context.Context, downloaders []settings.Downloader) []apiserver.HealthCheck {
 	if a.Queued == nil {
@@ -279,6 +300,10 @@ func (a SystemHealth) fullQueues(ctx context.Context, downloaders []settings.Dow
 			"Automatic sends to "+downloader.Name+" are",
 			fmt.Sprintf("%d of Solarr's downloads are in its queue (limit %d)", queued, limit),
 			fmt.Sprintf("They resume when it holds fewer than %d; releases found meanwhile wait.", limit), "/connections/downloaders"))
+	}
+	if full, err := AllQueuesFull(ctx, downloaders, a.Queued); err == nil && full {
+		checks = append(checks, paused("paused_hunt_queues", "Automatic searching is", "every download client has as many downloads as its Downloads at once allows",
+			"It resumes when one has room; RSS and manual searches go on.", "/connections/downloaders"))
 	}
 	return checks
 }

@@ -90,6 +90,7 @@ export function Searching() {
         busy={saveGlobal.isPending}
         onSave={(change) => saveGlobal.mutate(change)}
       />
+      {budget.data?.queues_full && budget.data.per_hour > 0 && <p className="text-sm text-danger">{t("searching.queuesFull")}</p>}
       {budget.data && budget.data.per_hour > 0 && (
         <p className="text-xs text-ink-muted">
           {t("searching.spent", {
