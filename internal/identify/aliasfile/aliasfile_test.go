@@ -17,7 +17,7 @@ func TestReadJSONTakesGoodEntriesAndReportsTheRest(t *testing.T) {
 		{"type":"movie","name":"Harbour Lights"},
 		{"type":"tv","alias":"Lights"},
 		{"type":"tv","entity":"part","name":"Harbour","alias":"Ebb"},
-		{"type":"tv","entity":"label","name":"Harbour","alias":"Ebb"},
+		{"type":"tv","entity":"mood","name":"Harbour","alias":"Ebb"},
 		{"name":"Harbour","alias":"Ebb"},
 		{"type":"tv","name":"Harbour","alias":"Ebb","confidence":2},
 		7,

@@ -85,7 +85,7 @@ CREATE TABLE list_alias (
   list_id     INTEGER NOT NULL,
   category_id INTEGER NOT NULL DEFAULT 0,
   media_type  TEXT    NOT NULL,
-  entity      TEXT    NOT NULL CHECK (entity IN ('work', 'part', 'person')),
+  entity      TEXT    NOT NULL CHECK (entity IN ('work', 'part', 'person', 'studio', 'label', 'publisher', 'network')),
   name        TEXT    NOT NULL DEFAULT '',
   name_key    TEXT    NOT NULL DEFAULT '',
   provider    TEXT    NOT NULL DEFAULT '',
@@ -95,7 +95,9 @@ CREATE TABLE list_alias (
   alias_key   TEXT    NOT NULL,
   language    TEXT    NOT NULL DEFAULT '',
   kind        TEXT    NOT NULL DEFAULT 'alias',
-  confidence  REAL    NOT NULL DEFAULT 1
+  confidence  REAL    NOT NULL DEFAULT 1,
+  -- A row of the list shipped with Solarr, which any other list's word on the same name outranks.
+  builtin     INTEGER NOT NULL DEFAULT 0 CHECK (builtin IN (0, 1))
 );
 CREATE INDEX list_alias_list ON list_alias(list_id);
 CREATE INDEX list_alias_name ON list_alias(media_type, entity, name_key) WHERE name_key <> '';

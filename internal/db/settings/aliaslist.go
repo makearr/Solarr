@@ -18,7 +18,12 @@ const (
 	AliasListFile  = "file"
 	AliasListAniDB = "anidb"
 	AliasListIMDb  = "imdb"
+	// AliasListDefault is the list shipped with Solarr; it can be turned on and off and nothing else.
+	AliasListDefault = "default"
 )
+
+// ErrBuiltinList refuses removing the list shipped with Solarr; turning it off is what takes its names away.
+var ErrBuiltinList = errors.New("settings: the built-in alias list can only be turned on or off")
 
 // minDumpRefreshHours is what the dumps' publishers allow: one download a day.
 const minDumpRefreshHours = 24
@@ -131,11 +136,18 @@ func (c *Cache) CreateAliasList(ctx context.Context, request AliasListRequest) (
 
 // UpdateAliasList replaces what a person set of a list; the next refresh reads it anew.
 func (c *Cache) UpdateAliasList(ctx context.Context, id int64, request AliasListRequest) (AliasList, error) {
-	if problems := validateAliasList(request); len(problems) > 0 {
+	current, err := c.AliasList(ctx, id)
+	if err != nil {
+		return AliasList{}, err
+	}
+	if current.Kind == AliasListDefault {
+		request = AliasListRequest{Name: current.Name, Kind: current.Kind, Location: current.Location, Format: current.Format,
+			CategoryID: current.CategoryID, Enabled: request.Enabled, RefreshHours: current.RefreshHours}
+	} else if problems := validateAliasList(request); len(problems) > 0 {
 		return AliasList{}, problems
 	}
 	var changed int64
-	err := c.writeRows(ctx, func(ctx context.Context, queries *settingsdb.Queries) error {
+	err = c.writeRows(ctx, func(ctx context.Context, queries *settingsdb.Queries) error {
 		var err error
 		changed, err = queries.UpdateAliasList(ctx, settingsdb.UpdateAliasListParams{
 			Name: request.Name, Kind: request.Kind, Location: request.Location, Format: request.Format,
@@ -167,8 +179,15 @@ func (c *Cache) SetAliasListState(ctx context.Context, list AliasList) error {
 
 // DeleteAliasList removes the list; its names are removed by the caller, which holds library.db.
 func (c *Cache) DeleteAliasList(ctx context.Context, id int64) error {
+	current, err := c.AliasList(ctx, id)
+	if err != nil {
+		return err
+	}
+	if current.Kind == AliasListDefault {
+		return ErrBuiltinList
+	}
 	var changed int64
-	err := c.writeRows(ctx, func(ctx context.Context, queries *settingsdb.Queries) error {
+	err = c.writeRows(ctx, func(ctx context.Context, queries *settingsdb.Queries) error {
 		var err error
 		changed, err = queries.DeleteAliasList(ctx, id)
 		return err

@@ -39,6 +39,11 @@ const (
 	EntityWork   = "work"
 	EntityPart   = "part"
 	EntityPerson = "person"
+	// The organisation entities, the same words as organisation kinds.
+	EntityStudio    = "studio"
+	EntityLabel     = "label"
+	EntityPublisher = "publisher"
+	EntityNetwork   = "network"
 )
 
 // The problem codes of a line that was not taken.
@@ -145,7 +150,7 @@ func check(e *Entry) string {
 		return ProblemNoAlias
 	case e.Type == "":
 		return ProblemNoType
-	case !slices.Contains([]string{EntityWork, EntityPart, EntityPerson}, e.Entity):
+	case !slices.Contains([]string{EntityWork, EntityPart, EntityPerson, EntityStudio, EntityLabel, EntityPublisher, EntityNetwork}, e.Entity):
 		return ProblemEntity
 	case e.Name == "" && (e.Provider == "" || e.ID == ""):
 		return ProblemNoName

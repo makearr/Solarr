@@ -20,6 +20,12 @@ const listAliasChunk = 200
 // AliasKey is the form two spellings of one name share in the alias lists.
 func AliasKey(name string) string { return titlekey.Fold(name, titlekey.WordsNoArticle) }
 
+// The kinds of organisation row that name a child of the organisation rather than the organisation itself.
+const (
+	ListedImprint  = "imprint"
+	ListedSublabel = "sublabel"
+)
+
 // ListAlias is one other name a list gives a work, one of its parts or a person.
 type ListAlias struct {
 	MediaType, Entity     string
@@ -28,6 +34,8 @@ type ListAlias struct {
 	PartRef               string
 	Alias, Language, Kind string
 	Confidence            float64
+	// Builtin marks a row of the list shipped with Solarr.
+	Builtin bool
 }
 
 // ListAliases are the rows of the user's alias lists and the title dumps.
@@ -49,7 +57,7 @@ func (l ListAliases) Replace(ctx context.Context, listID, categoryID int64, entr
 				if err := queries.AddListAlias(ctx, librarydb.AddListAliasParams{
 					ListID: listID, CategoryID: categoryID, MediaType: entry.MediaType, Entity: entry.Entity, Name: entry.Name, NameKey: name,
 					Provider: entry.Provider, ExternalID: entry.ExternalID, PartRef: entry.PartRef, Alias: entry.Alias,
-					AliasKey: AliasKey(entry.Alias), Language: entry.Language, Kind: entry.Kind, Confidence: entry.Confidence,
+					AliasKey: AliasKey(entry.Alias), Language: entry.Language, Kind: entry.Kind, Confidence: entry.Confidence, Builtin: boolToInt(entry.Builtin),
 				}); err != nil {
 					return err
 				}

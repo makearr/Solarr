@@ -14888,7 +14888,7 @@ export interface components {
             id: number;
             name: string;
             /** @enum {string} */
-            kind: "url" | "file" | "anidb" | "imdb";
+            kind: "url" | "file" | "anidb" | "imdb" | "default";
             location: string;
             /** @enum {string} */
             format: "json" | "csv";
@@ -14918,7 +14918,7 @@ export interface components {
         AliasListWrite: {
             name: string;
             /** @enum {string} */
-            kind: "url" | "file" | "anidb" | "imdb";
+            kind: "url" | "file" | "anidb" | "imdb" | "default";
             location?: string;
             /** @enum {string} */
             format?: "json" | "csv";

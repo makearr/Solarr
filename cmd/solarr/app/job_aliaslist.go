@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"time"
 
@@ -64,6 +65,17 @@ func (p *process) registerAliasListJob(registry *jobs.Registry, executor *jobs.E
 
 func (p *process) enqueueAliasLists(ctx context.Context) (jobs.EnqueueResult, error) {
 	return aliaslist.Enqueue(ctx, p.queue, 0)
+}
+
+// enqueueShippedAliases queues the built-in list's read when this build ships another one.
+func (p *process) enqueueShippedAliases(ctx context.Context) {
+	id, outdated, err := p.aliasListService().Outdated(ctx)
+	if err == nil && outdated {
+		_, err = aliaslist.Enqueue(ctx, p.queue, id)
+	}
+	if err != nil {
+		p.logger.Warn("built-in alias list not queued", slog.Any("error", err))
+	}
 }
 
 // aliasListAdmin is the alias lists as the API shows them.

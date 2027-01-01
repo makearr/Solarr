@@ -3,6 +3,7 @@ package library
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -37,15 +38,68 @@ func addOrganisationAliases(ctx context.Context, queries *librarydb.Queries, org
 // organisationByAlias is the one organisation of the kind known by the name; a name several share decides nothing.
 func organisationByAlias(ctx context.Context, queries *librarydb.Queries, kind, name string) (int64, bool, error) {
 	ids, err := queries.FindOrganisationsByAlias(ctx, librarydb.FindOrganisationsByAliasParams{Kind: kind, AliasKey: AliasKey(name)})
+	if err != nil {
+		return 0, false, err
+	}
+	if len(ids) == 0 {
+		ids, err = organisationsByListedName(ctx, queries, kind, name)
+	}
 	if err != nil || len(ids) != 1 {
 		return 0, false, err
 	}
 	return ids[0], true, nil
 }
 
+// listedSameNames are what the alias lists call the same organisation. An imprint or sublabel is not the same one: it
+// stands under its parent and is never linked to it.
+func listedSameNames(ctx context.Context, queries *librarydb.Queries, kind, name string) ([]string, error) {
+	key := AliasKey(name)
+	rows, err := queries.ListListedOrganisationNames(ctx, librarydb.ListListedOrganisationNamesParams{Entity: kind, Key: key})
+	if err != nil {
+		return nil, err
+	}
+	var names []string
+	for _, row := range rows {
+		if row.Kind == ListedImprint || row.Kind == ListedSublabel {
+			continue
+		}
+		other := row.Name
+		if AliasKey(row.Alias) != key {
+			other = row.Alias
+		}
+		if AliasKey(other) != key && !slices.ContainsFunc(names, func(have string) bool { return AliasKey(have) == AliasKey(other) }) {
+			names = append(names, other)
+		}
+	}
+	return names, nil
+}
+
+func organisationsByListedName(ctx context.Context, queries *librarydb.Queries, kind, name string) ([]int64, error) {
+	names, err := listedSameNames(ctx, queries, kind, name)
+	if err != nil {
+		return nil, err
+	}
+	var ids []int64
+	for _, other := range names {
+		found, err := queries.FindOrganisationByName(ctx, librarydb.FindOrganisationByNameParams{Kind: kind, Name: other})
+		switch {
+		case errors.Is(err, sql.ErrNoRows):
+		case err != nil:
+			return nil, err
+		case !slices.Contains(ids, found.ID):
+			ids = append(ids, found.ID)
+		}
+	}
+	return ids, nil
+}
+
 // StudioAlsoKnownAs is the one studio known by the name beside its own, "" when none or several are.
 func (r SeriesReader) StudioAlsoKnownAs(ctx context.Context, name string) (string, error) {
-	names, err := librarydb.New(r.store.Read()).FindOrganisationNamesByAlias(ctx, librarydb.FindOrganisationNamesByAliasParams{Kind: "studio", AliasKey: AliasKey(name)})
+	queries := librarydb.New(r.store.Read())
+	names, err := queries.FindOrganisationNamesByAlias(ctx, librarydb.FindOrganisationNamesByAliasParams{Kind: "studio", AliasKey: AliasKey(name)})
+	if err == nil && len(names) == 0 {
+		names, err = listedSameNames(ctx, queries, "studio", name)
+	}
 	if err != nil {
 		return "", fmt.Errorf("library: studio also known as: %w", err)
 	}

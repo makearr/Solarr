@@ -2642,6 +2642,8 @@ const catalogue = {
   "aliases.needAddress": "Give an http or https address.",
   "aliases.needPath": "Give the full path of the file, starting with /.",
   "aliases.needHours": "Give a number of hours, at least 24 for a published dump.",
+  "aliases.kind.default": "Built in",
+  "aliases.help.default": "The names Solarr ships with, updated with Solarr. Any list of your own that names the same thing wins over it.",
   "aliases.kind.url": "Address",
   "aliases.kind.file": "File",
   "aliases.kind.anidb": "AniDB titles",

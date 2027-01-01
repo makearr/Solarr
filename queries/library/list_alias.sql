@@ -1,6 +1,6 @@
 -- name: AddListAlias :exec
-INSERT INTO list_alias (list_id, category_id, media_type, entity, name, name_key, provider, external_id, part_ref, alias, alias_key, language, kind, confidence)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+INSERT INTO list_alias (list_id, category_id, media_type, entity, name, name_key, provider, external_id, part_ref, alias, alias_key, language, kind, confidence, builtin)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 -- name: DeleteListAliasChunk :execrows
 DELETE FROM list_alias WHERE id IN (SELECT a.id FROM list_alias a WHERE a.list_id = sqlc.arg(list_id) LIMIT sqlc.arg(chunk));
@@ -16,12 +16,14 @@ JOIN work_external_id x ON x.provider = a.provider AND x.external_id = a.externa
 JOIN work w ON w.id = x.work_id
 WHERE a.provider <> '' AND a.entity = 'work' AND a.media_type = sqlc.arg(media_type) AND w.media_type = a.media_type
   AND a.category_id IN (0, sqlc.arg(category_id))
-  AND EXISTS (SELECT 1 FROM desired_item d WHERE d.work_id = w.id AND d.category_id = sqlc.arg(category_id));
+  AND EXISTS (SELECT 1 FROM desired_item d WHERE d.work_id = w.id AND d.category_id = sqlc.arg(category_id))
+  AND (a.builtin = 0 OR NOT EXISTS (SELECT 1 FROM list_alias u WHERE u.entity = a.entity AND u.alias_key = a.alias_key AND u.media_type = a.media_type AND u.builtin = 0));
 
 -- name: ListTitlesByListedName :many
-SELECT name_key, alias FROM list_alias
-WHERE media_type = sqlc.arg(media_type) AND entity = 'work' AND name_key <> '' AND category_id IN (0, sqlc.arg(category_id))
-  AND name_key IN (SELECT value FROM json_each(sqlc.arg(name_keys)));
+SELECT a.name_key, a.alias FROM list_alias a
+WHERE a.media_type = sqlc.arg(media_type) AND a.entity = 'work' AND a.name_key <> '' AND a.category_id IN (0, sqlc.arg(category_id))
+  AND a.name_key IN (SELECT value FROM json_each(sqlc.arg(name_keys)))
+  AND (a.builtin = 0 OR NOT EXISTS (SELECT 1 FROM list_alias u WHERE u.entity = a.entity AND u.alias_key = a.alias_key AND u.media_type = a.media_type AND u.builtin = 0));
 
 -- name: ListListedAliasesByID :many
 SELECT a.entity, a.part_ref, a.alias
@@ -29,19 +31,22 @@ FROM work_external_id x
 JOIN list_alias a ON a.provider = x.provider AND a.external_id = x.external_id
 JOIN work w ON w.id = x.work_id
 WHERE x.work_id = sqlc.arg(work_id) AND a.provider <> '' AND a.media_type = w.media_type AND a.entity <> 'person'
-  AND (a.category_id = 0 OR EXISTS (SELECT 1 FROM desired_item d WHERE d.work_id = w.id AND d.category_id = a.category_id));
+  AND (a.category_id = 0 OR EXISTS (SELECT 1 FROM desired_item d WHERE d.work_id = w.id AND d.category_id = a.category_id))
+  AND (a.builtin = 0 OR NOT EXISTS (SELECT 1 FROM list_alias u WHERE u.entity = a.entity AND u.alias_key = a.alias_key AND u.media_type = a.media_type AND u.builtin = 0));
 
 -- name: ListListedAliasesByName :many
 SELECT a.entity, a.part_ref, a.alias
 FROM work w
 JOIN list_alias a ON a.media_type = w.media_type AND a.name_key = sqlc.arg(name_key)
 WHERE w.id = sqlc.arg(work_id) AND a.name_key <> '' AND a.entity IN ('work', 'part')
-  AND (a.category_id = 0 OR EXISTS (SELECT 1 FROM desired_item d WHERE d.work_id = w.id AND d.category_id = a.category_id));
+  AND (a.category_id = 0 OR EXISTS (SELECT 1 FROM desired_item d WHERE d.work_id = w.id AND d.category_id = a.category_id))
+  AND (a.builtin = 0 OR NOT EXISTS (SELECT 1 FROM list_alias u WHERE u.entity = a.entity AND u.alias_key = a.alias_key AND u.media_type = a.media_type AND u.builtin = 0));
 
 -- The people a list says go by a name, by their id or by the name the list knows them by.
 -- name: ListListedPersonAliases :many
-SELECT name, provider, external_id FROM list_alias
-WHERE entity = 'person' AND alias_key = sqlc.arg(alias_key);
+SELECT a.name, a.provider, a.external_id FROM list_alias a
+WHERE a.entity = 'person' AND a.alias_key = sqlc.arg(alias_key)
+  AND (a.builtin = 0 OR NOT EXISTS (SELECT 1 FROM list_alias u WHERE u.entity = a.entity AND u.alias_key = a.alias_key AND u.media_type = a.media_type AND u.builtin = 0));
 
 -- name: FindIdentifiedPeopleByExternalID :many
 SELECT x.person_id FROM person_external_id x WHERE x.provider = ? AND x.external_id = ? AND x.provider NOT LIKE 'local:%' LIMIT 2;
@@ -82,9 +87,10 @@ WHERE f.field = sqlc.arg(field) AND ((f.work_id > sqlc.arg(after_work)) OR (f.wo
 ORDER BY f.work_id, f.provider LIMIT sqlc.arg(page);
 
 -- name: ListNamesByListedAlias :many
-SELECT DISTINCT name FROM list_alias
-WHERE entity = 'work' AND alias_key = ? AND media_type = ? AND name <> '' AND category_id IN (0, ?)
-ORDER BY name LIMIT 3;
+SELECT DISTINCT a.name FROM list_alias a
+WHERE a.entity = 'work' AND a.alias_key = ? AND a.media_type = ? AND a.name <> '' AND a.category_id IN (0, ?)
+  AND (a.builtin = 0 OR NOT EXISTS (SELECT 1 FROM list_alias u WHERE u.entity = a.entity AND u.alias_key = a.alias_key AND u.media_type = a.media_type AND u.builtin = 0))
+ORDER BY a.name LIMIT 3;
 
 -- Every title of the works of a type, what a mistyped search term is compared with.
 -- name: ListTitlePageOfType :many
@@ -93,12 +99,21 @@ WHERE w.media_type = sqlc.arg(media_type) AND t.id > sqlc.arg(after_id)
 ORDER BY t.id LIMIT sqlc.arg(page);
 
 -- name: ListListedNamePage :many
-SELECT id, name, alias FROM list_alias
-WHERE media_type = sqlc.arg(media_type) AND entity = 'work' AND category_id IN (0, sqlc.arg(category_id)) AND id > sqlc.arg(after_id)
-ORDER BY id LIMIT sqlc.arg(page);
+SELECT a.id, a.name, a.alias FROM list_alias a
+WHERE a.media_type = sqlc.arg(media_type) AND a.entity = 'work' AND a.category_id IN (0, sqlc.arg(category_id)) AND a.id > sqlc.arg(after_id)
+  AND (a.builtin = 0 OR NOT EXISTS (SELECT 1 FROM list_alias u WHERE u.entity = a.entity AND u.alias_key = a.alias_key AND u.media_type = a.media_type AND u.builtin = 0))
+ORDER BY a.id LIMIT sqlc.arg(page);
 
 -- What the lists call a work of this name, whether the library holds it or not.
 -- name: ListListedAliasesOfName :many
-SELECT DISTINCT alias FROM list_alias
-WHERE media_type = sqlc.arg(media_type) AND entity = 'work' AND name_key = sqlc.arg(name_key) AND name_key <> '' AND category_id IN (0, sqlc.arg(category_id))
-ORDER BY alias LIMIT 500;
+SELECT DISTINCT a.alias FROM list_alias a
+WHERE a.media_type = sqlc.arg(media_type) AND a.entity = 'work' AND a.name_key = sqlc.arg(name_key) AND a.name_key <> '' AND a.category_id IN (0, sqlc.arg(category_id))
+  AND (a.builtin = 0 OR NOT EXISTS (SELECT 1 FROM list_alias u WHERE u.entity = a.entity AND u.alias_key = a.alias_key AND u.media_type = a.media_type AND u.builtin = 0))
+ORDER BY a.alias LIMIT 500;
+
+-- The other names organisations of a kind go by in the lists, either way round.
+-- name: ListListedOrganisationNames :many
+SELECT a.name, a.alias, a.kind FROM list_alias a
+WHERE a.entity = sqlc.arg(entity) AND (a.alias_key = sqlc.arg(key) OR a.name_key = sqlc.arg(key))
+  AND (a.builtin = 0 OR NOT EXISTS (SELECT 1 FROM list_alias u WHERE u.entity = a.entity AND u.alias_key = a.alias_key AND u.media_type = a.media_type AND u.builtin = 0))
+LIMIT 200;

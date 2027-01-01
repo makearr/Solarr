@@ -794,6 +794,7 @@ func (p *process) startJobs(ctx context.Context) error {
 			return err
 		}
 	}
+	p.enqueueShippedAliases(ctx)
 	p.dispatcher = jobs.NewDispatcher(queue, wall, executor, jobs.DispatcherConfig{
 		ShutdownGrace: p.config.Workers.ShutdownGrace.AsDuration(),
 		Pressure:      func() float64 { return p.timings.rec.Load(measure.Disk) },

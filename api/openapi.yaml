@@ -19721,7 +19721,7 @@ components:
       properties:
         id: { type: integer, format: int64 }
         name: { type: string }
-        kind: { type: string, enum: [url, file, anidb, imdb] }
+        kind: { type: string, enum: [url, file, anidb, imdb, default] }
         location: { type: string }
         format: { type: string, enum: [json, csv] }
         category_id: { type: integer, format: int64, description: The library the names apply to; 0 is every library. }
@@ -19746,7 +19746,7 @@ components:
       required: [name, kind]
       properties:
         name: { type: string }
-        kind: { type: string, enum: [url, file, anidb, imdb] }
+        kind: { type: string, enum: [url, file, anidb, imdb, default] }
         location: { type: string }
         format: { type: string, enum: [json, csv] }
         category_id: { type: integer, format: int64 }

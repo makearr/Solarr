@@ -1214,6 +1214,8 @@ type Querier interface {
 	// What the lists call a work of this name, whether the library holds it or not.
 	ListListedAliasesOfName(ctx context.Context, arg ListListedAliasesOfNameParams) ([]string, error)
 	ListListedNamePage(ctx context.Context, arg ListListedNamePageParams) ([]ListListedNamePageRow, error)
+	// The other names organisations of a kind go by in the lists, either way round.
+	ListListedOrganisationNames(ctx context.Context, arg ListListedOrganisationNamesParams) ([]ListListedOrganisationNamesRow, error)
 	// The people a list says go by a name, by their id or by the name the list knows them by.
 	ListListedPersonAliases(ctx context.Context, aliasKey string) ([]ListListedPersonAliasesRow, error)
 	// Every live path of a work's files, with how each was placed.

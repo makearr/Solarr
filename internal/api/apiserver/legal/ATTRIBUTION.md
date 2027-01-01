@@ -213,6 +213,16 @@ When code is incorporated, record it as:
   own shape (the closing words, a zero-padded number, "Comics -").
 - Files: `internal/identify/parsecomic/`.
 
+### Comic publisher names and imprints — from Issuarr and Comicarr (GPL-3.0)
+
+- Source: `github.com/issuarr/issuarr`, commit b34fcd0, `data/imprints.json`; `github.com/frankieramirez/comicarr`,
+  commit 9d855a6, `comicarr/app/search/_release_title.py`.
+- Taken: which imprint belongs to which publisher, and the short and long forms of publisher names.
+- Changed: written as rows of Solarr's alias list format; an imprint given to two publishers is left out.
+- Files: `internal/service/aliaslist/default.csv`.
+
+The other titles in that file are from Wikidata (CC0-1.0).
+
 ### Volume and chapter words — from Kapowarr and Kavita (GPL-3.0)
 
 - Source: `github.com/Casvt/Kapowarr`, commit c191dda, `base/file_extraction.py`; `github.com/Kareadita/Kavita`,

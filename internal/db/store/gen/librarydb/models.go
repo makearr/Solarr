@@ -741,6 +741,7 @@ type ListAlias struct {
 	Language   string
 	Kind       string
 	Confidence float64
+	Builtin    int64
 }
 
 type LiveLibraryPath struct {

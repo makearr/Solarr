@@ -25,6 +25,11 @@ export function startsEnabled(kind: string, chosen: boolean | undefined): boolea
   return chosen ?? (kind === "url" || kind === "file");
 }
 
+/** The list shipped with Solarr stands first; the others keep the order the server gives. */
+export function builtInFirst<T extends { kind: string }>(lists: T[]): T[] {
+  return [...lists].sort((a, b) => Number(b.kind === "default") - Number(a.kind === "default"));
+}
+
 /** What stops a list from being saved, as message keys. */
 export function aliasProblems(form: AliasForm): string[] {
   const problems: string[] = [];
@@ -51,8 +56,13 @@ export function AliasLists() {
     mutationFn: (id: number) => ok(api.POST("/alias-lists/{id}/refresh", { params: { path: { id } } })),
     onSuccess: changed,
   });
+  const turn = useMutation({
+    mutationFn: (list: AliasList) =>
+      ok(api.PUT("/alias-lists/{id}", { params: { path: { id: list.id } }, body: { name: list.name, kind: list.kind, enabled: !list.enabled } })),
+    onSuccess: changed,
+  });
   const open = (value: string | undefined) => void navigate({ to: "/settings/alias-lists", search: (old) => ({ ...old, edit: value }) as never });
-  const editing = edit === "new" ? "new" : lists.data?.find((list) => String(list.id) === edit);
+  const editing = edit === "new" ? "new" : lists.data?.find((list) => list.kind !== "default" && String(list.id) === edit);
 
   return (
     <div className="page-body flex h-full flex-col gap-3 overflow-y-auto">
@@ -65,7 +75,7 @@ export function AliasLists() {
         <p className="rounded-lg border border-border-subtle bg-surface p-3 text-sm text-ink-muted">{t("aliases.none")}</p>
       )}
       <ul className="flex flex-col gap-2">
-        {lists.data?.map((list) => (
+        {builtInFirst(lists.data ?? []).map((list) => (
           <li key={list.id} className="flex flex-col gap-1 rounded-lg border border-border-subtle bg-surface p-3">
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-medium">{list.name}</span>
@@ -74,15 +84,25 @@ export function AliasLists() {
               <span className="truncate font-mono text-xs text-ink-muted">{list.location}</span>
               <span className="ml-auto flex items-center gap-2">
                 <Button onClick={() => refresh.mutate(list.id)} disabled={!list.enabled || refresh.isPending}>{t("aliases.readNow")}</Button>
-                <Button onClick={() => open(String(list.id))}>{t("aliases.edit")}</Button>
-                <RemoveButton
-                  aria-label={t("aliases.removeLabel", { name: list.name })}
-                  confirm={{ title: t("aliases.removeTitle"), body: t("aliases.removeBody", { name: list.name }) }}
-                  onClick={() => remove.mutate(list.id)}
-                  disabled={remove.isPending}
-                />
+                {list.kind === "default" ? (
+                  <label className="flex items-center gap-2 text-sm">
+                    <input type="checkbox" checked={list.enabled} onChange={() => turn.mutate(list)} disabled={turn.isPending} />
+                    {t("aliases.enabled")}
+                  </label>
+                ) : (
+                  <>
+                    <Button onClick={() => open(String(list.id))}>{t("aliases.edit")}</Button>
+                    <RemoveButton
+                      aria-label={t("aliases.removeLabel", { name: list.name })}
+                      confirm={{ title: t("aliases.removeTitle"), body: t("aliases.removeBody", { name: list.name }) }}
+                      onClick={() => remove.mutate(list.id)}
+                      disabled={remove.isPending}
+                    />
+                  </>
+                )}
               </span>
             </div>
+            {list.kind === "default" && <p className="text-xs text-ink-muted">{t("aliases.help.default")}</p>}
             <Outcome list={list} />
           </li>
         ))}

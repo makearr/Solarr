@@ -1,0 +1,528 @@
+type,entity,name,provider,id,part,alias,language,kind,confidence,source,licence
+comic,publisher,Archie Comics,,,,Archie Action,,imprint,,issuarr data/imprints.json b34fcd0,GPL-3.0
+comic,publisher,Archie Comics,,,,Archie Adventure Series,,imprint,,issuarr data/imprints.json b34fcd0,GPL-3.0
+comic,publisher,Archie Comics,,,,Archie Horror,,imprint,,issuarr data/imprints.json b34fcd0,GPL-3.0
+comic,publisher,Archie Comics,,,,Dark Circle Comics,,imprint,,issuarr data/imprints.json b34fcd0,GPL-3.0
+comic,publisher,Archie Comics,,,,Mighty Comics,,imprint,,issuarr data/imprints.json b34fcd0,GPL-3.0
+comic,publisher,Archie Comics,,,,Radio Comics,,imprint,,issuarr data/imprints.json b34fcd0,GPL-3.0
+comic,publisher,Archie Comics,,,,Red Circle Comics,,imprint,,issuarr data/imprints.json b34fcd0,GPL-3.0
+comic,publisher,Archie Comics,,,,Stan Lee Comics,,imprint,,issuarr data/imprints.json b34fcd0,GPL-3.0
+comic,publisher,BOOM! Studios,,,,Boom,,alias,,comicarr app/search/_release_title.py; Solarr parsecomic,GPL-3.0
+comic,publisher,Dark Horse Comics,,,,Comics Greatest World,,imprint,,issuarr data/imprints.json b34fcd0,GPL-3.0
+comic,publisher,Dark Horse Comics,,,,Dark Horse,,alias,,comicarr app/search/_release_title.py; Solarr parsecomic,GPL-3.0
+comic,publisher,Dark Horse Comics,,,,Dark Horse Digital,,imprint,,issuarr data/imprints.json b34fcd0,GPL-3.0
+comic,publisher,Dark Horse Comics,,,,Dark Horse Heroes,,imprint,,issuarr data/imprints.json b34fcd0,GPL-3.0
+comic,publisher,Dark Horse Comics,,,,Dark Horse Manga,,imprint,,issuarr data/imprints.json b34fcd0,GPL-3.0
+comic,publisher,Dark Horse Comics,,,,Kitchen Sink Books,,imprint,,issuarr data/imprints.json b34fcd0,GPL-3.0
+comic,publisher,Dark Horse Comics,,,,Legend,,imprint,,issuarr data/imprints.json b34fcd0,GPL-3.0
+comic,publisher,Dark Horse Comics,,,,Maverick,,imprint,,issuarr data/imprints.json b34fcd0,GPL-3.0
+comic,publisher,Dark Horse Comics,,,,Project Black Sky,,imprint,,issuarr data/imprints.json b34fcd0,GPL-3.0
+comic,publisher,Dark Horse Comics,,,,Rocket Comics,,imprint,,issuarr data/imprints.json b34fcd0,GPL-3.0
+comic,publisher,DC Comics,,,,All Star DC Comics,,imprint,,issuarr data/imprints.json b34fcd0,GPL-3.0
+comic,publisher,DC Comics,,,,Black Label,,imprint,,issuarr data/imprints.json b34fcd0,GPL-3.0
+comic,publisher,DC Comics,,,,CMX,,imprint,,issuarr data/imprints.json b34fcd0,GPL-3.0
+comic,publisher,DC Comics,,,,DC,,alias,,comicarr app/search/_release_title.py; Solarr parsecomic,GPL-3.0
+comic,publisher,DC Comics,,,,DC Archives Edition,,imprint,,issuarr data/imprints.json b34fcd0,GPL-3.0
+comic,publisher,DC Comics,,,,DC Black Label,,imprint,,issuarr data/imprints.json b34fcd0,GPL-3.0
+comic,publisher,DC Comics,,,,DC Focus,,imprint,,issuarr data/imprints.json b34fcd0,GPL-3.0
+comic,publisher,DC Comics,,,,DC Ink,,imprint,,issuarr data/imprints.json b34fcd0,GPL-3.0
+comic,publisher,DC Comics,,,,DC Zoom,,imprint,,issuarr data/imprints.json b34fcd0,GPL-3.0
+comic,publisher,DC Comics,,,,Earth One,,imprint,,issuarr data/imprints.json b34fcd0,GPL-3.0
+comic,publisher,DC Comics,,,,Edge,,imprint,,issuarr data/imprints.json b34fcd0,GPL-3.0
+comic,publisher,DC Comics,,,,Elseworlds,,imprint,,issuarr data/imprints.json b34fcd0,GPL-3.0
+comic,publisher,DC Comics,,,,First Wave,,imprint,,issuarr data/imprints.json b34fcd0,GPL-3.0
+comic,publisher,DC Comics,,,,Hanna-Barbera Beyond,,imprint,,issuarr data/imprints.json b34fcd0,GPL-3.0
+comic,publisher,DC Comics,,,,Helix,,imprint,,issuarr data/imprints.json b34fcd0,GPL-3.0
+comic,publisher,DC Comics,,,,Hill House Comics,,imprint,,issuarr data/imprints.json b34fcd0,GPL-3.0
+comic,publisher,DC Comics,,,,Impact Comics,,imprint,,issuarr data/imprints.json b34fcd0,GPL-3.0
+comic,publisher,DC Comics,,,,Johnny DC,,imprint,,issuarr data/imprints.json b34fcd0,GPL-3.0
+comic,publisher,DC Comics,,,,Milestone Comics,,imprint,,issuarr data/imprints.json b34fcd0,GPL-3.0
+comic,publisher,DC Comics,,,,Minx,,imprint,,issuarr data/imprints.json b34fcd0,GPL-3.0
+comic,publisher,DC Comics,,,,Paradox Press,,imprint,,issuarr data/imprints.json b34fcd0,GPL-3.0
+comic,publisher,DC Comics,,,,Piranha Press,,imprint,,issuarr data/imprints.json b34fcd0,GPL-3.0
+comic,publisher,DC Comics,,,,Red Circle,,imprint,,issuarr data/imprints.json b34fcd0,GPL-3.0
+comic,publisher,DC Comics,,,,Sandman Universe,,imprint,,issuarr data/imprints.json b34fcd0,GPL-3.0
+comic,publisher,DC Comics,,,,Tangent Comics,,imprint,,issuarr data/imprints.json b34fcd0,GPL-3.0
+comic,publisher,DC Comics,,,,The New Age of Heroes,,imprint,,issuarr data/imprints.json b34fcd0,GPL-3.0
+comic,publisher,DC Comics,,,,TSR,,imprint,,issuarr data/imprints.json b34fcd0,GPL-3.0
+comic,publisher,DC Comics,,,,Vertigo,,imprint,,issuarr data/imprints.json b34fcd0,GPL-3.0
+comic,publisher,DC Comics,,,,WildStorm Signature,,imprint,,issuarr data/imprints.json b34fcd0,GPL-3.0
+comic,publisher,DC Comics,,,,Wonder Comics,,imprint,,issuarr data/imprints.json b34fcd0,GPL-3.0
+comic,publisher,DC Comics,,,,Young Animal,,imprint,,issuarr data/imprints.json b34fcd0,GPL-3.0
+comic,publisher,DC Comics,,,,Zuda Comics,,imprint,,issuarr data/imprints.json b34fcd0,GPL-3.0
+comic,publisher,Dynamite Entertainment,,,,Dynamite,,alias,,comicarr app/search/_release_title.py; Solarr parsecomic,GPL-3.0
+comic,publisher,IDW Publishing,,,,IDW,,alias,,comicarr app/search/_release_title.py; Solarr parsecomic,GPL-3.0
+comic,publisher,Image Comics,,,,Avalon Studios,,imprint,,issuarr data/imprints.json b34fcd0,GPL-3.0
+comic,publisher,Image Comics,,,,Desperado Publishing,,imprint,,issuarr data/imprints.json b34fcd0,GPL-3.0
+comic,publisher,Image Comics,,,,Extreme Studios,,imprint,,issuarr data/imprints.json b34fcd0,GPL-3.0
+comic,publisher,Image Comics,,,,Gorilla Comics,,imprint,,issuarr data/imprints.json b34fcd0,GPL-3.0
+comic,publisher,Image Comics,,,,Highbrow Entertainment,,imprint,,issuarr data/imprints.json b34fcd0,GPL-3.0
+comic,publisher,Image Comics,,,,Image,,alias,,comicarr app/search/_release_title.py; Solarr parsecomic,GPL-3.0
+comic,publisher,Image Comics,,,,Shadowline,,imprint,,issuarr data/imprints.json b34fcd0,GPL-3.0
+comic,publisher,Image Comics,,,,Skybound Entertainment,,imprint,,issuarr data/imprints.json b34fcd0,GPL-3.0
+comic,publisher,Image Comics,,,,Todd McFarlane Productions,,imprint,,issuarr data/imprints.json b34fcd0,GPL-3.0
+comic,publisher,Image Comics,,,,Top Cow Productions,,imprint,,issuarr data/imprints.json b34fcd0,GPL-3.0
+comic,publisher,Kodansha,,,,Kodansha Comics,,alias,,comicarr app/search/_release_title.py; Solarr parsecomic,GPL-3.0
+comic,publisher,Kodansha,,,,Kodansha USA,,alias,,comicarr app/search/_release_title.py; Solarr parsecomic,GPL-3.0
+comic,publisher,Malibu Comics,,,,Adventure Publications,,imprint,,issuarr data/imprints.json b34fcd0,GPL-3.0
+comic,publisher,Malibu Comics,,,,Aircel Comics,,imprint,,issuarr data/imprints.json b34fcd0,GPL-3.0
+comic,publisher,Malibu Comics,,,,Bravura,,imprint,,issuarr data/imprints.json b34fcd0,GPL-3.0
+comic,publisher,Malibu Comics,,,,Eternity Comics,,imprint,,issuarr data/imprints.json b34fcd0,GPL-3.0
+comic,publisher,Malibu Comics,,,,Genesis,,imprint,,issuarr data/imprints.json b34fcd0,GPL-3.0
+comic,publisher,Malibu Comics,,,,Rock-It-Comix,,imprint,,issuarr data/imprints.json b34fcd0,GPL-3.0
+comic,publisher,Malibu Comics,,,,Ultraverse,,imprint,,issuarr data/imprints.json b34fcd0,GPL-3.0
+comic,publisher,Marvel,,,,CrossGen,,imprint,,issuarr data/imprints.json b34fcd0,GPL-3.0
+comic,publisher,Marvel,,,,Disney Kingdoms,,imprint,,issuarr data/imprints.json b34fcd0,GPL-3.0
+comic,publisher,Marvel,,,,Epic Comics,,imprint,,issuarr data/imprints.json b34fcd0,GPL-3.0
+comic,publisher,Marvel,,,,Icon Comics,,imprint,,issuarr data/imprints.json b34fcd0,GPL-3.0
+comic,publisher,Marvel,,,,Infinite Comics,,imprint,,issuarr data/imprints.json b34fcd0,GPL-3.0
+comic,publisher,Marvel,,,,Malibu Comics,,imprint,,issuarr data/imprints.json b34fcd0,GPL-3.0
+comic,publisher,Marvel,,,,Marvel 2099,,imprint,,issuarr data/imprints.json b34fcd0,GPL-3.0
+comic,publisher,Marvel,,,,Marvel Absurd,,imprint,,issuarr data/imprints.json b34fcd0,GPL-3.0
+comic,publisher,Marvel,,,,Marvel Adventures,,imprint,,issuarr data/imprints.json b34fcd0,GPL-3.0
+comic,publisher,Marvel,,,,Marvel Age,,imprint,,issuarr data/imprints.json b34fcd0,GPL-3.0
+comic,publisher,Marvel,,,,Marvel Comics,,alias,,comicarr app/search/_release_title.py; Solarr parsecomic,GPL-3.0
+comic,publisher,Marvel,,,,Marvel Edge,,imprint,,issuarr data/imprints.json b34fcd0,GPL-3.0
+comic,publisher,Marvel,,,,Marvel Illustrated,,imprint,,issuarr data/imprints.json b34fcd0,GPL-3.0
+comic,publisher,Marvel,,,,Marvel Knights,,imprint,,issuarr data/imprints.json b34fcd0,GPL-3.0
+comic,publisher,Marvel,,,,Marvel Mangaverse,,imprint,,issuarr data/imprints.json b34fcd0,GPL-3.0
+comic,publisher,Marvel,,,,Marvel Music,,imprint,,issuarr data/imprints.json b34fcd0,GPL-3.0
+comic,publisher,Marvel,,,,Marvel Next,,imprint,,issuarr data/imprints.json b34fcd0,GPL-3.0
+comic,publisher,Marvel,,,,Marvel Noir,,imprint,,issuarr data/imprints.json b34fcd0,GPL-3.0
+comic,publisher,Marvel,,,,Marvel UK,,imprint,,issuarr data/imprints.json b34fcd0,GPL-3.0
+comic,publisher,Marvel,,,,MAX,,imprint,,issuarr data/imprints.json b34fcd0,GPL-3.0
+comic,publisher,Marvel,,,,MC2,,imprint,,issuarr data/imprints.json b34fcd0,GPL-3.0
+comic,publisher,Marvel,,,,New Universe,,imprint,,issuarr data/imprints.json b34fcd0,GPL-3.0
+comic,publisher,Marvel,,,,Paramount Comics,,imprint,,issuarr data/imprints.json b34fcd0,GPL-3.0
+comic,publisher,Marvel,,,,Razorline,,imprint,,issuarr data/imprints.json b34fcd0,GPL-3.0
+comic,publisher,Marvel,,,,Star Comics,,imprint,,issuarr data/imprints.json b34fcd0,GPL-3.0
+comic,publisher,Marvel,,,,Timely Comics,,imprint,,issuarr data/imprints.json b34fcd0,GPL-3.0
+comic,publisher,Marvel,,,,Tsunami,,imprint,,issuarr data/imprints.json b34fcd0,GPL-3.0
+comic,publisher,Marvel,,,,Ultimate Comics,,imprint,,issuarr data/imprints.json b34fcd0,GPL-3.0
+comic,publisher,Oni Press,,,,Oni,,alias,,comicarr app/search/_release_title.py; Solarr parsecomic,GPL-3.0
+comic,publisher,Seven Seas Entertainment,,,,Seven Seas,,alias,,comicarr app/search/_release_title.py; Solarr parsecomic,GPL-3.0
+comic,publisher,Titan Comics,,,,Titan,,alias,,comicarr app/search/_release_title.py; Solarr parsecomic,GPL-3.0
+comic,publisher,Valiant Entertainment,,,,Valiant,,alias,,comicarr app/search/_release_title.py; Solarr parsecomic,GPL-3.0
+comic,publisher,VIZ Media,,,,Viz,,alias,,comicarr app/search/_release_title.py; Solarr parsecomic,GPL-3.0
+comic,work,20th Century Boys,comicvine,113680,,Naoki Urasawa's 20th Century Boys,,alias,0.9,wikidata:Q91458,CC0-1.0
+comic,work,20th Century Boys,comicvine,34961,,Naoki Urasawa's 20th Century Boys,,alias,0.9,wikidata:Q91458,CC0-1.0
+comic,work,20th Century Boys,comicvine,47558,,Naoki Urasawa's 20th Century Boys,,alias,0.9,wikidata:Q91458,CC0-1.0
+comic,work,20th Century Boys,comicvine,113680,,Nijuu Seiki Shounen,,alias,0.9,wikidata:Q91458,CC0-1.0
+comic,work,20th Century Boys,comicvine,34961,,Nijuu Seiki Shounen,,alias,0.9,wikidata:Q91458,CC0-1.0
+comic,work,20th Century Boys,comicvine,47558,,Nijuu Seiki Shounen,,alias,0.9,wikidata:Q91458,CC0-1.0
+comic,work,20th Century Boys,comicvine,113680,,Nijū Seiki Shōnen,,alias,0.9,wikidata:Q91458,CC0-1.0
+comic,work,20th Century Boys,comicvine,34961,,Nijū Seiki Shōnen,,alias,0.9,wikidata:Q91458,CC0-1.0
+comic,work,20th Century Boys,comicvine,47558,,Nijū Seiki Shōnen,,alias,0.9,wikidata:Q91458,CC0-1.0
+comic,work,A Condition Called Love,comicvine,125430,,Hananoi-kun to Koi no Yamai,,alias,0.9,wikidata:Q102244022,CC0-1.0
+comic,work,A Condition Called Love,comicvine,146323,,Hananoi-kun to Koi no Yamai,,alias,0.9,wikidata:Q102244022,CC0-1.0
+comic,work,A Sign of Affection,comicvine,126127,,Yubisaki to Renren,,alias,0.9,wikidata:Q107197531,CC0-1.0
+comic,work,A Sign of Affection,comicvine,148954,,Yubisaki to Renren,,alias,0.9,wikidata:Q107197531,CC0-1.0
+comic,work,A Silent Voice,comicvine,82194,,Koe no Katachi,,alias,0.9,wikidata:Q11611205,CC0-1.0
+comic,work,A Silent Voice,comicvine,97607,,Koe no Katachi,,alias,0.9,wikidata:Q11611205,CC0-1.0
+comic,work,A Silent Voice,comicvine,82194,,The Shape of Voice,,alias,0.9,wikidata:Q11611205,CC0-1.0
+comic,work,A Silent Voice,comicvine,97607,,The Shape of Voice,,alias,0.9,wikidata:Q11611205,CC0-1.0
+comic,work,Alice in Borderland,comicvine,97349,,Imawa no Kuni no Alice,,alias,0.9,wikidata:Q11377464,CC0-1.0
+comic,work,Aria,comicvine,29198,,Aria: The Masterpiece,,alias,0.9,wikidata:Q91802,CC0-1.0
+comic,work,Aria,comicvine,50090,,Aria: The Masterpiece,,alias,0.9,wikidata:Q91802,CC0-1.0
+comic,work,Armed Girl's Machiavellism,comicvine,96835,,Busou Shoujo Machiavellianism,,alias,0.9,wikidata:Q24708088,CC0-1.0
+comic,work,Armed Girl's Machiavellism,comicvine,96835,,Busou Shoujo Machiavellism,,alias,0.9,wikidata:Q24708088,CC0-1.0
+comic,work,Armed Girl's Machiavellism,comicvine,96835,,Busō Shōjo Machiavellianism,,alias,0.9,wikidata:Q24708088,CC0-1.0
+comic,work,Armed Girl's Machiavellism,comicvine,96835,,Busō Shōjo Machiavellism,,alias,0.9,wikidata:Q24708088,CC0-1.0
+comic,work,Ashita no Joe,comicvine,161841,,Ashita no Joe: Fighting for Tomorrow,,alias,0.9,wikidata:Q697000,CC0-1.0
+comic,work,Ashita no Joe,comicvine,90187,,Ashita no Joe: Fighting for Tomorrow,,alias,0.9,wikidata:Q697000,CC0-1.0
+comic,work,Ashita no Joe,comicvine,161841,,Tomorrow's Joe,,alias,0.9,wikidata:Q697000,CC0-1.0
+comic,work,Ashita no Joe,comicvine,90187,,Tomorrow's Joe,,alias,0.9,wikidata:Q697000,CC0-1.0
+comic,work,Attack on Titan,comicvine,49866,,Shingeki no Kyojin,,alias,0.9,wikidata:Q586025,CC0-1.0
+comic,work,Attack on Titan,comicvine,71291,,Shingeki no Kyojin,,alias,0.9,wikidata:Q586025,CC0-1.0
+comic,work,Attack on Titan: Junior High,comicvine,72288,,Shingeki! Kyojin Chuugakkou,,alias,0.9,wikidata:Q20856829,CC0-1.0
+comic,work,Attack on Titan: Junior High,comicvine,76221,,Shingeki! Kyojin Chuugakkou,,alias,0.9,wikidata:Q20856829,CC0-1.0
+comic,work,Attack on Titan: Junior High,comicvine,72288,,Shingeki! Kyojin Chūgakkō,,alias,0.9,wikidata:Q20856829,CC0-1.0
+comic,work,Attack on Titan: Junior High,comicvine,76221,,Shingeki! Kyojin Chūgakkō,,alias,0.9,wikidata:Q20856829,CC0-1.0
+comic,work,Attack on Titan: No Regrets,comicvine,106657,,Attack on Titan: Birth of Levi,,alias,0.9,wikidata:Q24037178,CC0-1.0
+comic,work,Attack on Titan: No Regrets,comicvine,75157,,Attack on Titan: Birth of Levi,,alias,0.9,wikidata:Q24037178,CC0-1.0
+comic,work,Attack on Titan: No Regrets,comicvine,99571,,Attack on Titan: Birth of Levi,,alias,0.9,wikidata:Q24037178,CC0-1.0
+comic,work,Attack on Titan: No Regrets,comicvine,106657,,Attack on Titan: Kuinaki Sentaku,,alias,0.9,wikidata:Q24037178,CC0-1.0
+comic,work,Attack on Titan: No Regrets,comicvine,75157,,Attack on Titan: Kuinaki Sentaku,,alias,0.9,wikidata:Q24037178,CC0-1.0
+comic,work,Attack on Titan: No Regrets,comicvine,99571,,Attack on Titan: Kuinaki Sentaku,,alias,0.9,wikidata:Q24037178,CC0-1.0
+comic,work,Battle Tendency,comicvine,81452,,JoJo Part 2,,alias,0.9,wikidata:Q763781,CC0-1.0
+comic,work,Battle Tendency,comicvine,81452,,JoJo's Bizarre Adventure Part 2,,alias,0.9,wikidata:Q763781,CC0-1.0
+comic,work,Blue Box,comicvine,138033,,Ao no Hako,,alias,0.9,wikidata:Q106447820,CC0-1.0
+comic,work,Blue Box,comicvine,146031,,Ao no Hako,,alias,0.9,wikidata:Q106447820,CC0-1.0
+comic,work,Blue Exorcist,comicvine,42100,,Ao no Exorcist,,alias,0.9,wikidata:Q495919,CC0-1.0
+comic,work,Blue Exorcist,comicvine,42100,,Ao no Futsumashi,,alias,0.9,wikidata:Q495919,CC0-1.0
+comic,work,Case Closed,comicvine,50667,,Detective Conan,,alias,0.9,wikidata:Q3853685,CC0-1.0
+comic,work,Case Closed,comicvine,50667,,Meitantei Conan,,alias,0.9,wikidata:Q3853685,CC0-1.0
+comic,work,Cells at Work! Code Black,comicvine,111906,,Cells at Work [BLACK],,alias,0.9,wikidata:Q58352503,CC0-1.0
+comic,work,Cipher Academy,comicvine,148841,,Angō Gakuen no Iroha,,alias,0.9,wikidata:Q117019310,CC0-1.0
+comic,work,DC vs. Marvel,comicvine,18011,,DC Versus Marvel,,alias,0.9,wikidata:Q2165049,CC0-1.0
+comic,work,DC vs. Marvel,comicvine,18011,,Marvel Versus DC,,alias,0.9,wikidata:Q2165049,CC0-1.0
+comic,work,DC vs. Marvel,comicvine,18011,,Marvel vs. DC,,alias,0.9,wikidata:Q2165049,CC0-1.0
+comic,work,Delicious in Dungeon,comicvine,101582,,Dungeon Meshi,,alias,0.9,wikidata:Q20016948,CC0-1.0
+comic,work,Delicious in Dungeon,comicvine,80243,,Dungeon Meshi,,alias,0.9,wikidata:Q20016948,CC0-1.0
+comic,work,Demon Slayer: Kimetsu no Yaiba,comicvine,90821,,Demon Slayer,,alias,0.9,wikidata:Q24862683,CC0-1.0
+comic,work,Demon Slayer: Kimetsu no Yaiba,comicvine,90821,,Kimetsu no Yaiba,,alias,0.9,wikidata:Q24862683,CC0-1.0
+comic,work,Dessert,comicvine,105464,,Dezāto,,alias,0.9,wikidata:Q73121,CC0-1.0
+comic,work,Detective Conan: The Culprit Hanzawa,comicvine,142759,,Detective Conan: Hannin no Hanzawa-san,,alias,0.9,wikidata:Q97220908,CC0-1.0
+comic,work,Detective Conan: The Culprit Hanzawa,comicvine,142759,,Detective Conan: Hanzawa the Criminal,,alias,0.9,wikidata:Q97220908,CC0-1.0
+comic,work,Detective Conan: The Culprit Hanzawa,comicvine,142759,,Hanzawa the Criminal,,alias,0.9,wikidata:Q97220908,CC0-1.0
+comic,work,Detective Conan: The Culprit Hanzawa,comicvine,142759,,The Culprit Hanzawa,,alias,0.9,wikidata:Q97220908,CC0-1.0
+comic,work,Detective Conan: Wild Police Story,comicvine,142758,,Wild Police Story,,alias,0.9,wikidata:Q104181129,CC0-1.0
+comic,work,Detective Conan: Zero's Tea Time,comicvine,113331,,Case Closed: Zero's Tea Time,,alias,0.9,wikidata:Q64797224,CC0-1.0
+comic,work,Detective Conan: Zero's Tea Time,comicvine,113331,,Meitantei Conan: Zero no Tea Time,,alias,0.9,wikidata:Q64797224,CC0-1.0
+comic,work,Detective Conan: Zero's Tea Time,comicvine,113331,,Zero's Tea Time,,alias,0.9,wikidata:Q64797224,CC0-1.0
+comic,work,Diamond Is Unbreakable,comicvine,118820,,Diamond Is Not Crash,,alias,0.9,wikidata:Q3026116,CC0-1.0
+comic,work,Diamond Is Unbreakable,comicvine,118820,,JoJo Part 4,,alias,0.9,wikidata:Q3026116,CC0-1.0
+comic,work,Diamond Is Unbreakable,comicvine,118820,,JoJo's Bizarre Adventure Part 4,,alias,0.9,wikidata:Q3026116,CC0-1.0
+comic,work,"Don't Toy With Me, Miss Nagatoro",comicvine,111351,,"Don't Mess with Me, Nagatoro",,alias,0.9,wikidata:Q55075088,CC0-1.0
+comic,work,"Don't Toy With Me, Miss Nagatoro",comicvine,122895,,"Don't Mess with Me, Nagatoro",,alias,0.9,wikidata:Q55075088,CC0-1.0
+comic,work,"Don't Toy With Me, Miss Nagatoro",comicvine,111351,,"Ijiranaide, Nagatoro-san",,alias,0.9,wikidata:Q55075088,CC0-1.0
+comic,work,"Don't Toy With Me, Miss Nagatoro",comicvine,122895,,"Ijiranaide, Nagatoro-san",,alias,0.9,wikidata:Q55075088,CC0-1.0
+comic,work,"Don't Toy With Me, Miss Nagatoro",comicvine,111351,,"Please don't bully me, Nagatoro",,alias,0.9,wikidata:Q55075088,CC0-1.0
+comic,work,"Don't Toy With Me, Miss Nagatoro",comicvine,122895,,"Please don't bully me, Nagatoro",,alias,0.9,wikidata:Q55075088,CC0-1.0
+comic,work,Donald Duck,comicvine,2090,,Donald Duck and Friends,,alias,0.9,wikidata:Q3036011,CC0-1.0
+comic,work,Donald Duck,comicvine,2090,,Donald Duck Four Color,,alias,0.9,wikidata:Q3036011,CC0-1.0
+comic,work,Downfall,comicvine,125094,,Reiraku,,alias,0.9,wikidata:Q48751004,CC0-1.0
+comic,work,Dr. Ramune: Mysterious Disease Specialist,comicvine,132056,,Kai Byoui Ramune,,alias,0.9,wikidata:Q98928496,CC0-1.0
+comic,work,Dr. Ramune: Mysterious Disease Specialist,comicvine,132056,,Kaibyōi Ramune,,alias,0.9,wikidata:Q98928496,CC0-1.0
+comic,work,Drifting Dragons,comicvine,106659,,Kuutei Dragons,,alias,0.9,wikidata:Q62072669,CC0-1.0
+comic,work,Drifting Dragons,comicvine,106659,,Kūtei Dragons,,alias,0.9,wikidata:Q62072669,CC0-1.0
+comic,work,Drops of God,comicvine,121962,,Kami no Shizuku,,alias,0.9,wikidata:Q706714,CC0-1.0
+comic,work,Drops of God,comicvine,61717,,Kami no Shizuku,,alias,0.9,wikidata:Q706714,CC0-1.0
+comic,work,Fire Force,comicvine,92228,,En'en no Shōbōtai,,alias,0.9,wikidata:Q24636973,CC0-1.0
+comic,work,Fire Force,comicvine,95557,,En'en no Shōbōtai,,alias,0.9,wikidata:Q24636973,CC0-1.0
+comic,work,Fire Force,comicvine,92228,,Enen no Shouboutai,,alias,0.9,wikidata:Q24636973,CC0-1.0
+comic,work,Fire Force,comicvine,95557,,Enen no Shouboutai,,alias,0.9,wikidata:Q24636973,CC0-1.0
+comic,work,Four Knights of the Apocalypse,comicvine,135534,,Mokushiroku no Yonkishi,,alias,0.9,wikidata:Q106130495,CC0-1.0
+comic,work,Four Knights of the Apocalypse,comicvine,146819,,Mokushiroku no Yonkishi,,alias,0.9,wikidata:Q106130495,CC0-1.0
+comic,work,Four Knights of the Apocalypse,comicvine,135534,,The Seven Deadly Sins: Four Knights of the Apocalypse,,alias,0.9,wikidata:Q106130495,CC0-1.0
+comic,work,Four Knights of the Apocalypse,comicvine,146819,,The Seven Deadly Sins: Four Knights of the Apocalypse,,alias,0.9,wikidata:Q106130495,CC0-1.0
+comic,work,Frieren,comicvine,130685,,Frieren at the Funeral,,alias,0.9,wikidata:Q98642652,CC0-1.0
+comic,work,Frieren,comicvine,140167,,Frieren at the Funeral,,alias,0.9,wikidata:Q98642652,CC0-1.0
+comic,work,Frieren,comicvine,130685,,Frieren: Beyond Journey's End,,alias,0.9,wikidata:Q98642652,CC0-1.0
+comic,work,Frieren,comicvine,140167,,Frieren: Beyond Journey's End,,alias,0.9,wikidata:Q98642652,CC0-1.0
+comic,work,Frieren,comicvine,130685,,Soso no Frieren,,alias,0.9,wikidata:Q98642652,CC0-1.0
+comic,work,Frieren,comicvine,140167,,Soso no Frieren,,alias,0.9,wikidata:Q98642652,CC0-1.0
+comic,work,Frieren,comicvine,130685,,Sousou no Frieren,,alias,0.9,wikidata:Q98642652,CC0-1.0
+comic,work,Frieren,comicvine,140167,,Sousou no Frieren,,alias,0.9,wikidata:Q98642652,CC0-1.0
+comic,work,Fruits Basket,comicvine,23253,,Furuba,,alias,0.9,wikidata:Q216204,CC0-1.0
+comic,work,Fruits Basket,comicvine,50833,,Furuba,,alias,0.9,wikidata:Q216204,CC0-1.0
+comic,work,Fruits Basket,comicvine,91726,,Furuba,,alias,0.9,wikidata:Q216204,CC0-1.0
+comic,work,Fullmetal Alchemist,comicvine,110483,,Alchemist of Steel,,alias,0.9,wikidata:Q189562,CC0-1.0
+comic,work,Fullmetal Alchemist,comicvine,20515,,Alchemist of Steel,,alias,0.9,wikidata:Q189562,CC0-1.0
+comic,work,Fullmetal Alchemist,comicvine,50835,,Alchemist of Steel,,alias,0.9,wikidata:Q189562,CC0-1.0
+comic,work,Fullmetal Alchemist,comicvine,110483,,Hagane no Renkinjutsushi,,alias,0.9,wikidata:Q189562,CC0-1.0
+comic,work,Fullmetal Alchemist,comicvine,20515,,Hagane no Renkinjutsushi,,alias,0.9,wikidata:Q189562,CC0-1.0
+comic,work,Fullmetal Alchemist,comicvine,50835,,Hagane no Renkinjutsushi,,alias,0.9,wikidata:Q189562,CC0-1.0
+comic,work,Fullmetal Alchemist,comicvine,110483,,HagaRen,,alias,0.9,wikidata:Q189562,CC0-1.0
+comic,work,Fullmetal Alchemist,comicvine,20515,,HagaRen,,alias,0.9,wikidata:Q189562,CC0-1.0
+comic,work,Fullmetal Alchemist,comicvine,50835,,HagaRen,,alias,0.9,wikidata:Q189562,CC0-1.0
+comic,work,Girls' Last Tour,comicvine,101585,,Shoujo Shuumatsu Ryokou,,alias,0.9,wikidata:Q36489734,CC0-1.0
+comic,work,Girls' Last Tour,comicvine,99595,,Shoujo Shuumatsu Ryokou,,alias,0.9,wikidata:Q36489734,CC0-1.0
+comic,work,Girls' Last Tour,comicvine,101585,,Shōjo Shūmatsu Ryokō,,alias,0.9,wikidata:Q36489734,CC0-1.0
+comic,work,Girls' Last Tour,comicvine,99595,,Shōjo Shūmatsu Ryokō,,alias,0.9,wikidata:Q36489734,CC0-1.0
+comic,work,"Go for It, Nakamura!",comicvine,111795,,Do Your Best! Nakamura-kun!!,,alias,0.9,wikidata:Q73641223,CC0-1.0
+comic,work,"Go for It, Nakamura!",comicvine,111795,,Ganbare! Nakamura-kun!!,,alias,0.9,wikidata:Q73641223,CC0-1.0
+comic,work,"Go with the Clouds, North-by-Northwest",comicvine,105115,,Hokuhokusei ni Kumo to Yuke,,alias,0.9,wikidata:Q106093823,CC0-1.0
+comic,work,Go! Go! Loser Ranger!,comicvine,146053,,Ranger Reject,,alias,0.9,wikidata:Q107284197,CC0-1.0
+comic,work,Go! Go! Loser Ranger!,comicvine,146053,,Sentai Daishikkaku,,alias,0.9,wikidata:Q107284197,CC0-1.0
+comic,work,Golden Wind,comicvine,138024,,JoJo Part 5,,alias,0.9,wikidata:Q2558642,CC0-1.0
+comic,work,Golden Wind,comicvine,138024,,JoJo's Bizarre Adventure Part 5,,alias,0.9,wikidata:Q2558642,CC0-1.0
+comic,work,Golden Wind,comicvine,138024,,JoJo's Bizarre Adventure: Vento Aureo,,alias,0.9,wikidata:Q2558642,CC0-1.0
+comic,work,Golden Wind,comicvine,138024,,Ogon no Kaze,,alias,0.9,wikidata:Q2558642,CC0-1.0
+comic,work,Golden Wind,comicvine,138024,,Ougon no Kaze,,alias,0.9,wikidata:Q2558642,CC0-1.0
+comic,work,Golden Wind,comicvine,138024,,Vento Aureo,,alias,0.9,wikidata:Q2558642,CC0-1.0
+comic,work,"Goodbye, Eri",comicvine,145231,,Sayonara Eri,,alias,0.9,wikidata:Q111631438,CC0-1.0
+comic,work,Goodnight Punpun,comicvine,103713,,Oyasumi Punpun,,alias,0.9,wikidata:Q2910245,CC0-1.0
+comic,work,Goodnight Punpun,comicvine,88927,,Oyasumi Punpun,,alias,0.9,wikidata:Q2910245,CC0-1.0
+comic,work,Grand Blue Dreaming,comicvine,104286,,Grand Blue,,alias,0.9,wikidata:Q20044054,CC0-1.0
+comic,work,Grand Blue Dreaming,comicvine,96341,,Grand Blue,,alias,0.9,wikidata:Q20044054,CC0-1.0
+comic,work,Great Teacher Onizuka,comicvine,104231,,GTO: Great Teacher Onizuka,,alias,0.9,wikidata:Q457981,CC0-1.0
+comic,work,Great Teacher Onizuka,comicvine,32732,,GTO: Great Teacher Onizuka,,alias,0.9,wikidata:Q457981,CC0-1.0
+comic,work,Great Teacher Onizuka,comicvine,51477,,GTO: Great Teacher Onizuka,,alias,0.9,wikidata:Q457981,CC0-1.0
+comic,work,Gushing over Magical Girls,comicvine,145071,,"I admire magical girls, and...",,alias,0.9,wikidata:Q97277551,CC0-1.0
+comic,work,Gushing over Magical Girls,comicvine,156003,,"I admire magical girls, and...",,alias,0.9,wikidata:Q97277551,CC0-1.0
+comic,work,Gushing over Magical Girls,comicvine,145071,,Looking up to Magical Girls,,alias,0.9,wikidata:Q97277551,CC0-1.0
+comic,work,Gushing over Magical Girls,comicvine,156003,,Looking up to Magical Girls,,alias,0.9,wikidata:Q97277551,CC0-1.0
+comic,work,Gushing over Magical Girls,comicvine,145071,,MahoAko,,alias,0.9,wikidata:Q97277551,CC0-1.0
+comic,work,Gushing over Magical Girls,comicvine,156003,,MahoAko,,alias,0.9,wikidata:Q97277551,CC0-1.0
+comic,work,Gushing over Magical Girls,comicvine,145071,,Mahou Shoujo ni Akogarete,,alias,0.9,wikidata:Q97277551,CC0-1.0
+comic,work,Gushing over Magical Girls,comicvine,156003,,Mahou Shoujo ni Akogarete,,alias,0.9,wikidata:Q97277551,CC0-1.0
+comic,work,Gushing over Magical Girls,comicvine,145071,,Mahō Shōjo ni Akogarete,,alias,0.9,wikidata:Q97277551,CC0-1.0
+comic,work,Gushing over Magical Girls,comicvine,156003,,Mahō Shōjo ni Akogarete,,alias,0.9,wikidata:Q97277551,CC0-1.0
+comic,work,Haikyu!!,comicvine,54789,,Haikyuu,,alias,0.9,wikidata:Q326642,CC0-1.0
+comic,work,Haikyu!!,comicvine,92005,,Haikyuu,,alias,0.9,wikidata:Q326642,CC0-1.0
+comic,work,Hakumei and Mikochi,comicvine,81014,,Hakumei to Mikochi,,alias,0.9,wikidata:Q11326305,CC0-1.0
+comic,work,Hakumei and Mikochi,comicvine,81014,,Tiny Little Life in the Woods,,alias,0.9,wikidata:Q11326305,CC0-1.0
+comic,work,Handyman Saitou in Another World,comicvine,151527,,"Benriya Saitō-san, Isekai ni Iku",,alias,0.9,wikidata:Q86738564,CC0-1.0
+comic,work,Handyman Saitou in Another World,comicvine,151527,,Handyman Saitō in Another World,,alias,0.9,wikidata:Q86738564,CC0-1.0
+comic,work,Hellblazer,comicvine,4008,,"John Constantine, Hellblazer",,alias,0.9,wikidata:Q1035139,CC0-1.0
+comic,work,Honeko Akabane's Bodyguards,comicvine,162319,,Akabane Honeko no Bodyguard,,alias,0.9,wikidata:Q124421712,CC0-1.0
+comic,work,How Heavy Are the Dumbbells You Lift?,comicvine,97091,,Dumbbell Nan-Kilo Moteru?,,alias,0.9,wikidata:Q28688911,CC0-1.0
+comic,work,Hunter × Hunter,comicvine,30751,,Hunter x Hunter,,alias,0.9,wikidata:Q696071,CC0-1.0
+comic,work,Hunter × Hunter,comicvine,45109,,Hunter x Hunter,,alias,0.9,wikidata:Q696071,CC0-1.0
+comic,work,I'm Standing on a Million Lives,comicvine,94587,,100-Man no Inochi no Ue ni Ore wa Tatteiru,,alias,0.9,wikidata:Q87084084,CC0-1.0
+comic,work,In the Clear Moonlit Dusk,comicvine,140425,,Uruwashi no Yoi no Tsuki,,alias,0.9,wikidata:Q107007043,CC0-1.0
+comic,work,Inside Mari,comicvine,115553,,Boku wa Mari no Naka,,alias,0.9,wikidata:Q17218026,CC0-1.0
+comic,work,Inside Mari,comicvine,80215,,Boku wa Mari no Naka,,alias,0.9,wikidata:Q17218026,CC0-1.0
+comic,work,IS,comicvine,34235,,IS - Otoko Demo Onna Demo Nai Sei,,alias,0.9,wikidata:Q1188422,CC0-1.0
+comic,work,IS,comicvine,34235,,IS = Inter sexual,,alias,0.9,wikidata:Q1188422,CC0-1.0
+comic,work,JLA/Avengers,comicvine,10941,,Avengers/JLA,,alias,0.9,wikidata:Q2253013,CC0-1.0
+comic,work,JoJo's Bizarre Adventure,comicvine,21526,,JoJo no Kimyō na Bōken,,alias,0.9,wikidata:Q696918,CC0-1.0
+comic,work,JoJo's Bizarre Adventure,comicvine,50131,,JoJo no Kimyō na Bōken,,alias,0.9,wikidata:Q696918,CC0-1.0
+comic,work,JoJo's Bizarre Adventure,comicvine,21526,,The Strange Adventure of Jojo,,alias,0.9,wikidata:Q696918,CC0-1.0
+comic,work,JoJo's Bizarre Adventure,comicvine,50131,,The Strange Adventure of Jojo,,alias,0.9,wikidata:Q696918,CC0-1.0
+comic,work,JoJo's Bizarre Adventure,comicvine,21526,,The Strange Adventures of Jojo,,alias,0.9,wikidata:Q696918,CC0-1.0
+comic,work,JoJo's Bizarre Adventure,comicvine,50131,,The Strange Adventures of Jojo,,alias,0.9,wikidata:Q696918,CC0-1.0
+comic,work,JoJolion,comicvine,60416,,JoJo Part 8,,alias,0.9,wikidata:Q22343522,CC0-1.0
+comic,work,JoJolion,comicvine,60416,,JoJo's Bizarre Adventure Part 8,,alias,0.9,wikidata:Q22343522,CC0-1.0
+comic,work,Kaguya-sama: Love Is War,comicvine,109075,,Kaguya-sama wa Kokurasetai: Tensai-tachi no Renai Zunōsen,,alias,0.9,wikidata:Q24867647,CC0-1.0
+comic,work,Kaguya-sama: Love Is War,comicvine,91232,,Kaguya-sama wa Kokurasetai: Tensai-tachi no Renai Zunōsen,,alias,0.9,wikidata:Q24867647,CC0-1.0
+comic,work,Kaiju Girl Caramelise,comicvine,119714,,Otome Kaiju Caramelise,,alias,0.9,wikidata:Q85773322,CC0-1.0
+comic,work,Kaiju Girl Caramelise,comicvine,119714,,Otome Kaijuu Caraméliser,,alias,0.9,wikidata:Q85773322,CC0-1.0
+comic,work,Kaiju Girl Caramelise,comicvine,119714,,Otome Kaijū Caraméliser,,alias,0.9,wikidata:Q85773322,CC0-1.0
+comic,work,Kaiju No. 8,comicvine,132387,,Kaijuu 8-gou,,alias,0.9,wikidata:Q103888159,CC0-1.0
+comic,work,Kaiju No. 8,comicvine,140377,,Kaijuu 8-gou,,alias,0.9,wikidata:Q103888159,CC0-1.0
+comic,work,Kaiju No. 8,comicvine,132387,,Kaijū 8-gou,,alias,0.9,wikidata:Q103888159,CC0-1.0
+comic,work,Kaiju No. 8,comicvine,140377,,Kaijū 8-gou,,alias,0.9,wikidata:Q103888159,CC0-1.0
+comic,work,Kaiju No. 8,comicvine,132387,,Kaijū 8-gō,,alias,0.9,wikidata:Q103888159,CC0-1.0
+comic,work,Kaiju No. 8,comicvine,140377,,Kaijū 8-gō,,alias,0.9,wikidata:Q103888159,CC0-1.0
+comic,work,Kaiju No. 8,comicvine,132387,,Monster #8,,alias,0.9,wikidata:Q103888159,CC0-1.0
+comic,work,Kaiju No. 8,comicvine,140377,,Monster #8,,alias,0.9,wikidata:Q103888159,CC0-1.0
+comic,work,Kindergarten Wars,comicvine,150024,,Yochienwars,,alias,0.9,wikidata:Q120336492,CC0-1.0
+comic,work,Kindergarten Wars,comicvine,163817,,Yochienwars,,alias,0.9,wikidata:Q120336492,CC0-1.0
+comic,work,Kindergarten Wars,comicvine,164638,,Yochienwars,,alias,0.9,wikidata:Q120336492,CC0-1.0
+comic,work,Kindergarten Wars,comicvine,150024,,Youchien Wars,,alias,0.9,wikidata:Q120336492,CC0-1.0
+comic,work,Kindergarten Wars,comicvine,163817,,Youchien Wars,,alias,0.9,wikidata:Q120336492,CC0-1.0
+comic,work,Kindergarten Wars,comicvine,164638,,Youchien Wars,,alias,0.9,wikidata:Q120336492,CC0-1.0
+comic,work,Komi Can't Communicate,comicvine,94190,,Komi Can't Be Communicated,,alias,0.9,wikidata:Q28068926,CC0-1.0
+comic,work,Komi Can't Communicate,comicvine,94190,,Komi-san Has Trouble Communicating,,alias,0.9,wikidata:Q28068926,CC0-1.0
+comic,work,Komi Can't Communicate,comicvine,94190,,"Komi-san wa, Comyushou desu.",,alias,0.9,wikidata:Q28068926,CC0-1.0
+comic,work,Komi Can't Communicate,comicvine,94190,,"Komi-san wa, Komyushō desu",,alias,0.9,wikidata:Q28068926,CC0-1.0
+comic,work,Komi Can't Communicate,comicvine,94190,,Miss Komi is Bad at Communication,,alias,0.9,wikidata:Q28068926,CC0-1.0
+comic,work,Land of the Lustrous,comicvine,102436,,Houseki no Kuni,,alias,0.9,wikidata:Q17217234,CC0-1.0
+comic,work,Land of the Lustrous,comicvine,93564,,Houseki no Kuni,,alias,0.9,wikidata:Q17217234,CC0-1.0
+comic,work,Land of the Lustrous,comicvine,102436,,Hōseki no Kuni,,alias,0.9,wikidata:Q17217234,CC0-1.0
+comic,work,Land of the Lustrous,comicvine,93564,,Hōseki no Kuni,,alias,0.9,wikidata:Q17217234,CC0-1.0
+comic,work,Lone Wolf and Cub,comicvine,105692,,Kozure Ookami,,alias,0.9,wikidata:Q640785,CC0-1.0
+comic,work,Lone Wolf and Cub,comicvine,9319,,Kozure Ookami,,alias,0.9,wikidata:Q640785,CC0-1.0
+comic,work,Lone Wolf and Cub,comicvine,105692,,Kozure Ōkami,,alias,0.9,wikidata:Q640785,CC0-1.0
+comic,work,Lone Wolf and Cub,comicvine,9319,,Kozure Ōkami,,alias,0.9,wikidata:Q640785,CC0-1.0
+comic,work,Magical Sempai,comicvine,104305,,Magic Trick Senior,,alias,0.9,wikidata:Q28685172,CC0-1.0
+comic,work,Magical Sempai,comicvine,93335,,Magic Trick Senior,,alias,0.9,wikidata:Q28685172,CC0-1.0
+comic,work,Magical Sempai,comicvine,104305,,Magical Senpai,,alias,0.9,wikidata:Q28685172,CC0-1.0
+comic,work,Magical Sempai,comicvine,93335,,Magical Senpai,,alias,0.9,wikidata:Q28685172,CC0-1.0
+comic,work,Magical Sempai,comicvine,104305,,Tejina Sempai,,alias,0.9,wikidata:Q28685172,CC0-1.0
+comic,work,Magical Sempai,comicvine,93335,,Tejina Sempai,,alias,0.9,wikidata:Q28685172,CC0-1.0
+comic,work,Magical Sempai,comicvine,104305,,Tejina Senpai,,alias,0.9,wikidata:Q28685172,CC0-1.0
+comic,work,Magical Sempai,comicvine,93335,,Tejina Senpai,,alias,0.9,wikidata:Q28685172,CC0-1.0
+comic,work,Magilumiere Magical Girls Inc.,comicvine,141556,,Kabushiki Gaisha Magi Lumiere,,alias,0.9,wikidata:Q113549301,CC0-1.0
+comic,work,Magilumiere Magical Girls Inc.,comicvine,141556,,Magilumiere Co. Ltd.,,alias,0.9,wikidata:Q113549301,CC0-1.0
+comic,work,Make the Exorcist Fall in Love,comicvine,152394,,Exorcist o Otosenai,,alias,0.9,wikidata:Q113493155,CC0-1.0
+comic,work,Make the Exorcist Fall in Love,comicvine,152394,,Exorcist wo Otosenai,,alias,0.9,wikidata:Q113493155,CC0-1.0
+comic,work,Malevolent Spirits,comicvine,91042,,Malevolent Spirits: Mononogatari,,alias,0.9,wikidata:Q24868877,CC0-1.0
+comic,work,Malevolent Spirits,comicvine,91042,,Mononogatari,,alias,0.9,wikidata:Q24868877,CC0-1.0
+comic,work,March Comes in Like a Lion,comicvine,124337,,3-gatsu no Lion,,alias,0.9,wikidata:Q4049046,CC0-1.0
+comic,work,March Comes in Like a Lion,comicvine,150064,,3-gatsu no Lion,,alias,0.9,wikidata:Q4049046,CC0-1.0
+comic,work,March Comes in Like a Lion,comicvine,124337,,Sangatsu no Lion,,alias,0.9,wikidata:Q4049046,CC0-1.0
+comic,work,March Comes in Like a Lion,comicvine,150064,,Sangatsu no Lion,,alias,0.9,wikidata:Q4049046,CC0-1.0
+comic,work,March Comes in Like a Lion,comicvine,124337,,Sangatsu no Raion,,alias,0.9,wikidata:Q4049046,CC0-1.0
+comic,work,March Comes in Like a Lion,comicvine,150064,,Sangatsu no Raion,,alias,0.9,wikidata:Q4049046,CC0-1.0
+comic,work,Medaka Kuroiwa Is Impervious to My Charms,comicvine,141826,,Kuroiwa Medaka ni Watashi no Kawaii ga Tsuujinai,,alias,0.9,wikidata:Q109368327,CC0-1.0
+comic,work,Medaka Kuroiwa Is Impervious to My Charms,comicvine,141826,,Kuroiwa Medaka ni Watashi no Kawaii ga Tsūjinai,,alias,0.9,wikidata:Q109368327,CC0-1.0
+comic,work,Miss Kobayashi's Dragon Maid,comicvine,97604,,Kobayashi-san Chi no Maidragon,,alias,0.9,wikidata:Q17991408,CC0-1.0
+comic,work,Miss Kobayashi's Dragon Maid,comicvine,97604,,The Maid Dragon of Kobayashi-san,,alias,0.9,wikidata:Q17991408,CC0-1.0
+comic,work,Mission: Yozakura Family,comicvine,124761,,Yozakura-san Chi no Daisaku Sen,,alias,0.9,wikidata:Q85878632,CC0-1.0
+comic,work,Mistress Kanan Is Devilishly Easy,comicvine,145598,,Kanan-sama wa Akumade Choroi,,alias,0.9,wikidata:Q124496871,CC0-1.0
+comic,work,Monster,comicvine,101874,,Monsutā,,alias,0.9,wikidata:Q858384,CC0-1.0
+comic,work,Monster,comicvine,76101,,Monsutā,,alias,0.9,wikidata:Q858384,CC0-1.0
+comic,work,Monster Musume,comicvine,76949,,Daily Life with Monster Girl,,alias,0.9,wikidata:Q15646175,CC0-1.0
+comic,work,Monster Musume,comicvine,76949,,MonMusu,,alias,0.9,wikidata:Q15646175,CC0-1.0
+comic,work,Monster Musume,comicvine,76949,,Monster Musume no Iru Nichijou,,alias,0.9,wikidata:Q15646175,CC0-1.0
+comic,work,Monster Musume,comicvine,76949,,Monster Musume no Iru Nichijō,,alias,0.9,wikidata:Q15646175,CC0-1.0
+comic,work,Monthly Shōnen Magazine,comicvine,92933,,Monthly Shounen Magazine,,alias,0.9,wikidata:Q909935,CC0-1.0
+comic,work,Monthly Shōnen Sirius,comicvine,97792,,Monthly Shounen Sirius,,alias,0.9,wikidata:Q3276169,CC0-1.0
+comic,work,Monthly Shōnen Sirius,comicvine,97792,,Shonen Sirius,,alias,0.9,wikidata:Q3276169,CC0-1.0
+comic,work,Monthly Shōnen Sirius,comicvine,97792,,Shounen Sirius,,alias,0.9,wikidata:Q3276169,CC0-1.0
+comic,work,Morning,comicvine,88341,,Weekly Morning,,alias,0.9,wikidata:Q81081,CC0-1.0
+comic,work,My Deer Friend Nokotan,comicvine,158301,,Shikanoko Nokonoko Koshitantan,,alias,0.9,wikidata:Q124811464,CC0-1.0
+comic,work,My Dress-Up Darling,comicvine,122899,,Dress Up Darling,,alias,0.9,wikidata:Q65235036,CC0-1.0
+comic,work,My Dress-Up Darling,comicvine,126836,,Dress Up Darling,,alias,0.9,wikidata:Q65235036,CC0-1.0
+comic,work,My Dress-Up Darling,comicvine,122899,,Sono Bisque Doll wa Koi o suru,,alias,0.9,wikidata:Q65235036,CC0-1.0
+comic,work,My Dress-Up Darling,comicvine,126836,,Sono Bisque Doll wa Koi o suru,,alias,0.9,wikidata:Q65235036,CC0-1.0
+comic,work,My Dress-Up Darling,comicvine,122899,,Sono Bisque Doll wa Koi wo Suru,,alias,0.9,wikidata:Q65235036,CC0-1.0
+comic,work,My Dress-Up Darling,comicvine,126836,,Sono Bisque Doll wa Koi wo Suru,,alias,0.9,wikidata:Q65235036,CC0-1.0
+comic,work,My Dress-Up Darling,comicvine,122899,,Sono Bisuku Dōru wa Koi o Suru,,alias,0.9,wikidata:Q65235036,CC0-1.0
+comic,work,My Dress-Up Darling,comicvine,126836,,Sono Bisuku Dōru wa Koi o Suru,,alias,0.9,wikidata:Q65235036,CC0-1.0
+comic,work,My Hero Academia,comicvine,79253,,Boku no Hero,,alias,0.9,wikidata:Q18047903,CC0-1.0
+comic,work,My Hero Academia,comicvine,79253,,Boku no Hero Academia,,alias,0.9,wikidata:Q18047903,CC0-1.0
+comic,work,My Hero Academia: Vigilantes,comicvine,100339,,Vigilante: Boku no Hero Academia Illegals,,alias,0.9,wikidata:Q106091435,CC0-1.0
+comic,work,My Love Story with Yamada-kun at Lv999,comicvine,149630,,Loving Yamada at Lv999!,,alias,0.9,wikidata:Q109512122,CC0-1.0
+comic,work,My Love Story with Yamada-kun at Lv999,comicvine,149630,,Yamada-kun to Lv999 no Koi o Suru,,alias,0.9,wikidata:Q109512122,CC0-1.0
+comic,work,My Love Story with Yamada-kun at Lv999,comicvine,149630,,Yamada-kun to Lv999 no Koi wo Suru,,alias,0.9,wikidata:Q109512122,CC0-1.0
+comic,work,Nina the Starry Bride,comicvine,135378,,Hoshi Furu Oukoku no Nina,,alias,0.9,wikidata:Q110936716,CC0-1.0
+comic,work,Nina the Starry Bride,comicvine,154997,,Hoshi Furu Oukoku no Nina,,alias,0.9,wikidata:Q110936716,CC0-1.0
+comic,work,Nina the Starry Bride,comicvine,135378,,Hoshi Furu Ōkoku no Nina,,alias,0.9,wikidata:Q110936716,CC0-1.0
+comic,work,Nina the Starry Bride,comicvine,154997,,Hoshi Furu Ōkoku no Nina,,alias,0.9,wikidata:Q110936716,CC0-1.0
+comic,work,Ninja vs. Gokudo,comicvine,151834,,Ninja to Gokudou,,alias,0.9,wikidata:Q94694423,CC0-1.0
+comic,work,Ninja vs. Gokudo,comicvine,151834,,Ninja to Gokudō,,alias,0.9,wikidata:Q94694423,CC0-1.0
+comic,work,Noragami,comicvine,72533,,Noragami: Stray God,,alias,0.9,wikidata:Q11147846,CC0-1.0
+comic,work,Noragami,comicvine,76751,,Noragami: Stray God,,alias,0.9,wikidata:Q11147846,CC0-1.0
+comic,work,Phantom Blood,comicvine,76787,,Fantomu Buraddo,,alias,0.9,wikidata:Q2608646,CC0-1.0
+comic,work,Phantom Blood,comicvine,76787,,JoJo Part 1,,alias,0.9,wikidata:Q2608646,CC0-1.0
+comic,work,Phantom Blood,comicvine,76787,,JoJo's Bizarre Adventure Part 1,,alias,0.9,wikidata:Q2608646,CC0-1.0
+comic,work,Phantom Blood,comicvine,76787,,JoJo's Bizarre Adventure Part 1: Jonathan Joestar -His Youth-,,alias,0.9,wikidata:Q2608646,CC0-1.0
+comic,work,"Please Put Them On, Takamine-san",comicvine,135326,,"Haite Kudasai, Takamine-san",,alias,0.9,wikidata:Q107335348,CC0-1.0
+comic,work,Ranma ½,comicvine,101732,,Ranma,,alias,0.9,wikidata:Q272015,CC0-1.0
+comic,work,Ranma ½,comicvine,26409,,Ranma,,alias,0.9,wikidata:Q272015,CC0-1.0
+comic,work,Ranma ½,comicvine,72292,,Ranma,,alias,0.9,wikidata:Q272015,CC0-1.0
+comic,work,Real,comicvine,38833,,Riaru,,alias,0.9,wikidata:Q547895,CC0-1.0
+comic,work,Real,comicvine,88543,,Riaru,,alias,0.9,wikidata:Q547895,CC0-1.0
+comic,work,Real Girl,comicvine,119061,,3D Kanojo,,alias,0.9,wikidata:Q47482536,CC0-1.0
+comic,work,Red Cat Ramen,comicvine,155936,,Ramen Aka Neko,,alias,0.9,wikidata:Q116648645,CC0-1.0
+comic,work,Renai Daikō,comicvine,156238,,Love Agency,,alias,0.9,wikidata:Q118330055,CC0-1.0
+comic,work,Renai Daikō,comicvine,156238,,Love Proxy,,alias,0.9,wikidata:Q118330055,CC0-1.0
+comic,work,Renai Daikō,comicvine,156238,,Ren'ai Daikou,,alias,0.9,wikidata:Q118330055,CC0-1.0
+comic,work,School Rumble,comicvine,121343,,Sukūru Ranburu,,alias,0.9,wikidata:Q482472,CC0-1.0
+comic,work,School Rumble,comicvine,26450,,Sukūru Ranburu,,alias,0.9,wikidata:Q482472,CC0-1.0
+comic,work,School Rumble,comicvine,95852,,Sukūru Ranburu,,alias,0.9,wikidata:Q482472,CC0-1.0
+comic,work,Scum's Wish,comicvine,103483,,Kuzu no Honkai,,alias,0.9,wikidata:Q11298673,CC0-1.0
+comic,work,Secret Wars,comicvine,3352,,Marvel Secret Wars,,alias,0.9,wikidata:Q472166,CC0-1.0
+comic,work,Secret Wars,comicvine,3352,,Marvel Super Heroes Secret Wars,,alias,0.9,wikidata:Q472166,CC0-1.0
+comic,work,Shinobi Undercover,comicvine,161891,,Shinobigoto,,alias,0.9,wikidata:Q130295498,CC0-1.0
+comic,work,Shirahime-Syo: Snow Goddess Tales,comicvine,103006,,Shirahime-Syo,,alias,0.9,wikidata:Q1216069,CC0-1.0
+comic,work,Smoking Behind the Supermarket with You,comicvine,148288,,"Behind the Supermarket, Smoking With You",,alias,0.9,wikidata:Q113945900,CC0-1.0
+comic,work,Smoking Behind the Supermarket with You,comicvine,156950,,"Behind the Supermarket, Smoking With You",,alias,0.9,wikidata:Q113945900,CC0-1.0
+comic,work,Smoking Behind the Supermarket with You,comicvine,148288,,Super no Ura de Yani Suu Futari,,alias,0.9,wikidata:Q113945900,CC0-1.0
+comic,work,Smoking Behind the Supermarket with You,comicvine,156950,,Super no Ura de Yani Suu Futari,,alias,0.9,wikidata:Q113945900,CC0-1.0
+comic,work,Smoking Behind the Supermarket with You,comicvine,148288,,Super no Ura de Yani Suu Hanashi,,alias,0.9,wikidata:Q113945900,CC0-1.0
+comic,work,Smoking Behind the Supermarket with You,comicvine,156950,,Super no Ura de Yani Suu Hanashi,,alias,0.9,wikidata:Q113945900,CC0-1.0
+comic,work,Smoking Behind the Supermarket with You,comicvine,148288,,Super no Ura de Yani Sū Hanashi,,alias,0.9,wikidata:Q113945900,CC0-1.0
+comic,work,Smoking Behind the Supermarket with You,comicvine,156950,,Super no Ura de Yani Sū Hanashi,,alias,0.9,wikidata:Q113945900,CC0-1.0
+comic,work,Spirou et Fantasio in « Le Journal de Spirou »,comicvine,27780,,Spirou & Fantasio,,alias,0.9,wikidata:Q1130014,CC0-1.0
+comic,work,Spoof on Titan,comicvine,94095,,Sungeki no Kyojin,,alias,0.9,wikidata:Q24037378,CC0-1.0
+comic,work,Spoof on Titan,comicvine,99692,,Sungeki no Kyojin,,alias,0.9,wikidata:Q24037378,CC0-1.0
+comic,work,Spy × Family,comicvine,119963,,Spy x Family,,alias,0.9,wikidata:Q65231576,CC0-1.0
+comic,work,Stardust Crusaders,comicvine,95392,,JoJo Part 3,,alias,0.9,wikidata:Q963289,CC0-1.0
+comic,work,Stardust Crusaders,comicvine,95392,,JoJo's Bizarre Adventure Part 3,,alias,0.9,wikidata:Q963289,CC0-1.0
+comic,work,Steel Ball Run,comicvine,107547,,JoJo Part 7,,alias,0.9,wikidata:Q2738699,CC0-1.0
+comic,work,Steel Ball Run,comicvine,164693,,JoJo Part 7,,alias,0.9,wikidata:Q2738699,CC0-1.0
+comic,work,Steel Ball Run,comicvine,62050,,JoJo Part 7,,alias,0.9,wikidata:Q2738699,CC0-1.0
+comic,work,Steel Ball Run,comicvine,107547,,JoJo's Bizarre Adventure Part 7,,alias,0.9,wikidata:Q2738699,CC0-1.0
+comic,work,Steel Ball Run,comicvine,164693,,JoJo's Bizarre Adventure Part 7,,alias,0.9,wikidata:Q2738699,CC0-1.0
+comic,work,Steel Ball Run,comicvine,62050,,JoJo's Bizarre Adventure Part 7,,alias,0.9,wikidata:Q2738699,CC0-1.0
+comic,work,Stone Ocean,comicvine,154935,,JoJo Part 6,,alias,0.9,wikidata:Q3083883,CC0-1.0
+comic,work,Stone Ocean,comicvine,60417,,JoJo Part 6,,alias,0.9,wikidata:Q3083883,CC0-1.0
+comic,work,Stone Ocean,comicvine,154935,,JoJo's Bizarre Adventure Part 6,,alias,0.9,wikidata:Q3083883,CC0-1.0
+comic,work,Stone Ocean,comicvine,60417,,JoJo's Bizarre Adventure Part 6,,alias,0.9,wikidata:Q3083883,CC0-1.0
+comic,work,"The 100 Girlfriends Who Really, Really, Really, Really, Really Love You",comicvine,141683,,100 Kano,,alias,0.9,wikidata:Q91729152,CC0-1.0
+comic,work,"The 100 Girlfriends Who Really, Really, Really, Really, Really Love You",comicvine,143165,,100 Kano,,alias,0.9,wikidata:Q91729152,CC0-1.0
+comic,work,"The 100 Girlfriends Who Really, Really, Really, Really, Really Love You",comicvine,141683,,Hyakkano,,alias,0.9,wikidata:Q91729152,CC0-1.0
+comic,work,"The 100 Girlfriends Who Really, Really, Really, Really, Really Love You",comicvine,143165,,Hyakkano,,alias,0.9,wikidata:Q91729152,CC0-1.0
+comic,work,"The 100 Girlfriends Who Really, Really, Really, Really, Really Love You",comicvine,141683,,Kimi no Koto ga Dai Dai Dai Dai Daisuki na 100-nin no Kanojo,,alias,0.9,wikidata:Q91729152,CC0-1.0
+comic,work,"The 100 Girlfriends Who Really, Really, Really, Really, Really Love You",comicvine,143165,,Kimi no Koto ga Dai Dai Dai Dai Daisuki na 100-nin no Kanojo,,alias,0.9,wikidata:Q91729152,CC0-1.0
+comic,work,The Barbarian's Bride,comicvine,145446,,Hime Kishi wa Barbaroi no Yome,,alias,0.9,wikidata:Q126193087,CC0-1.0
+comic,work,The Barbarian's Bride,comicvine,145446,,The Warrior Princess and the Barbaric King,,alias,0.9,wikidata:Q126193087,CC0-1.0
+comic,work,The Café Terrace and Its Goddesses,comicvine,142946,,Goddess Cafe Terrace,,alias,0.9,wikidata:Q106093781,CC0-1.0
+comic,work,The Café Terrace and Its Goddesses,comicvine,142946,,Megami no Cafe Terrace,,alias,0.9,wikidata:Q106093781,CC0-1.0
+comic,work,The Climber,comicvine,163669,,Kokou no Hito,,alias,0.9,wikidata:Q11448101,CC0-1.0
+comic,work,The Climber,comicvine,80580,,Kokou no Hito,,alias,0.9,wikidata:Q11448101,CC0-1.0
+comic,work,The Climber,comicvine,163669,,Kokō no Hito,,alias,0.9,wikidata:Q11448101,CC0-1.0
+comic,work,The Climber,comicvine,80580,,Kokō no Hito,,alias,0.9,wikidata:Q11448101,CC0-1.0
+comic,work,The Dark Knight Returns,comicvine,3593,,"Batman, the Dark Knight returns",,alias,0.9,wikidata:Q810863,CC0-1.0
+comic,work,The Dark Knight Strikes Again,comicvine,9221,,Batman: The Dark Knight Strikes Again,,alias,0.9,wikidata:Q2629010,CC0-1.0
+comic,work,The Elusive Samurai,comicvine,137152,,Nige Jouzu no Wakagimi,,alias,0.9,wikidata:Q105100468,CC0-1.0
+comic,work,The Elusive Samurai,comicvine,137152,,Nige Jōzu no Wakagimi,,alias,0.9,wikidata:Q105100468,CC0-1.0
+comic,work,The Foolish Angel Dances with the Devil,comicvine,158380,,Oroka na Tenshi wa Akuma to Odoru,,alias,0.9,wikidata:Q117314412,CC0-1.0
+comic,work,The Fragrant Flower Blooms with Dignity,comicvine,144304,,Kaoru Hana wa Rin to Saku,,alias,0.9,wikidata:Q117005561,CC0-1.0
+comic,work,The Fragrant Flower Blooms with Dignity,comicvine,158385,,Kaoru Hana wa Rin to Saku,,alias,0.9,wikidata:Q117005561,CC0-1.0
+comic,work,The Girl I Like Forgot Her Glasses,comicvine,147469,,Suki na Ko ga Megane o Wasureta,,alias,0.9,wikidata:Q105100021,CC0-1.0
+comic,work,The Heart of Thomas,comicvine,71650,,Thomas no Shinzou,,alias,0.9,wikidata:Q1057361,CC0-1.0
+comic,work,The Heart of Thomas,comicvine,71650,,Thomas no Shinzō,,alias,0.9,wikidata:Q1057361,CC0-1.0
+comic,work,The Helpful Fox Senko-san,comicvine,109675,,Sewayaki Kitsune no Senko-san,,alias,0.9,wikidata:Q60594242,CC0-1.0
+comic,work,The Ice Guy and His Cool Female Colleague,comicvine,148984,,Koori Zokusei Danshi to Cool na Douryou Joshi,,alias,0.9,wikidata:Q112659286,CC0-1.0
+comic,work,The Ice Guy and His Cool Female Colleague,comicvine,148984,,Kōri Zokusei Danshi to Cool na Dōryō Joshi,,alias,0.9,wikidata:Q112659286,CC0-1.0
+comic,work,The JOJOLands,comicvine,153071,,JoJo Part 9,,alias,0.9,wikidata:Q116795917,CC0-1.0
+comic,work,The JOJOLands,comicvine,153071,,JoJo's Bizarre Adventure Part 9,,alias,0.9,wikidata:Q116795917,CC0-1.0
+comic,work,The Quintessential Quintuplets,comicvine,111794,,5-Toubun no Hanayome,,alias,0.9,wikidata:Q38277250,CC0-1.0
+comic,work,The Quintessential Quintuplets,comicvine,111794,,Go-Toubun no Hanayome,,alias,0.9,wikidata:Q38277250,CC0-1.0
+comic,work,The Quintessential Quintuplets,comicvine,111794,,Go-Tōbun no Hanayome,,alias,0.9,wikidata:Q38277250,CC0-1.0
+comic,work,The Qwaser of Stigmata,comicvine,44253,,Seikon no Quasar,,alias,0.9,wikidata:Q281062,CC0-1.0
+comic,work,The Qwaser of Stigmata,comicvine,44253,,Seikon no Qwaser,,alias,0.9,wikidata:Q281062,CC0-1.0
+comic,work,The Secret Service,comicvine,47946,,Kingsman: The Secret Service,,alias,0.9,wikidata:Q41226832,CC0-1.0
+comic,work,The Seven Deadly Sins,comicvine,68674,,Nanatsu no Taizai,,alias,0.9,wikidata:Q9048543,CC0-1.0
+comic,work,The Seven Deadly Sins,comicvine,72607,,Nanatsu no Taizai,,alias,0.9,wikidata:Q9048543,CC0-1.0
+comic,work,The Shiunji Family Children,comicvine,154803,,Shiunji-ke no Kodomo-tachi,,alias,0.9,wikidata:Q120336481,CC0-1.0
+comic,work,The Summer You Were There,comicvine,145134,,Kimi to Tsuzuru Utakata,,alias,0.9,wikidata:Q106093831,CC0-1.0
+comic,work,The Summer You Were There,comicvine,148895,,Kimi to Tsuzuru Utakata,,alias,0.9,wikidata:Q106093831,CC0-1.0
+comic,work,The Summer You Were There,comicvine,145134,,KimiTsuzu,,alias,0.9,wikidata:Q106093831,CC0-1.0
+comic,work,The Summer You Were There,comicvine,148895,,KimiTsuzu,,alias,0.9,wikidata:Q106093831,CC0-1.0
+comic,work,The Way of the Househusband,comicvine,113318,,Gokushufudou,,alias,0.9,wikidata:Q82818688,CC0-1.0
+comic,work,The Way of the Househusband,comicvine,121360,,Gokushufudou,,alias,0.9,wikidata:Q82818688,CC0-1.0
+comic,work,The Way of the Househusband,comicvine,113318,,Gokushufudō,,alias,0.9,wikidata:Q82818688,CC0-1.0
+comic,work,The Way of the Househusband,comicvine,121360,,Gokushufudō,,alias,0.9,wikidata:Q82818688,CC0-1.0
+comic,work,The Wicked + The Divine,comicvine,74863,,WicDiv,,alias,0.9,wikidata:Q18393971,CC0-1.0
+comic,work,To Love Ru,comicvine,106271,,Toraburu,,alias,0.9,wikidata:Q538150,CC0-1.0
+comic,work,To Love Ru,comicvine,106715,,Toraburu,,alias,0.9,wikidata:Q538150,CC0-1.0
+comic,work,To Love Ru,comicvine,107605,,Toraburu,,alias,0.9,wikidata:Q538150,CC0-1.0
+comic,work,To Love Ru,comicvine,33753,,Toraburu,,alias,0.9,wikidata:Q538150,CC0-1.0
+comic,work,Today's Menu for the Emiya Family,comicvine,118231,,Emiya-san Chi no Kyou no Gohan,,alias,0.9,wikidata:Q47035210,CC0-1.0
+comic,work,Today's Menu for the Emiya Family,comicvine,159477,,Emiya-san Chi no Kyou no Gohan,,alias,0.9,wikidata:Q47035210,CC0-1.0
+comic,work,Today's Menu for the Emiya Family,comicvine,118231,,Emiya-san Chi no Kyō no Gohan,,alias,0.9,wikidata:Q47035210,CC0-1.0
+comic,work,Today's Menu for the Emiya Family,comicvine,159477,,Emiya-san Chi no Kyō no Gohan,,alias,0.9,wikidata:Q47035210,CC0-1.0
+comic,work,Toilet-Bound Hanako-kun,comicvine,107582,,Jibaku Shounen Hanako-kun,,alias,0.9,wikidata:Q28684168,CC0-1.0
+comic,work,Toilet-Bound Hanako-kun,comicvine,107582,,Jibaku Shōnen Hanako-kun,,alias,0.9,wikidata:Q28684168,CC0-1.0
+comic,work,Tokyo Revengers,comicvine,101111,,Tokyo Manji Revengers,,alias,0.9,wikidata:Q63981675,CC0-1.0
+comic,work,Tokyo Revengers,comicvine,101111,,Toukyou Revengers,,alias,0.9,wikidata:Q63981675,CC0-1.0
+comic,work,Tomo-chan Is a Girl!,comicvine,108425,,Tomo-chan wa Onnanoko!,,alias,0.9,wikidata:Q28685532,CC0-1.0
+comic,work,Tougen Anki,comicvine,140078,,Tougen Anki: Dark Demon of Paradise,,alias,0.9,wikidata:Q111987662,CC0-1.0
+comic,work,Tougen Anki,comicvine,140078,,Tōgen Anki,,alias,0.9,wikidata:Q111987662,CC0-1.0
+comic,work,Tower of God,comicvine,125457,,Sin-ui Tap,,alias,0.9,wikidata:Q487202,CC0-1.0
+comic,work,Tower of God,comicvine,125457,,Tower of God Manhwa,,alias,0.9,wikidata:Q487202,CC0-1.0
+comic,work,Tower of God,comicvine,125457,,Tower of God Webcomic,,alias,0.9,wikidata:Q487202,CC0-1.0
+comic,work,Tower of God,comicvine,125457,,Tower of God Webtoon,,alias,0.9,wikidata:Q487202,CC0-1.0
+comic,work,TsumaSho,comicvine,119023,,"Tsuma, Shougakusei ni Naru",,alias,0.9,wikidata:Q85879253,CC0-1.0
+comic,work,TsumaSho,comicvine,119023,,"Tsuma, Shōgakusei ni Naru",,alias,0.9,wikidata:Q85879253,CC0-1.0
+comic,work,Umamusume: Cinderella Gray,comicvine,133570,,Cinderella Gray,,alias,0.9,wikidata:Q104336957,CC0-1.0
+comic,work,Umine the Island Inn,comicvine,171522,,Ano Shima no Umine sou,,alias,0.9,wikidata:Q137860189,CC0-1.0
+comic,work,Umine the Island Inn,comicvine,171522,,Ano Shima no Umine sō,,alias,0.9,wikidata:Q137860189,CC0-1.0
+comic,work,Uncle From Another World,comicvine,127028,,Isekai Ojisan,,alias,0.9,wikidata:Q65274182,CC0-1.0
+comic,work,Uncle From Another World,comicvine,136761,,Isekai Ojisan,,alias,0.9,wikidata:Q65274182,CC0-1.0
+comic,work,Vinland Saga,comicvine,44141,,Vinrando Saga,,alias,0.9,wikidata:Q930990,CC0-1.0
+comic,work,Vinland Saga,comicvine,69157,,Vinrando Saga,,alias,0.9,wikidata:Q930990,CC0-1.0
+comic,work,Walt Disney's Comics and Stories,comicvine,22697,,WDC&S,,alias,0.9,wikidata:Q2710155,CC0-1.0
+comic,work,Weekly Shōnen Jump,comicvine,43519,,Shonen Jump,,alias,0.9,wikidata:Q220015,CC0-1.0
+comic,work,Weekly Shōnen Jump,comicvine,43519,,Shounen Jump,,alias,0.9,wikidata:Q220015,CC0-1.0
+comic,work,Weekly Shōnen Jump,comicvine,43519,,Weekly Shounen Jump,,alias,0.9,wikidata:Q220015,CC0-1.0
+comic,work,Weekly Shōnen Magazine,comicvine,88991,,Shonen Magazine,,alias,0.9,wikidata:Q508948,CC0-1.0
+comic,work,Weekly Shōnen Magazine,comicvine,88991,,Shounen Magazine,,alias,0.9,wikidata:Q508948,CC0-1.0
+comic,work,Weekly Shōnen Sunday,comicvine,53817,,Shonen Sunday,,alias,0.9,wikidata:Q875066,CC0-1.0
+comic,work,Weekly Shōnen Sunday,comicvine,53817,,Shounen Sunday,,alias,0.9,wikidata:Q875066,CC0-1.0
+comic,work,Weekly Shōnen Sunday,comicvine,53817,,Weekly Shounen Sunday,,alias,0.9,wikidata:Q875066,CC0-1.0
+comic,work,Weekly Young Jump,comicvine,88805,,Shukan Young Jump,,alias,0.9,wikidata:Q1367841,CC0-1.0
+comic,work,Weekly Young Jump,comicvine,88805,,Shuukan Young Jump,,alias,0.9,wikidata:Q1367841,CC0-1.0
+comic,work,Weekly Young Jump,comicvine,88805,,Young Jump,,alias,0.9,wikidata:Q1367841,CC0-1.0
+comic,work,Welcome to Demon School! Iruma-kun,comicvine,103143,,Enrolled Demon Iruma!,,alias,0.9,wikidata:Q43238003,CC0-1.0
+comic,work,Welcome to Demon School! Iruma-kun,comicvine,103143,,Mairimashita! Iruma-kun,,alias,0.9,wikidata:Q43238003,CC0-1.0
+comic,work,What Did You Eat Yesterday?,comicvine,72944,,Kinou Nani Tabeta?,,alias,0.9,wikidata:Q5362533,CC0-1.0
+comic,work,What Did You Eat Yesterday?,comicvine,93469,,Kinou Nani Tabeta?,,alias,0.9,wikidata:Q5362533,CC0-1.0
+comic,work,What Did You Eat Yesterday?,comicvine,72944,,Kinō Nani Tabeta?,,alias,0.9,wikidata:Q5362533,CC0-1.0
+comic,work,What Did You Eat Yesterday?,comicvine,93469,,Kinō Nani Tabeta?,,alias,0.9,wikidata:Q5362533,CC0-1.0
+comic,work,"Why the Hell are You Here, Teacher!?",comicvine,97445,,Nande Koko ni Sensei ga!?,,alias,0.9,wikidata:Q48746031,CC0-1.0
+comic,work,"Why the Hell are You Here, Teacher!?",comicvine,97445,,"Nankoko: Why The Hell Are You Here, Teacher!?",,alias,0.9,wikidata:Q48746031,CC0-1.0
+comic,work,Wimmen's Comix,comicvine,35057,,Wimmin's Comix,,alias,0.9,wikidata:Q8023550,CC0-1.0
+comic,work,Wistoria: Wand and Sword,comicvine,145447,,Tsue to Tsurugi no Wistoria,,alias,0.9,wikidata:Q124356871,CC0-1.0
+comic,work,Wistoria: Wand and Sword,comicvine,145447,,Wistoria,,alias,0.9,wikidata:Q124356871,CC0-1.0
+comic,work,Witch Hat Atelier,comicvine,105134,,Atelier of Witch Hat,,alias,0.9,wikidata:Q56346242,CC0-1.0
+comic,work,Witch Hat Atelier,comicvine,118208,,Atelier of Witch Hat,,alias,0.9,wikidata:Q56346242,CC0-1.0
+comic,work,Witch Hat Atelier,comicvine,105134,,Tongari Boushi no Atelier,,alias,0.9,wikidata:Q56346242,CC0-1.0
+comic,work,Witch Hat Atelier,comicvine,118208,,Tongari Boushi no Atelier,,alias,0.9,wikidata:Q56346242,CC0-1.0
+comic,work,Witch Hat Atelier,comicvine,105134,,Tongari Bōshi no Atelier,,alias,0.9,wikidata:Q56346242,CC0-1.0
+comic,work,Witch Hat Atelier,comicvine,118208,,Tongari Bōshi no Atelier,,alias,0.9,wikidata:Q56346242,CC0-1.0
+comic,work,Yona of the Dawn,comicvine,83291,,Akatsuki no Yona,,alias,0.9,wikidata:Q11514831,CC0-1.0
+comic,work,Yona of the Dawn,comicvine,92708,,Akatsuki no Yona,,alias,0.9,wikidata:Q11514831,CC0-1.0
+comic,work,Yotsuba&!,comicvine,39168,,Yotsuba to!,,alias,0.9,wikidata:Q390279,CC0-1.0
+comic,work,Yotsuba&!,comicvine,53904,,Yotsuba to!,,alias,0.9,wikidata:Q390279,CC0-1.0
+comic,work,Yowayowa Sensei,comicvine,152807,,Yowayowa Teacher,,alias,0.9,wikidata:Q117156949,CC0-1.0
+comic,work,Zatch Bell!,comicvine,47518,,Golden Gash!,,alias,0.9,wikidata:Q531298,CC0-1.0
+comic,work,Zatch Bell!,comicvine,47518,,Konjiki no Gash!!,,alias,0.9,wikidata:Q531298,CC0-1.0
+comic,work,Zom 100: Bucket List of the Dead,comicvine,142159,,Zon 100: Zonbi ni Naru made ni Shitai 100 no Koto,,alias,0.9,wikidata:Q105562947,CC0-1.0

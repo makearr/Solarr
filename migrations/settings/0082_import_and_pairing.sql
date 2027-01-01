@@ -83,7 +83,7 @@ UPDATE node_path SET writable = 0 WHERE source = 'auto';
 CREATE TABLE alias_list (
   id            INTEGER PRIMARY KEY,
   name          TEXT    NOT NULL,
-  kind          TEXT    NOT NULL CHECK (kind IN ('url', 'file', 'anidb', 'imdb')),
+  kind          TEXT    NOT NULL CHECK (kind IN ('url', 'file', 'anidb', 'imdb', 'default')),
   location      TEXT    NOT NULL DEFAULT '',
   format        TEXT    NOT NULL DEFAULT 'json' CHECK (format IN ('json', 'csv')),
   category_id   INTEGER NOT NULL DEFAULT 0,
@@ -95,6 +95,8 @@ CREATE TABLE alias_list (
   entries       INTEGER NOT NULL DEFAULT 0,
   report_json   TEXT    NOT NULL DEFAULT ''
 );
+-- The list shipped with Solarr, read from the binary; it can be turned off, not removed.
+INSERT INTO alias_list (name, kind, format, refresh_hours) VALUES ('Solarr', 'default', 'csv', 24);
 
 -- Which subtitle files a profile keeps: forced ones, and what to do with those for the hearing impaired.
 ALTER TABLE quality_profile ADD COLUMN subtitle_forced TEXT NOT NULL DEFAULT 'keep' CHECK (subtitle_forced IN ('keep', 'keep_search', 'drop'));

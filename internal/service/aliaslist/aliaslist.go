@@ -119,7 +119,9 @@ type Service struct {
 	Clock clock.Clock
 	// HeldTypes are the media types a dump files by name (AniDB's anime).
 	HeldTypes []string
-	Logger    *slog.Logger
+	// Shipped replaces the built-in list's bytes in tests; nil reads the embedded one.
+	Shipped []byte
+	Logger  *slog.Logger
 }
 
 // Run implements jobs.Handler: every enabled list that is due, or the one the payload names.
@@ -167,6 +169,13 @@ func (s Service) Update(ctx context.Context, id int64, request settings.AliasLis
 
 // Delete removes a list and only its names.
 func (s Service) Delete(ctx context.Context, id int64) error {
+	list, err := s.Lists.AliasList(ctx, id)
+	if err != nil {
+		return err
+	}
+	if list.Kind == settings.AliasListDefault {
+		return settings.ErrBuiltinList
+	}
 	if err := s.Names.Delete(ctx, id); err != nil {
 		return err
 	}
@@ -214,6 +223,8 @@ func (s Service) read(ctx context.Context, list settings.AliasList) ([]library.L
 	var body io.ReadCloser
 	etag, location := "", list.Location
 	switch list.Kind {
+	case settings.AliasListDefault:
+		body = io.NopCloser(bytes.NewReader(s.shipped()))
 	case settings.AliasListFile:
 		file, err := s.FS.Open(location)
 		if err != nil {
@@ -241,7 +252,8 @@ func (s Service) read(ctx context.Context, list settings.AliasList) ([]library.L
 	var entries []library.ListAlias
 	take := func(e aliasfile.Entry) {
 		entries = append(entries, library.ListAlias{MediaType: e.Type, Entity: e.Entity, Name: e.Name, Provider: e.Provider, ExternalID: e.ID,
-			PartRef: e.Part, Alias: e.Alias, Language: e.Language, Kind: e.Kind, Confidence: e.Confidence})
+			PartRef: e.Part, Alias: e.Alias, Language: e.Language, Kind: e.Kind, Confidence: e.Confidence,
+			Builtin: list.Kind == settings.AliasListDefault})
 	}
 	if list.Kind == settings.AliasListAniDB || list.Kind == settings.AliasListIMDb {
 		report, err := s.readDump(ctx, list.Kind, io.LimitReader(body, maxDumpBytes), take)

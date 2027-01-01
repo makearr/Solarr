@@ -7,9 +7,23 @@ recognise files and releases. **Settings > Alias lists** adds more. A listed nam
 is another work's own name, decides nothing. Removing a list removes only the names it brought; a list turned off loses
 its names at once. A read that fails keeps the names of the last good one.
 
-## Labels, studios and collections
+## The list Solarr ships
 
-Their other names are not part of alias lists. They are kept from the providers that give them: MusicBrainz (labels, read when a label is first linked), Stash-box servers (studios, with each scene) and TMDB (collection titles in other languages, read with the collection's facts). A label or studio named by another name is linked to the one already known only when no second one of its kind shares that name. TVDB companies, TMDB companies and networks and ComicVine publishers also publish other names; these need a request per organisation and are not read. ThePornDB sites carry none.
+**Solarr default** is built into the program and listed first on the page. It is read when it is on and a build carries
+a changed copy. It can be turned off, which removes its names at once; it cannot be edited or removed. Where a list of
+your own (an address, a file or a dump) gives the same alias for the same media type and entity, yours wins and the
+shipped row is ignored.
+
+It holds other titles of comic series (Wikidata, CC0) and comic publisher names and imprints (from Issuarr and Comicarr,
+GPL-3.0; see `ATTRIBUTION.md`). Each row of `internal/service/aliaslist/default.csv` names its source and licence.
+
+## Labels, studios, publishers and networks
+
+A list can name them with the entity `studio`, `label`, `publisher` or `network`: `name` is the organisation, `alias`
+its other name. A film studio or label named by such an alias is linked to the one already known. The kinds `imprint`
+and `sublabel` say that `alias` is a child of `name`: such a pair is never taken for one organisation.
+
+Their other names are also kept from the providers that give them: MusicBrainz (labels, read when a label is first linked), Stash-box servers (studios, with each scene) and TMDB (collection titles in other languages, read with the collection's facts). A label or studio named by another name is linked to the one already known only when no second one of its kind shares that name. TVDB companies, TMDB companies and networks and ComicVine publishers also publish other names; these need a request per organisation and are not read. ThePornDB sites carry none.
 
 ## What was already in the library
 
@@ -31,7 +45,7 @@ A list is at most 64 MB and 500,000 entries. Each entry is one other name:
 | Field | Meaning |
 |---|---|
 | `type` | media type: `movie`, `tv`, `music`, `book`, `audiobook`, `comic`, `adult` |
-| `entity` | `work` (default), `part` (an episode, track or issue) or `person` |
+| `entity` | `work` (default), `part` (an episode, track or issue), `person`, `studio`, `label`, `publisher` or `network` |
 | `name` | the name your library knows it by; needed without an id |
 | `provider`, `id` | its id at a metadata source, such as `tmdb` and `603` |
 | `part` | a part's reference in its work, such as `s01:e02` |

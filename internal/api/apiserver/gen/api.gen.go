@@ -135,16 +135,19 @@ func (e AliasListFormat) Valid() bool {
 
 // Defines values for AliasListKind.
 const (
-	AliasListKindAnidb AliasListKind = "anidb"
-	AliasListKindFile  AliasListKind = "file"
-	AliasListKindImdb  AliasListKind = "imdb"
-	AliasListKindUrl   AliasListKind = "url"
+	AliasListKindAnidb   AliasListKind = "anidb"
+	AliasListKindDefault AliasListKind = "default"
+	AliasListKindFile    AliasListKind = "file"
+	AliasListKindImdb    AliasListKind = "imdb"
+	AliasListKindUrl     AliasListKind = "url"
 )
 
 // Valid indicates whether the value is a known member of the AliasListKind enum.
 func (e AliasListKind) Valid() bool {
 	switch e {
 	case AliasListKindAnidb:
+		return true
+	case AliasListKindDefault:
 		return true
 	case AliasListKindFile:
 		return true
@@ -177,16 +180,19 @@ func (e AliasListWriteFormat) Valid() bool {
 
 // Defines values for AliasListWriteKind.
 const (
-	AliasListWriteKindAnidb AliasListWriteKind = "anidb"
-	AliasListWriteKindFile  AliasListWriteKind = "file"
-	AliasListWriteKindImdb  AliasListWriteKind = "imdb"
-	AliasListWriteKindUrl   AliasListWriteKind = "url"
+	AliasListWriteKindAnidb   AliasListWriteKind = "anidb"
+	AliasListWriteKindDefault AliasListWriteKind = "default"
+	AliasListWriteKindFile    AliasListWriteKind = "file"
+	AliasListWriteKindImdb    AliasListWriteKind = "imdb"
+	AliasListWriteKindUrl     AliasListWriteKind = "url"
 )
 
 // Valid indicates whether the value is a known member of the AliasListWriteKind enum.
 func (e AliasListWriteKind) Valid() bool {
 	switch e {
 	case AliasListWriteKindAnidb:
+		return true
+	case AliasListWriteKindDefault:
 		return true
 	case AliasListWriteKindFile:
 		return true
