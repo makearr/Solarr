@@ -13,12 +13,14 @@ import { Chip } from "@/ui/Chip";
 
 type Preview = components["schemas"]["WorkPreview"];
 
-/** What the providers describe of an item the library lacks; undefined while it loads, and when the type cannot describe. */
+/** What the providers describe of an item the library lacks; undefined while it loads, and when there is nothing to describe. */
 export function useWorkPreview(categoryId: string, provider: string, externalId: string, kind?: string) {
   return useQuery({
     queryKey: ["work-preview", Number(categoryId), provider, externalId, kind ?? ""],
     retry: false,
     staleTime: 10 * 60 * 1000,
+    // A preview without a title is the server's "nothing to describe".
+    select: (preview) => (preview.title ? preview : undefined),
     queryFn: () => ok(api.GET("/works/describe", { params: { query: { category_id: Number(categoryId), provider, external_id: externalId, kind } } })),
   });
 }

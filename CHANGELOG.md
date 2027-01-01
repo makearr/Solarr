@@ -21,6 +21,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 - Importing by hand onto a file that is already there says so, with its path, instead of "internal error"; a unit that brought nothing is refused in its own media type's words.
 - A download folder holding one video brings its subtitles and extras with it.
 - A unit matched by an earlier correction shows the title it goes to.
+- A title's link from a person's page or an artist search no longer opens a page with an error: series cards are read as series, and artists and performers show what the search knows, with Add.
 - Match details on the Import page name their columns for the media at hand and keep the confidence in view.
 - Importing a held folder of several files by hand (a season, a film in two parts) no longer fails with "re-walk found 2 unit(s)", and takes the folder's subtitles and artwork along.
 - A series the provider found by a translated name no longer sinks below unrelated suggestions: its first hits are compared by their titles in other languages, and its top answer stays among the first three.

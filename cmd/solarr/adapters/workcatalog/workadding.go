@@ -82,7 +82,8 @@ func (a WorkAdding) adder(categoryID int64, kind string) (media.Adding, string, 
 	if !ok || len(kinds) == 0 {
 		return nil, "", apiserver.ErrDiscoverUnsupportedMediaType
 	}
-	if kind == "" {
+	// A title's card names its type ("tv") where the type adds by another word ("series").
+	if kind == "" || kind == mediaType {
 		return adding, kinds[0].Key, nil
 	}
 	if !slices.ContainsFunc(kinds, func(choice media.Choice) bool { return choice.Key == kind }) {
@@ -324,7 +325,7 @@ func (a WorkAdding) audiobookLibraryFor(ctx context.Context, traits media.Traits
 	return apiserver.LibrarySuggestion{}, false
 }
 
-// Describe asks the library's type to describe one lookup result; a type that cannot is not wired for it.
+// Describe asks the library's type to describe one lookup result; one with nothing to describe answers an empty preview.
 func (a WorkAdding) Describe(ctx context.Context, categoryID int64, kind, provider, externalID string) (apiserver.WorkPreviewRow, error) {
 	_, kind, err := a.adder(categoryID, kind)
 	if err != nil {
@@ -336,10 +337,14 @@ func (a WorkAdding) Describe(ctx context.Context, categoryID int64, kind, provid
 	if a.Describing != nil {
 		describing, ok = a.Describing(mediaType)
 	}
-	if !ok {
-		return apiserver.WorkPreviewRow{}, apiserver.ErrDiscoverUnsupportedMediaType
+	// Only the type's works have a preview; its other kinds are people, added from what the search answered.
+	if !ok || kind != a.AddKinds(mediaType)[0].Key {
+		return apiserver.WorkPreviewRow{}, nil
 	}
 	preview, err := describing.DescribeWork(ctx, media.DescribeRequest{CategoryID: categoryID, Kind: kind, Provider: provider, ExternalID: externalID})
+	if errors.Is(err, media.ErrNotWired) {
+		return apiserver.WorkPreviewRow{}, nil
+	}
 	if err != nil {
 		return apiserver.WorkPreviewRow{}, notWired(err)
 	}
