@@ -282,6 +282,34 @@ paths:
         "400": { $ref: "#/components/responses/Problem" }
         "401": { $ref: "#/components/responses/Problem" }
 
+  /calendar/releases:
+    get:
+      operationId: listWeekReleases
+      tags: [library]
+      summary: What the library's source lists as on sale in a week, held or not.
+      parameters:
+        - name: category_id
+          in: query
+          required: true
+          schema: { type: integer, format: int64 }
+        - name: date
+          in: query
+          required: true
+          description: Any day of the ISO week asked for, as 2027-01-06.
+          schema: { type: string }
+      responses:
+        "200":
+          description: The week's releases by publisher.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ReleaseWeek" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "429": { $ref: "#/components/responses/Problem" }
+        "502": { $ref: "#/components/responses/Problem" }
+
   /calendar/dates:
     get:
       operationId: listCalendarDates
@@ -17926,9 +17954,35 @@ components:
         key: { type: string }
         label: { type: string }
 
+    ReleaseWeek:
+      type: object
+      required: [from, to, source, items]
+      properties:
+        from: { type: string }
+        to: { type: string }
+        source: { type: string }
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/ReleasedItem" }
+
+    ReleasedItem:
+      type: object
+      required: [publisher, title, number, date, cover_url, kind, provider, external_id, same_name]
+      properties:
+        publisher: { type: string, description: Empty where the source states none. }
+        title: { type: string }
+        number: { type: string }
+        date: { type: string }
+        cover_url: { type: string }
+        kind: { type: string, description: With provider and external_id, what adding it takes. }
+        provider: { type: string }
+        external_id: { type: string }
+        work_id: { type: integer, format: int64, description: The library's work of that id. }
+        same_name: { type: boolean, description: The library holds a work of this title under another id. }
+
     MediaTypeInfo:
       type: object
-      required: [key, label, genre_tree, ratings, work, part, group, lead_people, organisation, roles, follow_options, facets, monitor_options, search_terms, work_image, wanted_grain, add_kinds, commits_held_imports, pairs_held_imports, duplicates_by_name, video_files, retags_releases, adopts_video_works, file_settings, scan_monitor, searches_library, cover_sources, release_filters, part_coverage, previewable_settings]
+      required: [key, label, genre_tree, ratings, work, part, group, lead_people, organisation, roles, follow_options, facets, monitor_options, search_terms, work_image, wanted_grain, add_kinds, commits_held_imports, pairs_held_imports, duplicates_by_name, video_files, weekly_releases, retags_releases, adopts_video_works, file_settings, scan_monitor, searches_library, cover_sources, release_filters, part_coverage, previewable_settings]
       properties:
         key: { $ref: "#/components/schemas/MediaType" }
         label: { type: string, description: Also the default name of a library of this type. }
@@ -18001,6 +18055,7 @@ components:
           format: double
           description: The least confidence "Commit anyway" places a held unit's best guess at; below it the unit is named with Identify as. 0 takes any.
         duplicates_by_name: { type: boolean, description: "A duplicate is one recording under any work, matched by artist, title and length (music); otherwise two files covering one part." }
+        weekly_releases: { type: boolean, description: "The type's source lists each week's releases (/calendar/releases)." }
         video_files: { type: boolean, description: "The type's files are video, so the similar-videos report applies to its libraries." }
         retags_releases: { type: boolean, description: "An album's files can be moved to another release's numbering and details." }
         adopts_video_works: { type: boolean, description: "A library of the type takes a work of another video type moved into it: the work leaves its type, its files are identified again there, and the move job can move it back." }

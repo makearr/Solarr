@@ -998,7 +998,11 @@ func (p *process) comicResolver() comic.Resolver {
 }
 
 // sharedSearches are the provider answers kept between imports and scans.
-type sharedSearches struct{ comic *comic.SearchMemo }
+type sharedSearches struct {
+	comic *comic.SearchMemo
+	// weeks is the one list of each week's new comics.
+	weeks *comic.Weekly
+}
 
 // comicSearches is the one search memo of the comic type, so imports and scans share what a silent source said.
 func (p *process) comicSearches() *comic.SearchMemo {
@@ -1013,6 +1017,16 @@ func (p *process) comicSearches() *comic.SearchMemo {
 // comicCatalog is the comic type's add over the providers, as an import adds a series.
 func (p *process) comicCatalog() comic.Catalog {
 	return comic.Catalog{Service: p.comicService(), Categories: settingsview.Categories{Cache: p.cache}, DefaultProfileID: p.defaultQualityProfileID}
+}
+
+// comicWeekly is the one week list of the process, so a library's page and a follow share its requests.
+func (p *process) comicWeekly() *comic.Weekly {
+	p.resolverLocksMu.Lock()
+	defer p.resolverLocksMu.Unlock()
+	if p.searches.weeks == nil {
+		p.searches.weeks = &comic.Weekly{Source: p.gcdClient(), Clock: clock.NewSystem(), Logger: p.logger}
+	}
+	return p.searches.weeks
 }
 
 // comicModule wires the comic type: the add and refresh over the providers and the jobs that keep its metadata current.
@@ -1047,6 +1061,7 @@ func (p *process) comicModule() comic.Module {
 		Identifying: p.comicMatcher(),
 		Feeds:       mangafeeds.Feeds{Charts: p.aniListClient(), Kind: comic.AddKindSeries, Provider: comic.ProviderAniListManga, Clock: clock.NewSystem()},
 		Follow:      follow,
+		Weekly:      p.comicWeekly(),
 		Covers:      comicCovers,
 		ReaderFiles: readerFiles,
 		Rename:      &comic.RenameConfig{Reader: library.NewSeriesReader(p.library), Clock: clock.NewSystem()},

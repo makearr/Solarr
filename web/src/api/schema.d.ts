@@ -260,6 +260,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/calendar/releases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What the library's source lists as on sale in a week, held or not. */
+        get: operations["listWeekReleases"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/calendar/dates": {
         parameters: {
             query?: never;
@@ -13152,6 +13169,31 @@ export interface components {
             key: string;
             label: string;
         };
+        ReleaseWeek: {
+            from: string;
+            to: string;
+            source: string;
+            items: components["schemas"]["ReleasedItem"][];
+        };
+        ReleasedItem: {
+            /** @description Empty where the source states none. */
+            publisher: string;
+            title: string;
+            number: string;
+            date: string;
+            cover_url: string;
+            /** @description With provider and external_id */
+            kind: string;
+            provider: string;
+            external_id: string;
+            /**
+             * Format: int64
+             * @description The library's work of that id.
+             */
+            work_id?: number;
+            /** @description The library holds a work of this title under another id. */
+            same_name: boolean;
+        };
         MediaTypeInfo: {
             key: components["schemas"]["MediaType"];
             /** @description Also the default name of a library of this type. */
@@ -13221,6 +13263,8 @@ export interface components {
             commit_guess_floor?: number;
             /** @description A duplicate is one recording under any work, matched by artist, title and length (music); otherwise two files covering one part. */
             duplicates_by_name: boolean;
+            /** @description The type's source lists each week's releases (/calendar/releases). */
+            weekly_releases: boolean;
             /** @description The type's files are video, so the similar-videos report applies to its libraries. */
             video_files: boolean;
             /** @description An album's files can be moved to another release's numbering and details. */
@@ -20062,6 +20106,36 @@ export interface operations {
             };
             400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];
+        };
+    };
+    listWeekReleases: {
+        parameters: {
+            query: {
+                category_id: number;
+                /** @description Any day of the ISO week asked for, as 2027-01-06. */
+                date: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The week's releases by publisher. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReleaseWeek"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            429: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
         };
     };
     listCalendarDates: {

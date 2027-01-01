@@ -10,6 +10,7 @@ import { useNarrow } from "@/list/useNarrow";
 import { useLibraries } from "@/lib/resources";
 import { addDays, DayView, DaysView, entryKey, entryTarget, isoDate, MonthView, parseIso, weekStart, wednesdayStart } from "./CalendarViews";
 import { PageHeader } from "@/ui/PageHeader";
+import { NewReleases } from "./NewReleases";
 import { copyText } from "@/lib/copyText";
 import { useConfirm } from "@/ui/useConfirm";
 import { Message } from "@/ui/Message";
@@ -139,7 +140,12 @@ export function Calendar() {
       <FeedPanel />
       {view === "month" && <MonthView anchor={anchor} today={today} />}
       {view === "week" && <DaysView start={weekStart(anchor)} days={7} today={today} />}
-      {view === "pull" && <DaysView start={wednesdayStart(anchor)} days={7} today={today} only={isComicRelease} />}
+      {view === "pull" && (
+        <>
+          <DaysView start={wednesdayStart(anchor)} days={7} today={today} only={isComicRelease} />
+          <NewReleases date={isoDate(wednesdayStart(anchor))} />
+        </>
+      )}
       {view === "forecast" && <DaysView start={parseIso(today)} days={7} today={today} />}
       {view === "day" && <DayView date={anchor} today={today} />}
       {view === "agenda" && <ListView />}

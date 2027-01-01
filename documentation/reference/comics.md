@@ -146,6 +146,17 @@ authentication to both APIs; comics.org's limits for one are 4000 requests a day
 Solarr keeps to 1900 of the latter, 100 of them for your searches. A refused account (401, 403) is set aside for an hour,
 or until it is changed, and Solarr asks without it meanwhile.
 
+## Weekly releases
+
+Calendar > Pull list lists what comics.org has as on sale in the ISO week shown, by publisher (the indicia publisher
+without its legal ending, else the cover mark), one line per series and number, variants left out. Add takes the series
+from comics.org by its id; a series of the same name held under another source's id is said so.
+
+The source is the keyless `v2/issues/?on_sale_iso_week=` of comics.org (CC BY-SA 4.0), one request for every 200 issues,
+kept 12 hours. It is volunteer-indexed: on 2027-01-01 the week three weeks back listed 122 issues and the coming week 2.
+No other keyless source with dated issues and clear terms was found (PreviewsWorld's list is gone; Walksoftly is a
+private server of the Mylar project).
+
 ## Following a creator
 
 A writer, artist or other credited creator on a comic page can be followed like an author. The series come from ComicVine (it needs your key): the person is

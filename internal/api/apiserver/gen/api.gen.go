@@ -12756,7 +12756,10 @@ type MediaTypeInfo struct {
 
 	// WantedGrain What Wanted lists: works (Lidarr's albums) or parts (Sonarr's episodes, GET /wanted/parts).
 	WantedGrain MediaTypeInfoWantedGrain `json:"wanted_grain"`
-	Work        MediaTerm                `json:"work"`
+
+	// WeeklyReleases The type's source lists each week's releases (/calendar/releases).
+	WeeklyReleases bool      `json:"weekly_releases"`
+	Work           MediaTerm `json:"work"`
 
 	// WorkImage The shape of a work's picture: an album's square cover, a series' tall poster.
 	WorkImage MediaTypeInfoWorkImage `json:"work_image"`
@@ -15104,6 +15107,36 @@ type ReleaseFilter struct {
 
 // ReleaseFilterKind defines model for ReleaseFilter.Kind.
 type ReleaseFilterKind string
+
+// ReleaseWeek defines model for ReleaseWeek.
+type ReleaseWeek struct {
+	From   string         `json:"from"`
+	Items  []ReleasedItem `json:"items"`
+	Source string         `json:"source"`
+	To     string         `json:"to"`
+}
+
+// ReleasedItem defines model for ReleasedItem.
+type ReleasedItem struct {
+	CoverUrl   string `json:"cover_url"`
+	Date       string `json:"date"`
+	ExternalId string `json:"external_id"`
+
+	// Kind With provider and external_id
+	Kind     string `json:"kind"`
+	Number   string `json:"number"`
+	Provider string `json:"provider"`
+
+	// Publisher Empty where the source states none.
+	Publisher string `json:"publisher"`
+
+	// SameName The library holds a work of this title under another id.
+	SameName bool   `json:"same_name"`
+	Title    string `json:"title"`
+
+	// WorkId The library's work of that id.
+	WorkId *int64 `json:"work_id,omitempty"`
+}
 
 // RemoveAndBlockRequest Each step is independently requestable (architecture.md section 10.8's own text) -- requesting none of the four is accepted and does nothing.
 type RemoveAndBlockRequest struct {
@@ -18272,6 +18305,14 @@ type ListOnThisDayParams struct {
 	Date string `form:"date" json:"date"`
 }
 
+// ListWeekReleasesParams defines parameters for ListWeekReleases.
+type ListWeekReleasesParams struct {
+	CategoryId int64 `form:"category_id" json:"category_id"`
+
+	// Date Any day of the ISO week asked for, as 2027-01-06.
+	Date string `form:"date" json:"date"`
+}
+
 // CreateCategoryJSONBody defines body for CreateCategory for application/json ContentType.
 type CreateCategoryJSONBody struct {
 	// Kind One of the media type's kinds (MediaTypeInfo.kinds); omitted takes its first. The kind's quality profiles and language profile become the library's own.
@@ -21085,6 +21126,9 @@ type ServerInterface interface {
 	// ListOnThisDay What the caller's libraries hold that was released on this day of an earlier year.
 	// (GET /calendar/on-this-day)
 	ListOnThisDay(w http.ResponseWriter, r *http.Request, params ListOnThisDayParams)
+	// ListWeekReleases What the library's source lists as on sale in a week, held or not.
+	// (GET /calendar/releases)
+	ListWeekReleases(w http.ResponseWriter, r *http.Request, params ListWeekReleasesParams)
 	// ListCategories Every category the caller may read (ADR-27).
 	// (GET /categories)
 	ListCategories(w http.ResponseWriter, r *http.Request)
@@ -23250,6 +23294,12 @@ func (_ Unimplemented) GetCalendarFeedICS(w http.ResponseWriter, r *http.Request
 // ListOnThisDay What the caller's libraries hold that was released on this day of an earlier year.
 // (GET /calendar/on-this-day)
 func (_ Unimplemented) ListOnThisDay(w http.ResponseWriter, r *http.Request, params ListOnThisDayParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListWeekReleases What the library's source lists as on sale in a week, held or not.
+// (GET /calendar/releases)
+func (_ Unimplemented) ListWeekReleases(w http.ResponseWriter, r *http.Request, params ListWeekReleasesParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -28243,6 +28293,52 @@ func (siw *ServerInterfaceWrapper) ListOnThisDay(w http.ResponseWriter, r *http.
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListOnThisDay(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListWeekReleases operation middleware
+func (siw *ServerInterfaceWrapper) ListWeekReleases(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListWeekReleasesParams
+
+	// ------------- Required query parameter "category_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "category_id", r.URL.Query(), &params.CategoryId, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "category_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "category_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Required query parameter "date" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "date", r.URL.Query(), &params.Date, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "date"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "date", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListWeekReleases(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -46215,6 +46311,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/calendar/on-this-day", wrapper.ListOnThisDay)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/calendar/releases", wrapper.ListWeekReleases)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/calendar/dates", wrapper.ListCalendarDates)

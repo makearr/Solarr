@@ -4,6 +4,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- Comics: Calendar > Pull list shows each week's new releases from comics.org by publisher, with Add on every series you do not have. comics.org is filled in by volunteers: past weeks fill over some weeks and coming weeks are nearly empty.
 - Comics: an optional comics.org account (Settings > Metadata > Grand Comics Database, with a test button) raises what may be asked from 30 requests an hour to thousands a day; if comics.org refuses it, Solarr asks without it.
 - Comics: where several series share a title and year, the publisher or imprint a file, its metadata or a folder above it names picks between them instead of leaving the file in Review.
 - An audiobook found in several readings of one title and author takes the known one (a person's voice, unabridged, far more ratings), and files that play far longer or shorter than the found reading wait in Review.

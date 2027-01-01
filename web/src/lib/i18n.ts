@@ -4,6 +4,18 @@ type MediaTypeInfo = components["schemas"]["MediaTypeInfo"];
 
 // One English catalogue: every label of the shared pages, with {placeholders} filled from the media type's words.
 const catalogue = {
+  "releases.add": "Add",
+  "releases.addNamed": "Add {title}",
+  "releases.added": "Added",
+  "releases.credit": "Data from {source} (CC BY-SA 4.0).",
+  "releases.inLibrary": "In the library",
+  "releases.lag": "comics.org is filled in by volunteers: the coming weeks are nearly empty, and a past week goes on filling for some weeks. Publishers are as the issues print them.",
+  "releases.library": "Add into",
+  "releases.noPublisher": "Publisher not stated",
+  "releases.none": "Nothing is listed for this week yet.",
+  "releases.reading": "Reading the week's releases.",
+  "releases.sameName": "A series of this name is in the library",
+  "releases.title": "New releases",
   "statusBar.stop": "Stop",
   "workIndex.notRemoved": "{count} could not be removed.",
   "workIndex.stoppedAfter": "Stopped after {count} {count?item|items}; those stay changed.",

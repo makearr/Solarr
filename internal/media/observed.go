@@ -68,6 +68,8 @@ func observed[T any](o observer, capability T) T {
 		*slot = observedUpgrading{*slot, o}
 	case *cutoff.Previewing:
 		*slot = observedCutoffPreviewing{*slot, o}
+	case *WeeklyReleasing:
+		*slot = observedWeeklyReleasing{*slot, o}
 	case *Following:
 		*slot = observedFollowing{*slot, o}
 	case *FollowSearching:
@@ -450,4 +452,14 @@ func (w observedRecommending) RecommendationFeeds(ctx context.Context, categoryI
 func (w observedRecommending) Recommend(ctx context.Context, query RecommendQuery) (items []Recommendation, more bool, err error) {
 	err = w.o.run("discover", func() (e error) { items, more, e = w.Recommending.Recommend(ctx, query); return })
 	return items, more, err
+}
+
+type observedWeeklyReleasing struct {
+	WeeklyReleasing
+	o observer
+}
+
+func (w observedWeeklyReleasing) ReleasesOfWeek(ctx context.Context, categoryID int64, year, week int) (listed ReleaseWeek, err error) {
+	err = w.o.run("release week", func() (e error) { listed, e = w.WeeklyReleasing.ReleasesOfWeek(ctx, categoryID, year, week); return })
+	return listed, err
 }

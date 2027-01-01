@@ -365,6 +365,8 @@ type Config struct {
 
 	// Calendar answers releases in a date window.
 	Calendar CalendarReader
+	// ReleaseWeeks lists a week's releases; nil answers 503.
+	ReleaseWeeks ReleaseWeekReader
 	ArrSync  ArrSync
 	// MediaServerClients builds the client of a media server connection; nil leaves testing one unavailable.
 	MediaServerClients MediaServerClients
@@ -543,6 +545,7 @@ type Server struct {
 	namingSchemes           NamingSchemes
 	navigation              NavigationProvider
 	mediaTypes              MediaTypeCatalog
+	releaseWeeks            ReleaseWeekReader
 	libraryTracks           LibraryTracksReader
 	libraryArtists          LibraryArtistsReader
 	downloadRoots           DownloadFolderChecker
@@ -790,6 +793,7 @@ func New(config Config) (*Server, error) {
 		restores:                config.Restores,
 		configSecrets:           config.ConfigSecrets,
 		calendar:                config.Calendar,
+		releaseWeeks:            config.ReleaseWeeks,
 		indexerTester:           config.IndexerTester,
 		prowlarr:                config.Prowlarr,
 		downloaderTester:        config.DownloaderTester,
@@ -964,6 +968,7 @@ func New(config Config) (*Server, error) {
 			secured.Get("/calendar", server.routeListCalendar)
 			secured.Get("/calendar/dates", server.routeListCalendarDates)
 			secured.Get("/calendar/on-this-day", wrapped.ListOnThisDay)
+			secured.Get("/calendar/releases", wrapped.ListWeekReleases)
 			secured.Get("/system/logs", server.routeListLogs)
 			secured.Get("/system/logs/problems", server.ListLogProblems)
 			secured.Post("/system/logs/problems/{id}/reviewed", server.routeReviewLogProblem)

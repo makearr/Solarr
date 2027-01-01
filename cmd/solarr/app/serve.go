@@ -1033,6 +1033,7 @@ func (p *process) newServer(authConfig apiserver.AuthConfig, prober *egress.Prob
 		LogReader: logSource{ring: p.logRing}, Databases: p.databaseFacts(),
 		ConfigSecrets: []string{p.config.Security.EncryptionKey, strings.TrimPrefix(p.config.Security.EncryptionKey, "base64:")},
 		Calendar:      workcatalog.Calendar{Calendar: library.NewCalendar(p.library, p.partListingTypes())},
+		ReleaseWeeks:  workcatalog.ReleaseWeeks{Registry: p.media, TypeOf: settingsview.Categories{Cache: p.cache}.MediaTypeOf},
 		DatabaseAdmin: databaseAdmin{
 			FS: p.fsys, MediaCoverDir: p.config.Paths.MediaCoverDir, PreviewsDir: filepath.Join(p.config.Paths.ConfigDir, "previews"),
 			CacheDir: p.config.Paths.CacheDir, BackupDir: p.config.Paths.BackupDir,
