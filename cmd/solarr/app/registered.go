@@ -1041,17 +1041,14 @@ func (p *process) comicModule() comic.Module {
 		KindOf: service.KindOf, OptionOf: service.OptionOf, Rehash: p.rehashFile, KeepOld: p.recycleRewritten,
 		RootsOf: p.rootFoldersOf,
 	}
-	var follow *comic.Following
+	follow := &comic.Following{People: library.NewPeople(p.library), Catalog: catalog, Organisations: library.NewOrganisations(p.library), Weekly: p.comicWeekly()}
 	creators, vineOK := service.ComicVine.(comic.CreatorSource)
 	metronCreators, metronOK := service.Metron.(comic.MetronCreators)
-	if vineOK || metronOK {
-		follow = &comic.Following{People: library.NewPeople(p.library), Catalog: catalog}
-		if vineOK {
-			follow.Source = creators
-		}
-		if metronOK {
-			follow.Metron = metronCreators
-		}
+	if vineOK {
+		follow.Source = creators
+	}
+	if metronOK {
+		follow.Metron = metronCreators
 	}
 	comicCovers := comic.NewCoverJob(comic.CoverJobConfig{
 		Artworks: library.NewArtworks(p.library), Pictures: library.NewWorks(p.library), Roots: settingsview.Roots{Cache: p.cache},

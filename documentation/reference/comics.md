@@ -146,6 +146,14 @@ authentication to both APIs; comics.org's limits for one are 4000 requests a day
 Solarr keeps to 1900 of the latter, 100 of them for your searches. A refused account (401, 403) is set aside for an hour,
 or until it is changed, and Solarr asks without it meanwhile.
 
+## Following a publisher
+
+A follow on a publisher's page adds the series whose issue 1 the weekly releases (below) list under the publisher, by
+any of the names it goes by, since a week before the follow; "include the back catalogue" reads the last 8 weeks
+instead, which is as far back as a follow looks. The week ahead is read too. The imprints are those the alias lists give
+(kind `imprint`), shown on the publisher's page and left out per follow with the Imprints option. It needs no key; how
+soon a series is seen depends on comics.org's volunteers.
+
 ## Weekly releases
 
 Calendar > Pull list lists what comics.org has as on sale in the ISO week shown, by publisher (the indicia publisher

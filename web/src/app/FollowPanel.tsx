@@ -95,7 +95,8 @@ function FollowRow({
 }) {
   const queryClient = useQueryClient();
   const roles = subject === "person" ? mediaType.roles.filter((role) => role.followable) : [];
-  const defaults = Object.fromEntries(mediaType.follow_options.map((option) => [option.key, option.default]));
+  const offered = mediaType.follow_options.filter((option) => option.subject === undefined || option.subject === subject);
+  const defaults = Object.fromEntries(offered.map((option) => [option.key, option.default]));
   const [chosen, setChosen] = useState<string[]>(follow?.roles ?? []);
   const [options, setOptions] = useState<Record<string, string[]>>({ ...defaults, ...(follow?.options ?? {}) });
   // Only what the user set is sent: an option left alone keeps the library's own default where the type has one.
@@ -204,7 +205,7 @@ function FollowRow({
               <span className="text-[0.6875rem] text-ink-muted">{t("followPanel.nothingTickedMeansAny")}</span>
             </fieldset>
           )}
-          {mediaType.follow_options.map((option) =>
+          {offered.map((option) =>
             option.many ? (
               <fieldset key={option.key} className="flex flex-col gap-1">
                 <legend className="mb-1 text-ink-muted">{option.label}</legend>

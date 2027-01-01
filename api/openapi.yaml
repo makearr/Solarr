@@ -21014,6 +21014,7 @@ components:
       type: object
       required: [key, label, many, choices, default]
       properties:
+        subject: { type: string, enum: [person, organisation], description: Only follows of this kind of subject have the option; absent is both. }
         key: { type: string }
         label: { type: string }
         many: { type: boolean, description: Takes a list of choices; otherwise exactly one. }
@@ -21143,6 +21144,10 @@ components:
         country: { type: string }
         logo_url: { type: string }
         monitored: { type: boolean }
+        imprints:
+          type: array
+          items: { type: string }
+          description: A publisher's imprints, as the alias lists name them.
         ids:
           type: object
           additionalProperties: { type: string }

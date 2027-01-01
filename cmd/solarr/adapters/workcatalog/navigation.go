@@ -238,6 +238,9 @@ func (m MediaTypes) List() []apiserver.MediaTypeInfo {
 		}
 		for _, option := range descriptor.FollowOptions {
 			view := gen.FollowOption{Key: option.Key, Label: option.Label, Many: option.Many, Default: option.Default}
+			if option.Subject != "" {
+				view.Subject = new(gen.FollowOptionSubject(option.Subject))
+			}
 			for _, choice := range option.Choices {
 				view.Choices = append(view.Choices, struct {
 					Key   string `json:"key"`

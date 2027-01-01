@@ -254,6 +254,7 @@ func (Module) Descriptor() media.Descriptor {
 		},
 		Facets:         facets(),
 		MonitorOptions: monitorChoices,
+		FollowOptions:  followOptions,
 		WeeklyReleases: true,
 		WorkImage:      media.ImagePoster,
 		WantedGrain:    media.WantedParts,

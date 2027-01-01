@@ -1659,7 +1659,27 @@
         "text": "fileSetting.comic.reader_files"
       }
     ],
-    "follow_options": [],
+    "follow_options": [
+      {
+        "choices": [
+          {
+            "key": "include",
+            "label": "Include"
+          },
+          {
+            "key": "leave_out",
+            "label": "Leave out"
+          }
+        ],
+        "default": [
+          "include"
+        ],
+        "key": "imprints",
+        "label": "Imprints",
+        "many": false,
+        "subject": "organisation"
+      }
+    ],
     "genre_tree": {
       "key": "comics",
       "label": "Comics"

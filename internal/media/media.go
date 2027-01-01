@@ -67,6 +67,8 @@ type FollowOption struct {
 	Many    bool
 	Choices []Choice
 	Default []string
+	// Subject limits the option to follows of a "person" or an "organisation"; empty is both.
+	Subject string
 }
 
 // ProgramExtensions are files that run: in a release of pictures, sound or video they are never what was asked for.

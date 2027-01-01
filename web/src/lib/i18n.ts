@@ -4,6 +4,7 @@ type MediaTypeInfo = components["schemas"]["MediaTypeInfo"];
 
 // One English catalogue: every label of the shared pages, with {placeholders} filled from the media type's words.
 const catalogue = {
+  "organisationIndex.imprints": "Imprints: {names}",
   "releases.add": "Add",
   "releases.addNamed": "Add {title}",
   "releases.added": "Added",

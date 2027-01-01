@@ -16153,6 +16153,11 @@ export interface components {
             editable?: boolean;
         };
         FollowOption: {
+            /**
+             * @description Only follows of this kind of subject have the option; absent is both.
+             * @enum {string}
+             */
+            subject?: "person" | "organisation";
             key: string;
             label: string;
             /** @description Takes a list of choices; otherwise exactly one. */
@@ -16273,6 +16278,8 @@ export interface components {
             country?: string;
             logo_url?: string;
             monitored: boolean;
+            /** @description A publisher's imprints, as the alias lists name them. */
+            imprints?: string[];
             ids: {
                 [key: string]: string;
             };

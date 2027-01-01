@@ -1163,7 +1163,7 @@ func (p *process) newServer(authConfig apiserver.AuthConfig, prober *egress.Prob
 				return source
 			},
 		},
-		Organisations: persons.Organisations{Now: func() int64 { return p.now().Unix() }, Organisations: library.NewOrganisations(p.library), Works: library.NewWorks(p.library)},
+		Organisations: persons.Organisations{Now: func() int64 { return p.now().Unix() }, Organisations: library.NewOrganisations(p.library), Works: library.NewWorks(p.library), Imprints: library.NewSeriesReader(p.library).Imprints},
 		ArtistActions: persons.ArtistActions{
 			People: library.NewPeople(p.library), Monitor: p.worksMonitor(),
 			SearchArtist: p.searchArtistJob, RefreshArtist: p.refreshArtistJob,

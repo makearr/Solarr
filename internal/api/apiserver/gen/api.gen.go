@@ -1345,6 +1345,24 @@ func (e FitNoteTag) Valid() bool {
 	}
 }
 
+// Defines values for FollowOptionSubject.
+const (
+	FollowOptionSubjectOrganisation FollowOptionSubject = "organisation"
+	FollowOptionSubjectPerson       FollowOptionSubject = "person"
+)
+
+// Valid indicates whether the value is a known member of the FollowOptionSubject enum.
+func (e FollowOptionSubject) Valid() bool {
+	switch e {
+	case FollowOptionSubjectOrganisation:
+		return true
+	case FollowOptionSubjectPerson:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for FranchiseKind.
 const (
 	FranchiseKindCustom    FranchiseKind = "custom"
@@ -10470,7 +10488,13 @@ type FollowOption struct {
 
 	// Many Takes a list of choices; otherwise exactly one.
 	Many bool `json:"many"`
+
+	// Subject Only follows of this kind of subject have the option; absent is both.
+	Subject *FollowOptionSubject `json:"subject,omitempty"`
 }
+
+// FollowOptionSubject Only follows of this kind of subject have the option; absent is both.
+type FollowOptionSubject string
 
 // FollowPreview defines model for FollowPreview.
 type FollowPreview struct {
@@ -13487,7 +13511,10 @@ type OrganisationDetail struct {
 	CreditsNextCursor *string           `json:"credits_next_cursor,omitempty"`
 	Id                int64             `json:"id"`
 	Ids               map[string]string `json:"ids"`
-	Kind              string            `json:"kind"`
+
+	// Imprints A publisher's imprints, as the alias lists name them.
+	Imprints *[]string `json:"imprints,omitempty"`
+	Kind     string    `json:"kind"`
 
 	// Libraries Only libraries the caller may read.
 	Libraries []PersonLibrary `json:"libraries"`

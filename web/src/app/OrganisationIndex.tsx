@@ -226,6 +226,9 @@ export function OrganisationPage() {
         }
         subtitle={[organisation.country?.toUpperCase(), organisation.kind].filter(Boolean).join(" · ")}
       />
+      {organisation.imprints && (
+        <p className="text-sm text-ink-muted">{t("organisationIndex.imprints", { names: organisation.imprints.join(", ") })}</p>
+      )}
       <FollowPanel subject="organisation" subjectId={organisation.id} libraryIds={sectionIds} />
       {sectionIds.map((categoryId) => {
         const library = libraries.data?.find((entry) => entry.id === categoryId);

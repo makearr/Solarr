@@ -33,12 +33,16 @@ type MetronCreators interface {
 }
 
 // Following is the comic type's part of a follow: the series a followed creator has credits on at ComicVine and Metron,
-// those that started from the year of the follow on, or every one for a back-catalogue follow.
+// those that started from the year of the follow on, or every one for a back-catalogue follow; for a publisher, the
+// series whose first issue comics.org lists as on sale (publisherfollow.go).
 type Following struct {
 	Source  CreatorSource
 	Metron  MetronCreators
 	People  library.People
 	Catalog Catalog
+	// Organisations and Weekly serve a publisher's follow; nil offers none.
+	Organisations Publishers
+	Weekly        *Weekly
 }
 
 var _ media.Following = Following{}
@@ -51,6 +55,9 @@ func (Following) FollowLimit(media.Follow) int {
 // FollowCandidates implements media.Following: newest series first, with what the library holds marked; a series both
 // sources list is one candidate.
 func (f Following) FollowCandidates(ctx context.Context, follow media.Follow) ([]media.FollowCandidate, error) {
+	if follow.SubjectType == "organisation" {
+		return f.publisherCandidates(ctx, follow)
+	}
 	comicVine := f.Source != nil && f.Source.Configured()
 	metronOn := f.Metron != nil && f.Metron.Configured()
 	if follow.SubjectType != "person" || (!comicVine && !metronOn) {
