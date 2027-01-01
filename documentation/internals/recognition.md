@@ -148,6 +148,12 @@ A file whose name says nothing is read with its folder's name, but a season dire
 ("Season 02" is not absolute 2): such a file is matched by its tags, title or subtitles, else left for Review. In
 "Title 13 - 041" the 13 ends the title; a range pads both of its ends alike.
 
+## Books: a file named "01"
+
+A book file names itself, an audiobook's chapters are read by their folders. A book file called just "01" under
+"Author/07 - Title/" says nothing itself and is read by its folders too. Only the first number: "02" in a folder may
+be a series' second book, which the folder does not name.
+
 ## Scenes: a studio before the title
 
 "Studio - Title" has no brackets and no date, so the parser keeps it whole. When a candidate is of the studio before the

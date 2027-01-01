@@ -60,6 +60,7 @@ var (
 	separatorPattern = regexp.MustCompile(`\s+-\s+|\s*[–—]\s*`)
 	// exportDate is the " on 02+04+2013" an Open Library export puts after the author.
 	exportDate = regexp.MustCompile(`\s+on\s+\d{2}\+\d{2}\+\d{4}\b`)
+	firstNumber = regexp.MustCompile(`^0{0,2}1$`)
 	byPattern  = regexp.MustCompile(`(?i)^(.+?)\s+by\s+(.+)$`)
 	formatWord = regexp.MustCompile(`(?i)\b(epub3|epub|azw3|azw|kfx|mobi|pdf|fb2|djvu|cbz|m4b|m4a|mp3|aac|flac|ogg|opus|wma)\b`)
 	noiseWords = regexp.MustCompile(`(?i)\b(?:(?:hardcover|hardback|paperback|kindle|unknown)\s+edition|unabridged|abridged|retail|ebook|e-book|audiobook|audio\s?book|proper|repack|rerip|` +
@@ -232,6 +233,8 @@ func ParsePath(relPath string, byFolder bool) (Info, bool) {
 	folder := path.Dir(relPath)
 	var info Info
 	var ok bool
+	// A lone "01.epub" under "Author/Title/" says nothing itself; a higher number there may be a series's other book.
+	byFolder = byFolder || (firstNumber.MatchString(strings.TrimSuffix(base, path.Ext(base))) && path.Dir(folder) != ".")
 	if byFolder && folder != "." {
 		info, ok = Parse(path.Base(folder))
 		folder = path.Dir(folder)

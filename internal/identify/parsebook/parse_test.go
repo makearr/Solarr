@@ -208,3 +208,20 @@ func TestNames_AnotherBookOfTheSeriesBeforeTheColonIsNotTheBook(t *testing.T) {
 		}
 	}
 }
+
+func TestABookFileNamedByANumberIsReadByItsFolders(t *testing.T) {
+	info, ok := parsebook.ParsePath("Ada Quill/07 - The Quiet Pier/01.epub", false)
+	if !ok || info.Author != "Ada Quill" || !slices.Contains(info.Titles, "The Quiet Pier") {
+		t.Errorf("read %q by %q, %v", info.Title, info.Author, ok)
+	}
+	// With one folder only, the folder is the author's, as for any book file.
+	if info, _ = parsebook.ParsePath("Ada Quill/01.epub", false); info.Author != "Ada Quill" || info.Title != "01" {
+		t.Errorf("read %q by %q under a lone folder", info.Title, info.Author)
+	}
+}
+
+func TestAHigherNumberInASeriesFolderIsNotTheFoldersTitle(t *testing.T) {
+	if info, _ := parsebook.ParsePath("Ada Quill/Harbour Cycle/02.epub", false); info.Title == "Harbour Cycle" {
+		t.Errorf("a second book was read as %q", info.Title)
+	}
+}
