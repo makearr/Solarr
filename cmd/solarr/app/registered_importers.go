@@ -179,7 +179,7 @@ func (p *process) tvImporter() tv.Importer {
 		Categories: categories, BlockedContent: library.NewBlockedContentStore(p.library), Clock: clock.NewSystem(), Logger: p.logger,
 		Exclusions:     workcatalog.WorkExclusions{Exclusions: library.NewExclusions(p.library)},
 		TransferLadder: p.transferLadder, RenameOnImport: p.renameOnImport, GroupID: lookupGroupID, BelowCutoff: p.belowCutoff, RefuseWorse: p.refuseWorseEpisode,
-		ExtraFiles: p.extraFileExtensions, SharedFiles: p.enqueueSharedFiles, AfterPlacing: p.enqueueServerFilesFor, Probe: p.probeMeasured,
+		ExtraFiles: p.extraFileExtensions, SubtitlePolicy: p.subtitlePolicy, SharedFiles: p.enqueueSharedFiles, AfterPlacing: p.enqueueServerFilesFor, Probe: p.probeMeasured,
 		Fingerprint: p.fingerprintVideo, SameVideos: p.sameVideos, SeriesVideos: p.seriesVideos,
 		ParallelFiles:  func() int { return p.cache.Snapshot().VideoParallelFiles() },
 		DuplicateCheck: func() bool { return p.cache.Snapshot().ImportDuplicateCheck() },

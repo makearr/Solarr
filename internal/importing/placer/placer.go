@@ -48,6 +48,9 @@ type Blocked interface {
 	FindByHash(ctx context.Context, oshash, quickHash string, now int64) ([]library.BlockedContent, error)
 }
 
+// SubtitlePolicy answers what the quality settings of a work in a library keep of subtitles.
+type SubtitlePolicy func(ctx context.Context, workID, categoryID int64) (subtitlefile.Policy, error)
+
 // Config is what a Placer needs; Blocked, TransferLadder, GroupID and Logger are optional.
 type Config struct {
 	FS             fsx.FS
@@ -60,7 +63,7 @@ type Config struct {
 	TransferLadder func() []mover.PlaceMethod
 	GroupID        func(name string) (int, error)
 	// SubtitlePolicy is what the quality profile of a work in a library keeps; nil keeps the defaults.
-	SubtitlePolicy func(ctx context.Context, workID, categoryID int64) (subtitlefile.Policy, error)
+	SubtitlePolicy SubtitlePolicy
 }
 
 // Placer places the files of one unit for a media type that names them itself.

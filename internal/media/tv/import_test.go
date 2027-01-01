@@ -15,6 +15,7 @@ import (
 	"github.com/makearr/Solarr/internal/db/store"
 	"github.com/makearr/Solarr/internal/identify/learned"
 	"github.com/makearr/Solarr/internal/identify/model"
+	"github.com/makearr/Solarr/internal/identify/subtitlefile"
 	"github.com/makearr/Solarr/internal/importing/batch"
 	"github.com/makearr/Solarr/internal/importing/inspect"
 	"github.com/makearr/Solarr/internal/media/tv"
@@ -362,6 +363,14 @@ func TestCommitHeldPlacesAUnitAsTheSeriesNamedAndRefusesWhatAddsNothing(t *testi
 
 // Sonarr's "import extra files": a subtitle named after an episode comes along under the episode's new name.
 func TestImportBringsAlongTheSubtitlesNamedAfterAnEpisode(t *testing.T) {
+	english, forced := "Example Show/Season 1/Example Show - S01E01 - Episode.en.srt", "Example Show/Season 1/Example Show - S01E01 - Episode.de.forced.srt"
+	importsSubtitles(t, subtitlefile.Policy{}, []string{forced, english})
+	importsSubtitles(t, subtitlefile.Policy{DropForced: true}, []string{english})
+}
+
+// importsSubtitles imports an episode with four files beside it under a subtitle policy and expects exactly want placed.
+func importsSubtitles(t *testing.T, policy subtitlefile.Policy, want []string) {
+	t.Helper()
 	service, opened := newService(t, searchSkyhook{series: fixtureSkyhook()}, fakeTVmaze{err: tvmaze.ErrNotFound})
 	fake := clock.NewFakeAtEpoch()
 	fake.Set(addNow)
@@ -399,6 +408,7 @@ func TestImportBringsAlongTheSubtitlesNamedAfterAnEpisode(t *testing.T) {
 		Identity: library.NewIdentity(opened), Desired: library.NewDesired(opened), Acquisitions: noAcquisition{},
 		Resolver:   tv.Resolver{Service: service, Reader: reader, Clock: fake, DefaultProfileID: 1, Categories: categories{}},
 		Categories: categories{}, Clock: fake, ExtraFiles: func(int64) []string { return []string{"srt"} },
+		SubtitlePolicy: func(context.Context, int64, int64) (subtitlefile.Policy, error) { return policy, nil },
 	})
 	result, err := importer.ImportBatch(t.Context(), batch.Request{SessionID: 1, CategoryID: 3, SourcePath: "/downloads", Units: []inspect.Unit{unit}, UnitIDs: []int64{1}})
 	if err != nil || result.Placements[0] == nil {
@@ -409,10 +419,6 @@ func TestImportBringsAlongTheSubtitlesNamedAfterAnEpisode(t *testing.T) {
 		extras = append(extras, extra.RelPath)
 	}
 	slices.Sort(extras)
-	want := []string{
-		"Example Show/Season 1/Example Show - S01E01 - Episode.de.forced.srt",
-		"Example Show/Season 1/Example Show - S01E01 - Episode.en.srt",
-	}
 	if !slices.Equal(extras, want) {
 		t.Fatalf("extras = %v, want %v: the nfo is not a listed kind and notes.srt belongs to no episode", extras, want)
 	}

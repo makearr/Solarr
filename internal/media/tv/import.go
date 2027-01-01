@@ -71,7 +71,9 @@ type ImporterConfig struct {
 	TransferLadder func() []mover.PlaceMethod
 	// ExtraFiles lists the extensions of files brought along into a library with the episode they are named after; nil
 	// brings none.
-	ExtraFiles     func(categoryID int64) []string
+	ExtraFiles func(categoryID int64) []string
+	// SubtitlePolicy is what the quality settings keep of subtitles; nil keeps the defaults.
+	SubtitlePolicy placer.SubtitlePolicy
 	RenameOnImport func() bool
 	GroupID        func(name string) (int, error)
 	// BelowCutoff says an owned file misses its library's cutoff, so a download may replace it; nil lets any owned
@@ -122,6 +124,7 @@ func NewImporter(config ImporterConfig) Importer {
 	return Importer{config: config, logger: logger, matcher: matcher, placer: placer.New(placer.Config{
 		FS: config.FS, Roots: config.Roots, Affinity: config.Affinity, Identity: config.Identity, Blocked: config.BlockedContent,
 		Clock: config.Clock, Logger: logger, TransferLadder: config.TransferLadder, GroupID: config.GroupID,
+		SubtitlePolicy: config.SubtitlePolicy,
 	})}
 }
 
