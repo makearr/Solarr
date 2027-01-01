@@ -33,6 +33,8 @@ type Info struct {
 	Season, Episode int
 	// DurationSec is the file's own length when it was probed; it tells apart scenes that share a title, studio and day.
 	DurationSec int
+	// guessedStudio says the studio was read from the name's first part, not from a tag.
+	guessedStudio bool
 }
 
 var (
@@ -100,7 +102,8 @@ func ParseName(name string) (Info, bool) {
 	if info, ok := parseDayFirst(name); ok {
 		return info, true
 	}
-	if info, ok := ParseRelease(name); ok {
+	// A file a person named keeps its whole name where its studio would only be a guess from the first part.
+	if info, ok := ParseRelease(name); ok && !info.guessedStudio {
 		return info, true
 	}
 	info := plainName(name)
@@ -166,7 +169,7 @@ func ParseRelease(name string) (Info, bool) {
 		match = indexedName.FindStringSubmatch(name)
 	}
 	if match == nil {
-		return Info{}, false
+		return datedName(name)
 	}
 	year, _ := strconv.Atoi(match[2])
 	if len(match[2]) == 2 {
@@ -177,7 +180,7 @@ func ParseRelease(name string) (Info, bool) {
 	}
 	date := strconv.Itoa(year) + "-" + match[3] + "-" + match[4]
 	if !isDate(date) {
-		return Info{}, false
+		return datedName(name)
 	}
 	info := Info{Studio: match[1], Year: year, Date: date}
 	rest := match[5]
