@@ -4,6 +4,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- Obfuscated release and file names (hashes, "abc.xyz") are no longer read as titles by the film, book and music readers, as the series reader already did; a film file named so takes its folder's name.
 - Comic and manga names written with dots and a bracket (`Title.005.(2016).cbz`) are read: the issue was lost.
 - Usenet comic releases (`Title.008.2025.HYBRID.COMIC.eBook-GRP`), a publisher or reading-order number before the series (`Marvel-Title.003...`, `059 - Title 008`) and "No 08" are read; such releases matched nothing before.
 - Many more comic and manga names are read: a story title after the issue number, "03 of 06", "Issue 3", "Ep. 014", "Tome 3", cover dates, a run named by its year, names joined by `_` or `-`.

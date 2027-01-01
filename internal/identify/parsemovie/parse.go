@@ -121,6 +121,9 @@ func parse(name string, thisYear int) (Info, bool) {
 	if extensions[strings.ToLower(path.Ext(work))] {
 		work = strings.TrimSuffix(work, path.Ext(work))
 	}
+	if releasename.Hashed(work) {
+		return info, false
+	}
 	work = readIDs(&info, work)
 	work, fansub := withoutLeadingGroup(work, thisYear)
 	work = readEdition(&info, work, thisYear)

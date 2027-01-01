@@ -39,11 +39,6 @@ var (
 		compile(`\.S\d+\.Special\.(?<episodetitle>.+?)(?:\.(?:720p|1080p|2160p|HDTV|WEB|WEBRip|WEB-DL)\.|$)`, regexp2.IgnoreCase),
 	}
 
-	rejectHashedRes = compileAllOptions(0,
-		`^[0-9a-zA-Z]{32}`, `^[a-z0-9]{24}$`, `^[A-Z]{11}\d{3}$`, `^[a-z]{12}\d{3}$`, `^Backup_\d{5,}S\d{2}-\d{2}$`,
-		`^123$`, `^\d{6}_\d{2}$`, `^[0-9a-zA-Z]{30}`, `^[0-9a-zA-Z]{26}`, `^[0-9a-zA-Z]{39}`, `^[0-9a-zA-Z]{24}`)
-	rejectHashedInsensitiveRes = compileAllOptions(regexp2.IgnoreCase, `^abc$`, `^abc[-_. ]xyz`, `^b00bs$`)
-
 	seasonFolderReject  = compile(`^(Season[ ._-]*\d+|Specials)$`, 0)
 	reversedTitleRe     = compile(`(?:^|[-._ ])(p027|p0801|\d{2,3}E\d{2}S)[-._ ]`, 0)
 	normalizeRe         = compile(`((?:\b|_)(?<!^)([aà](?!$)|an|the|and|or|of)(?!$)(?:\b|_))|\W|_`, regexp2.IgnoreCase)
@@ -330,23 +325,12 @@ func reverseTitle(title string) string {
 }
 
 func validBeforeParsing(title string) bool {
-	lower := strings.ToLower(title)
-	if strings.Contains(lower, "password") && strings.Contains(lower, "yenc") {
-		return false
-	}
 	if !strings.ContainsFunc(title, func(r rune) bool { return unicode.IsLetter(r) || unicode.IsDigit(r) }) {
 		return false
 	}
 	withoutExtension := removeFileExtension(title)
-	for _, re := range rejectHashedRes {
-		if isMatch(re, withoutExtension) {
-			return false
-		}
-	}
-	for _, re := range rejectHashedInsensitiveRes {
-		if isMatch(re, withoutExtension) {
-			return false
-		}
+	if releasename.Hashed(withoutExtension) || releasename.Hashed(title) {
+		return false
 	}
 	return !isMatch(seasonFolderReject, withoutExtension)
 }
