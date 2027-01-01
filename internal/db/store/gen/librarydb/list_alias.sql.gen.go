@@ -369,6 +369,92 @@ func (q *Queries) FindListAlias(ctx context.Context, arg FindListAliasParams) (i
 	return id, err
 }
 
+const listAliasRows = `-- name: ListAliasRows :many
+SELECT a.alias_key, CAST(MIN(a.id) AS INTEGER) AS first_id, CAST(MIN(CASE WHEN a.rank = 1 THEN 0 ELSE 1 END) AS INTEGER) AS behind,
+  a.entity, a.part_ref, CAST(MAX(a.name) AS TEXT) AS name, CAST(MAX(a.alias) AS TEXT) AS alias, CAST(MAX(a.language) AS TEXT) AS language,
+  CAST(MAX(a.kind) AS TEXT) AS kind, CAST(MAX(a.provider) AS TEXT) AS provider, CAST(MAX(a.external_id) AS TEXT) AS external_id,
+  CAST(GROUP_CONCAT(DISTINCT a.media_type) AS TEXT) AS media_types, CAST(GROUP_CONCAT(DISTINCT a.list_id) AS TEXT) AS list_ids,
+  CAST(COALESCE(GROUP_CONCAT(CASE WHEN a.rank = 1 THEN a.id END), '') AS TEXT) AS own_ids
+FROM list_alias a
+WHERE CAST(?1 AS TEXT) = '' OR instr(a.alias_key, CAST(?1 AS TEXT)) > 0
+  OR instr(a.name_key, CAST(?1 AS TEXT)) > 0
+GROUP BY a.alias_key, a.entity, a.name_key, CASE WHEN a.name_key = '' THEN a.provider || ' ' || a.external_id ELSE '' END, a.part_ref
+HAVING behind > CAST(?2 AS INTEGER)
+  OR (behind = CAST(?2 AS INTEGER) AND (a.alias_key > ?3
+    OR (a.alias_key = ?3 AND first_id > CAST(?4 AS INTEGER))))
+ORDER BY behind, a.alias_key, first_id LIMIT ?5
+`
+
+type ListAliasRowsParams struct {
+	Search      string
+	AfterBehind int64
+	AfterKey    string
+	AfterID     int64
+	Page        int64
+}
+
+type ListAliasRowsRow struct {
+	AliasKey   string
+	FirstID    int64
+	Behind     int64
+	Entity     string
+	PartRef    string
+	Name       string
+	Alias      string
+	Language   string
+	Kind       string
+	Provider   string
+	ExternalID string
+	MediaTypes string
+	ListIds    string
+	OwnIds     string
+}
+
+// The page's rows: one name of one thing whatever the media types and ids, the entries typed here first.
+func (q *Queries) ListAliasRows(ctx context.Context, arg ListAliasRowsParams) ([]ListAliasRowsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listAliasRows,
+		arg.Search,
+		arg.AfterBehind,
+		arg.AfterKey,
+		arg.AfterID,
+		arg.Page,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListAliasRowsRow{}
+	for rows.Next() {
+		var i ListAliasRowsRow
+		if err := rows.Scan(
+			&i.AliasKey,
+			&i.FirstID,
+			&i.Behind,
+			&i.Entity,
+			&i.PartRef,
+			&i.Name,
+			&i.Alias,
+			&i.Language,
+			&i.Kind,
+			&i.Provider,
+			&i.ExternalID,
+			&i.MediaTypes,
+			&i.ListIds,
+			&i.OwnIds,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listCanonicalTitlesOfType = `-- name: ListCanonicalTitlesOfType :many
 SELECT canonical_title FROM work WHERE media_type = ?
 `

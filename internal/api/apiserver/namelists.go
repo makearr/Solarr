@@ -34,17 +34,19 @@ type NameListInput struct {
 
 // AliasName is a name of one thing as every alias list has it.
 type AliasName struct {
-	Entry listfile.Entry
-	Lists []string
-	OwnID int64
+	Entry  listfile.Entry
+	Types  []string
+	Lists  []string
+	OwnIDs []int64
 }
 
 // BlockedName is a blocked name as every block list has it.
 type BlockedName struct {
-	Entry listfile.Block
-	Lists []string
-	OwnID int64
-	Off   bool
+	Entry  listfile.Block
+	Types  []string
+	Lists  []string
+	OwnIDs []int64
+	Off    bool
 }
 
 // NameLists administers the alias and block lists; cmd/solarr/app implements it. Invalid input answers config.Problems
@@ -279,7 +281,7 @@ func (s *Server) ListAliasEntries(w http.ResponseWriter, r *http.Request, params
 	for i, name := range found {
 		e := name.Entry
 		body.Entries[i] = gen.AliasEntry{Type: e.Type, Entity: e.Entity, Name: e.Name, Provider: e.Provider, ExternalId: e.ID, Part: e.Part,
-			Alias: e.Alias, Language: e.Language, Kind: e.Kind, Lists: name.Lists, OwnId: name.OwnID}
+			Alias: e.Alias, Language: e.Language, Kind: e.Kind, Types: name.Types, Lists: name.Lists, OwnIds: append([]int64{}, name.OwnIDs...)}
 	}
 	writeJSON(w, s.logger, http.StatusOK, body)
 }
@@ -345,7 +347,7 @@ func (s *Server) ListBlockEntries(w http.ResponseWriter, r *http.Request, params
 		e := name.Entry
 		views[i] = gen.BlockEntry{Type: e.Type, Match: gen.BlockEntryMatch(e.Match), Value: e.Value, Name: e.Name,
 			Category: gen.BlockEntryCategory(e.Category), Note: e.Note, Source: e.Source, Licence: e.Licence, Allow: e.Allow,
-			Lists: name.Lists, OwnId: name.OwnID, Off: name.Off}
+			Types: name.Types, Lists: name.Lists, OwnIds: append([]int64{}, name.OwnIDs...), Off: name.Off}
 	}
 	writeJSON(w, s.logger, http.StatusOK, views)
 }

@@ -228,17 +228,21 @@ func (s Service) exportBlocks(ctx context.Context, out io.Writer, format string)
 	return writer.Close()
 }
 
-// MergedBlock is one blocked name with every list that brings it.
+// MergedBlock is one blocked name with every media type it is listed for and every list that brings it.
 type MergedBlock struct {
+	// Block is the entry as the first list has it; its Type is the first of Types.
 	listfile.Block
+	// Types are the media types, "" for every one.
+	Types []string
 	Lists []string
-	// OwnID is the entry typed here, 0 when only other lists bring it; Off says an allowing entry switches it off.
-	OwnID int64
-	Off   bool
+	// OwnIDs are the entries typed here, none when only other lists bring it; Off says an allowing entry switches it off.
+	OwnIDs []int64
+	Off    bool
 }
 
 // MergedBlocks is every list that is on as one: an entry several bring counts once, the first of them speaking
-// (typed here, then added, then shipped); search is a part of the value, its name, note or category.
+// (typed here, then added, then shipped), and so does one listed alike for several media types. Typed entries come
+// first; search is a part of the value, its name, note or category.
 func (s Service) MergedBlocks(ctx context.Context, search string) ([]MergedBlock, error) {
 	stored, err := s.Lists.BlockEntries(ctx)
 	if err != nil {
@@ -253,29 +257,47 @@ func (s Service) MergedBlocks(ctx context.Context, search string) ([]MergedBlock
 			allowed[key(entry.Block)] = true
 		}
 	}
-	var out []MergedBlock
+	var typed []MergedBlock
 	at := map[string]int{}
 	for _, entry := range stored {
 		index, found := at[key(entry.Block)]
 		if !found {
-			index = len(out)
+			index = len(typed)
 			at[key(entry.Block)] = index
 			anyType := entry.Block
 			anyType.Type = ""
-			out = append(out, MergedBlock{Block: entry.Block, Off: !entry.Allow && (allowed[key(entry.Block)] || allowed[key(anyType)])})
+			typed = append(typed, MergedBlock{Block: entry.Block, Types: []string{entry.Type}, Off: !entry.Allow && (allowed[key(entry.Block)] || allowed[key(anyType)])})
 		}
-		if !slices.Contains(out[index].Lists, entry.ListName) {
-			out[index].Lists = append(out[index].Lists, entry.ListName)
+		if !slices.Contains(typed[index].Lists, entry.ListName) {
+			typed[index].Lists = append(typed[index].Lists, entry.ListName)
 		}
 		if entry.ListKind == settings.NameListOwn {
-			out[index].OwnID = entry.ID
+			typed[index].OwnIDs = append(typed[index].OwnIDs, entry.ID)
 		}
+	}
+	// Alike in all but the media type, and in the same state, makes one row.
+	var out []MergedBlock
+	rows := map[string]int{}
+	for _, one := range typed {
+		alike := fmt.Sprintf("%s\x00%s\x00%s\x00%t\x00%t\x00%t\x00%s", one.Match, blockrules.Key(one.Match, one.Value), one.Category,
+			one.Allow, one.Off, len(one.OwnIDs) > 0, strings.Join(one.Lists, "\x00"))
+		index, found := rows[alike]
+		if !found {
+			rows[alike] = len(out)
+			out = append(out, one)
+			continue
+		}
+		out[index].Types = append(out[index].Types, one.Types...)
+		out[index].OwnIDs = append(out[index].OwnIDs, one.OwnIDs...)
 	}
 	search = strings.ToLower(strings.TrimSpace(search))
 	out = slices.DeleteFunc(out, func(m MergedBlock) bool {
 		return !strings.Contains(strings.ToLower(m.Value+"\x00"+m.Name+"\x00"+m.Note+"\x00"+m.Category), search)
 	})
 	slices.SortStableFunc(out, func(a, b MergedBlock) int {
+		if own := min(len(b.OwnIDs), 1) - min(len(a.OwnIDs), 1); own != 0 {
+			return own
+		}
 		if order := slices.Index(listfile.Categories, a.Category) - slices.Index(listfile.Categories, b.Category); order != 0 {
 			return order
 		}

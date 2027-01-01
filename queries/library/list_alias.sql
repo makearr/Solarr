@@ -141,6 +141,22 @@ GROUP BY a.alias_key, a.media_type, a.entity, a.name_key, a.provider, a.external
 HAVING a.alias_key > sqlc.arg(after_key) OR MIN(a.id) > sqlc.arg(after_id)
 ORDER BY a.alias_key, first_id LIMIT sqlc.arg(page);
 
+-- The page's rows: one name of one thing whatever the media types and ids, the entries typed here first.
+-- name: ListAliasRows :many
+SELECT a.alias_key, CAST(MIN(a.id) AS INTEGER) AS first_id, CAST(MIN(CASE WHEN a.rank = 1 THEN 0 ELSE 1 END) AS INTEGER) AS behind,
+  a.entity, a.part_ref, CAST(MAX(a.name) AS TEXT) AS name, CAST(MAX(a.alias) AS TEXT) AS alias, CAST(MAX(a.language) AS TEXT) AS language,
+  CAST(MAX(a.kind) AS TEXT) AS kind, CAST(MAX(a.provider) AS TEXT) AS provider, CAST(MAX(a.external_id) AS TEXT) AS external_id,
+  CAST(GROUP_CONCAT(DISTINCT a.media_type) AS TEXT) AS media_types, CAST(GROUP_CONCAT(DISTINCT a.list_id) AS TEXT) AS list_ids,
+  CAST(COALESCE(GROUP_CONCAT(CASE WHEN a.rank = 1 THEN a.id END), '') AS TEXT) AS own_ids
+FROM list_alias a
+WHERE CAST(sqlc.arg(search) AS TEXT) = '' OR instr(a.alias_key, CAST(sqlc.arg(search) AS TEXT)) > 0
+  OR instr(a.name_key, CAST(sqlc.arg(search) AS TEXT)) > 0
+GROUP BY a.alias_key, a.entity, a.name_key, CASE WHEN a.name_key = '' THEN a.provider || ' ' || a.external_id ELSE '' END, a.part_ref
+HAVING behind > CAST(sqlc.arg(after_behind) AS INTEGER)
+  OR (behind = CAST(sqlc.arg(after_behind) AS INTEGER) AND (a.alias_key > sqlc.arg(after_key)
+    OR (a.alias_key = sqlc.arg(after_key) AND first_id > CAST(sqlc.arg(after_id) AS INTEGER))))
+ORDER BY behind, a.alias_key, first_id LIMIT sqlc.arg(page);
+
 -- name: FindListAlias :one
 SELECT id FROM list_alias WHERE list_id = ? AND alias_key = ? AND media_type = ? AND entity = ? AND name_key = ? AND provider = ?
   AND external_id = ? AND part_ref = ? LIMIT 1;

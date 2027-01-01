@@ -891,6 +891,8 @@ type Querier interface {
 	// The music albums with a file on the roots, by id, with what the checks of a whole album read.
 	ListAlbumSubjects(ctx context.Context, arg ListAlbumSubjectsParams) ([]ListAlbumSubjectsRow, error)
 	ListAliasBacklog(ctx context.Context, arg ListAliasBacklogParams) ([]ListAliasBacklogRow, error)
+	// The page's rows: one name of one thing whatever the media types and ids, the entries typed here first.
+	ListAliasRows(ctx context.Context, arg ListAliasRowsParams) ([]ListAliasRowsRow, error)
 	ListAliasesForPeople(ctx context.Context, personIds []int64) ([]ListAliasesForPeopleRow, error)
 	// The person detail page's own need: every alias this person is known by.
 	ListAliasesForPerson(ctx context.Context, personID int64) ([]string, error)

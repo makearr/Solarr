@@ -101,7 +101,10 @@ func (s Service) Narration(ctx context.Context, categoryID, workID int64) (media
 			reading.Narrators = append(reading.Narrators, narrator.Name)
 			reading.Synthetic = reading.Synthetic || syntheticVoice(narrator.Name)
 		}
-		out.Readings = append(out.Readings, reading)
+		// A recording that names nobody is a podcast about the book, and nothing could be ticked.
+		if len(reading.Narrators) > 0 {
+			out.Readings = append(out.Readings, reading)
+		}
 	}
 	return out, nil
 }

@@ -15130,11 +15130,10 @@ export interface components {
             kind: string;
             /** @description The lists that bring it. */
             lists: string[];
-            /**
-             * Format: int64
-             * @description The entry typed here; 0 when only other lists bring it.
-             */
-            own_id: number;
+            /** @description Every media type the name is listed for; type is the first. */
+            types: string[];
+            /** @description The entries typed here; none when only other lists bring it. */
+            own_ids: number[];
         };
         AliasEntryWrite: {
             type: string;
@@ -15161,8 +15160,10 @@ export interface components {
             licence: string;
             allow: boolean;
             lists: string[];
-            /** Format: int64 */
-            own_id: number;
+            /** @description Every media type that has the entry alike; type is the first. */
+            types: string[];
+            /** @description The entries typed here. */
+            own_ids: number[];
             /** @description An entry typed here switches it off. */
             off: boolean;
         };

@@ -7953,11 +7953,14 @@ type AliasEntry struct {
 	Lists []string `json:"lists"`
 	Name  string   `json:"name"`
 
-	// OwnId The entry typed here; 0 when only other lists bring it.
-	OwnId    int64  `json:"own_id"`
-	Part     string `json:"part"`
-	Provider string `json:"provider"`
-	Type     string `json:"type"`
+	// OwnIds The entries typed here; none when only other lists bring it.
+	OwnIds   []int64 `json:"own_ids"`
+	Part     string  `json:"part"`
+	Provider string  `json:"provider"`
+	Type     string  `json:"type"`
+
+	// Types Every media type the name is listed for; type is the first.
+	Types []string `json:"types"`
 }
 
 // AliasEntryWrite defines model for AliasEntryWrite.
@@ -8517,13 +8520,18 @@ type BlockEntry struct {
 	Note     string             `json:"note"`
 
 	// Off An entry typed here switches it off.
-	Off    bool   `json:"off"`
-	OwnId  int64  `json:"own_id"`
-	Source string `json:"source"`
+	Off bool `json:"off"`
+
+	// OwnIds The entries typed here.
+	OwnIds []int64 `json:"own_ids"`
+	Source string  `json:"source"`
 
 	// Type The media type; empty is every one.
-	Type  string `json:"type"`
-	Value string `json:"value"`
+	Type string `json:"type"`
+
+	// Types Every media type that has the entry alike; type is the first.
+	Types []string `json:"types"`
+	Value string   `json:"value"`
 }
 
 // BlockEntryCategory defines model for BlockEntry.Category.
