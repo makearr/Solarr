@@ -968,3 +968,14 @@ func TestCommitImportUnit_PairsNeedTheAlbumAndItsReleaseAndReachTheImporter(t *t
 		t.Errorf("pairing: status = %d (%s)", recorder.Code, recorder.Body)
 	}
 }
+
+func TestCommitImportUnit_NamesTheTakenDestination(t *testing.T) {
+	fixture := newWorksFixture(t)
+	fixture.importSessions.commitErr = apiserver.ImportDestinationTaken{Path: "/library/Quiet Harbor/film.mkv"}
+	fixture.createUser(t, "admin", settings.RoleAdmin)
+
+	recorder := fixture.do(authedPost(t, fixture.signIn(t, "admin"), "/api/v1/import/sessions/42/units/5/commit", ""))
+	if recorder.Code != http.StatusConflict || !strings.Contains(recorder.Body.String(), "/library/Quiet Harbor/film.mkv") {
+		t.Errorf("status = %d: %s", recorder.Code, recorder.Body)
+	}
+}

@@ -45,10 +45,14 @@ export function IdentificationCandidates({
 }) {
   if (candidates.length === 0) return null;
   const isReleaseGroup = (candidate: IdentificationCandidateView) => candidate.provider === RELEASE_GROUP && candidate.external_id !== undefined;
+  const factsList = candidates.map((candidate) => factsOf(candidate.evidence));
+  // Only music names an artist, an album and counted files; every other type reads with neutral headings.
+  const byArtist = factsList.some((facts) => facts.artist);
+  const counted = factsList.some((facts) => facts.files_matched);
   const columns: DataColumn<IdentificationCandidateView>[] = [
     {
       key: "album",
-      header: t("identificationCandidates.album"),
+      header: byArtist ? t("identificationCandidates.album") : t("identificationCandidates.title"),
       width: 260,
       sortValue: (candidate) => factsOf(candidate.evidence).title,
       render: (candidate) => {
@@ -75,11 +79,16 @@ export function IdentificationCandidates({
         );
       },
     },
-    { key: "artist", header: t("identificationCandidates.artist"), sortValue: (candidate) => factsOf(candidate.evidence).artist, render: (candidate) => factsOf(candidate.evidence).artist },
-    { key: "edition", header: t("identificationCandidates.edition"), render: (candidate) => <span className="text-ink-muted">{editionSummary(factsOf(candidate.evidence))}</span> },
+    ...(byArtist
+      ? [{ key: "artist", header: t("identificationCandidates.artist"), width: 160, sortValue: (candidate: IdentificationCandidateView) => factsOf(candidate.evidence).artist, render: (candidate: IdentificationCandidateView) => factsOf(candidate.evidence).artist }]
+      : []),
+    ...(factsList.some((facts) => editionSummary(facts))
+      ? [{ key: "edition", header: t("identificationCandidates.edition"), width: 160, render: (candidate: IdentificationCandidateView) => <span className="text-ink-muted">{editionSummary(factsOf(candidate.evidence))}</span> }]
+      : []),
     {
       key: "files",
-      header: t("identificationCandidates.filesMatched"),
+      header: counted ? t("identificationCandidates.filesMatched") : t("identificationCandidates.sureness"),
+      width: 140,
       sortValue: (candidate) => candidate.confidence,
       render: (candidate) => {
         const facts = factsOf(candidate.evidence);
@@ -94,6 +103,7 @@ export function IdentificationCandidates({
     {
       key: "verdict",
       header: t("identificationCandidates.verdict"),
+      width: 220,
       render: (candidate) => {
         const facts = factsOf(candidate.evidence);
         return (
@@ -111,7 +121,7 @@ export function IdentificationCandidates({
         );
       },
     },
-    { key: "found", header: t("identificationCandidates.foundBy"), render: (candidate) => <span className="text-ink-muted">{recallLabel(factsOf(candidate.evidence).recall)}</span> },
+    { key: "found", header: t("identificationCandidates.foundBy"), width: 140, render: (candidate) => <span className="text-ink-muted">{recallLabel(factsOf(candidate.evidence).recall)}</span> },
     ...(onChoose
       ? [
           {

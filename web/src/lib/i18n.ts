@@ -3744,6 +3744,8 @@ const catalogue = {
   "identificationCandidates.matchesYourCorrection": "Matches an earlier correction of yours",
   "identificationCandidates.relatedToWhatLiesBesideIt": "Related to what lies beside it",
   "identificationCandidates.album": "Album",
+  "identificationCandidates.title": "Title",
+  "identificationCandidates.sureness": "Confidence",
   "identificationCandidates.artist": "Artist",
   "identificationCandidates.edition": "Edition",
   "identificationCandidates.filesMatched": "Files matched",

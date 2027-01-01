@@ -157,6 +157,7 @@ func (Module) Descriptor() media.Descriptor {
 		MetadataSources: settings.DefaultMovieSources,
 		Providers:       []string{settings.SourceWikidata, settings.TVSourceTMDB, settings.TVSourceTVDB, settings.MovieSourceRadarr, settings.MovieSourceMDBList, settings.MovieSourceIMDb, settings.MovieSourceOMDb, settings.MovieSourceFanart, settings.LocalSource("jellyfin"), settings.LocalSource("emby")},
 		Label:           "Movies",
+		NothingToPlace:  "this film is already in the library, or the folder holds no file of it",
 		GenreTree:       screen.GenreTree,
 		Vocabulary: media.Vocabulary{
 			Work:         media.Term{One: "Movie", Many: "Movies"},

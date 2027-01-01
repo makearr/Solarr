@@ -109,6 +109,13 @@ var ErrImportUnitNotQueued = errors.New("apiserver: import unit is not queued fo
 // never ranked anything for this unit.
 var ErrImportUnitHasNoCandidate = errors.New("apiserver: import unit has no candidate to commit")
 
+// ImportDestinationTaken is CommitImportUnit's refusal when a file is already where the unit's would go.
+type ImportDestinationTaken struct{ Path string }
+
+func (e ImportDestinationTaken) Error() string {
+	return "apiserver: a file is already at " + e.Path
+}
+
 // ErrImportUnitChanged is CommitImportUnit's refusal when a re-walk of the
 // unit's own directory no longer matches what WALK originally found.
 var ErrImportUnitChanged = errors.New("apiserver: import unit's own files no longer match what was inspected")
@@ -727,7 +734,11 @@ func quoted(title string) string {
 // writeImportUnit answers what a hand-made change to one unit came to.
 func (s *Server) writeImportUnit(w http.ResponseWriter, row ImportUnitRow, err error) {
 	var other ImportUnitOtherType
+	var taken ImportDestinationTaken
 	switch {
+	case errors.As(err, &taken):
+		writeProblem(w, s.logger, http.StatusConflict, TypeConflict, "Destination exists",
+			fmt.Sprintf("a file is already at %s; nothing was overwritten", taken.Path))
 	case errors.As(err, &other):
 		writeProblem(w, s.logger, http.StatusConflict, TypeConflict, "Another media type", fmt.Sprintf(
 			"this reads best as %s%s; send it to a library of that type and confirm it there, or use Identify as",

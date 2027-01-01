@@ -264,6 +264,7 @@ func (Module) Descriptor() media.Descriptor {
 		Providers:       []string{settings.SourceWikidata, settings.TVSourceSkyhook, settings.TVSourceTMDB, settings.TVSourceTVDB, settings.TVSourceTVmaze, settings.TVSourceAniList, settings.TVSourceKitsu, settings.TVSourceMAL, settings.TVSourceAniDB, settings.MovieSourceIMDb, settings.MovieSourceOMDb, settings.MovieSourceFanart, settings.LocalSource("jellyfin"), settings.LocalSource("emby")},
 		ExtraProviders:  []string{settings.SourceAnimeIDs, settings.SourceTheXEM},
 		Label:           "TV",
+		NothingToPlace:  "every episode in this folder is already in the library, or none is an episode of that series",
 		GenreTree:       screen.GenreTree,
 		Vocabulary: media.Vocabulary{
 			Work:         media.Term{One: "Series", Many: "Series"},

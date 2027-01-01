@@ -193,6 +193,7 @@ func (m Module) Descriptor() media.Descriptor {
 		TakesSpokenRecordings: format.ByFolder,
 		Key:                   media.Key(format.MediaType),
 		Label:                 format.Label,
+		NothingToPlace:        "this book is already in the library, or the folder holds no file of it",
 		GenreTree:             GenreTree,
 		Vocabulary:            vocabulary,
 		Levels:                format.Levels(),

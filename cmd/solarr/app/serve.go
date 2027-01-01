@@ -1202,7 +1202,8 @@ func (p *process) newServer(authConfig apiserver.AuthConfig, prober *egress.Prob
 			EnqueuePlacement: func(ctx context.Context, payload importjob.CommitPayload) (jobs.EnqueueResult, error) {
 				return importjob.EnqueueCommit(ctx, p.queue, payload)
 			},
-			CommitsHeld: workcatalog.MediaTypes{Registry: p.media}.CommitsHeldImports,
+			CommitsHeld:    workcatalog.MediaTypes{Registry: p.media}.CommitsHeldImports,
+			NothingToPlace: workcatalog.MediaTypes{Registry: p.media}.NothingToPlace,
 			PlacementRunning: func(ctx context.Context, sessionID int64) (bool, error) {
 				return p.queue.HasActive(ctx, importjob.CommitActionKey(sessionID))
 			},

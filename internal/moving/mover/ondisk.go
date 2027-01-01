@@ -50,9 +50,16 @@ func PlaceOneOnDisk(ctx context.Context, fsys fsx.FS, sourceAbs, destAbs string,
 	return method, err
 }
 
+// DestinationTaken refuses to place a file where one already is; nothing is overwritten.
+type DestinationTaken struct{ Path string }
+
+func (e *DestinationTaken) Error() string {
+	return fmt.Sprintf("mover: destination %q already exists", e.Path)
+}
+
 func destinationFree(fsys fsx.FS, destAbs string) error {
 	if _, err := fsys.Lstat(destAbs); err == nil {
-		return fmt.Errorf("mover: destination %q already exists", destAbs)
+		return &DestinationTaken{Path: destAbs}
 	} else if !errors.Is(err, fs.ErrNotExist) {
 		return fmt.Errorf("mover: check destination %q: %w", destAbs, err)
 	}

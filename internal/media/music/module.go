@@ -177,6 +177,7 @@ func (Module) Descriptor() media.Descriptor {
 		LossyAudio:            []string{".mp3", ".aac", ".ogg", ".opus", ".wma"},
 		Key:                   MediaType,
 		Label:                 "Music",
+		NothingToPlace:        "every track in this folder is already in the library, or none is a track of that album",
 		OptionalVideoSubtypes: VideoSubtypes(),
 		VideoKinds:            []string{kindConcertVideos, kindMusicVideos},
 		NoStartingLanguages:   true,

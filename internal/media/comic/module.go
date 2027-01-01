@@ -228,6 +228,7 @@ func (Module) Descriptor() media.Descriptor {
 		MetadataSources: settings.DefaultComicSources,
 		Providers:       []string{settings.SourceWikidata, settings.TVSourceAniList, settings.ComicSourceComicVine, settings.ComicSourceMetron, settings.ComicSourceGCD, settings.ComicSourceMangaUpdates, settings.ComicSourceMangaDex, settings.LocalSource("kavita")},
 		Label:           "Comics",
+		NothingToPlace:  "every issue in this folder is already in the library, or none is an issue of that series",
 		Vocabulary: media.Vocabulary{
 			Work:         media.Term{One: "Series", Many: "Series"},
 			Part:         media.Term{One: "Issue", Many: "Issues"},

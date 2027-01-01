@@ -28,6 +28,7 @@ import (
 	"github.com/makearr/Solarr/internal/importing/inspect"
 	"github.com/makearr/Solarr/internal/jobs"
 	"github.com/makearr/Solarr/internal/media"
+	"github.com/makearr/Solarr/internal/moving/mover"
 	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/internal/platform/fsx"
 )
@@ -49,8 +50,22 @@ type ImportSessions struct {
 	EnqueuePlacement func(ctx context.Context, payload importjob.CommitPayload) (jobs.EnqueueResult, error)
 	// CommitsHeld says whether a media type commits a held unit by hand; its committer is music's.
 	CommitsHeld func(mediaType string) bool
+	// NothingToPlace is a type's words for a committed unit that brought nothing.
+	NothingToPlace func(mediaType string) string
 	// PlacementRunning says a manual placement of the session is pending or running; nil says none is.
 	PlacementRunning func(ctx context.Context, sessionID int64) (bool, error)
+}
+
+// nothingToPlace says in the words of the unit's library type why a committed unit brought nothing.
+func (a ImportSessions) nothingToPlace(ctx context.Context, sessionID, unitID int64) string {
+	mediaType := ""
+	session, sessionErr := a.Sessions.Get(ctx, sessionID)
+	unit, unitErr := a.Sessions.GetUnit(ctx, unitID)
+	if categoryID := unit.PlacesInto(session); sessionErr == nil && unitErr == nil && categoryID != nil {
+		category, _ := a.Libraries.Category(*categoryID)
+		mediaType = category.MediaType
+	}
+	return a.NothingToPlace(mediaType)
 }
 
 // heldCommitBuilt refuses a unit whose library's type does not commit held units by hand, the session's library when
@@ -348,7 +363,10 @@ func (a ImportSessions) CommitImportUnit(
 	}
 	if err := commitErr; err != nil {
 		var other importjob.OtherTypeReading
+		var taken *mover.DestinationTaken
 		switch {
+		case errors.As(err, &taken):
+			return apiserver.ImportUnitRow{}, apiserver.ImportDestinationTaken{Path: taken.Path}
 		case errors.As(err, &other):
 			return apiserver.ImportUnitRow{}, apiserver.ImportUnitOtherType{MediaType: other.MediaType, Title: other.Title}
 		case errors.Is(err, importjob.ErrUnitNotQueued):
@@ -372,7 +390,7 @@ func (a ImportSessions) CommitImportUnit(
 		case errors.Is(err, importjob.ErrHeldCommitNotBuilt):
 			return apiserver.ImportUnitRow{}, apiserver.ErrNotBuiltForMediaType
 		case errors.Is(err, batch.ErrNothingToPlace):
-			return apiserver.ImportUnitRow{}, fmt.Errorf("%w: every episode in this folder is already in the library, or none is an episode of that series", apiserver.ErrInvalidChoice)
+			return apiserver.ImportUnitRow{}, fmt.Errorf("%w: %s", apiserver.ErrInvalidChoice, a.nothingToPlace(ctx, sessionID, unitID))
 		case errors.Is(err, batch.ErrGuessTooWeak):
 			return apiserver.ImportUnitRow{}, fmt.Errorf("%w: the best guess is too weak to place on its own; say what it is with Identify as", apiserver.ErrInvalidChoice)
 		case errors.Is(err, media.ErrInvalidAdd):

@@ -97,6 +97,8 @@ type Descriptor struct {
 	// Providers are the metadata providers its libraries may order, ExtraProviders those serving them outside the order.
 	Providers      []string `json:"-"`
 	ExtraProviders []string `json:"-"`
+	// NothingToPlace says in the type's words why a unit committed by hand brought nothing; "" is said generically.
+	NothingToPlace string `json:"-"`
 	// NoStartingLanguages says a new library of the type prefers no language until a person sets one.
 	NoStartingLanguages bool `json:"-"`
 	// TakesSpokenRecordings says audiobooks and audio dramas belong in a library of the type, not where they were looked up.

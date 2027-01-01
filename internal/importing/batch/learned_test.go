@@ -40,6 +40,12 @@ func TestRecallApply(t *testing.T) {
 		t.Errorf("a learned pattern = %+v", got)
 	}
 
+	titled := rule
+	titled.Title = "Harbour Lights"
+	if got := apply(UnitMatch{}, titled); got.Candidates[0].Parsed() != "Harbour Lights" {
+		t.Errorf("a correction does not say the title it places as: %+v", got.Candidates[0].Evidence)
+	}
+
 	// A key the unit's names do not have is another name's rule.
 	elsewhere := rule
 	elsewhere.Key = "another film 2001"

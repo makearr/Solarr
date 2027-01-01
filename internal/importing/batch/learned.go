@@ -343,6 +343,10 @@ func placeAs(rule learned.Rule, found UnitMatch) UnitMatch {
 			Kind: string(match.KindLearned), Source: string(match.SourceLearned), Agreement: 1, Reliability: 1,
 		}}},
 	}
+	// A held unit shows the title it goes to from this, as one a search read does.
+	if rule.Title != "" {
+		said.Evidence = append(said.Evidence, model.MatchEvidence{Kind: "parse", Detail: rule.Title})
+	}
 	if rule.ExternalID != "" {
 		said.ExternalID = &model.ExternalID{Provider: rule.Provider, ExternalID: rule.ExternalID, Confidence: confidence, Title: rule.Title}
 	}

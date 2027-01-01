@@ -151,6 +151,14 @@ func (m MediaTypes) CommitsHeldImports(mediaType string) bool {
 	return ok && module.Descriptor().CommitsHeldImports
 }
 
+// NothingToPlace is the type's words for a committed unit that brought nothing.
+func (m MediaTypes) NothingToPlace(mediaType string) string {
+	if module, ok := m.Registry.Module(media.Key(mediaType)); ok && module.Descriptor().NothingToPlace != "" {
+		return module.Descriptor().NothingToPlace
+	}
+	return "everything in this folder is already in the library, or none of it belongs to that title"
+}
+
 // ExtraFileExtensions answers what import brings along into a library, none while its switch is off.
 func (m MediaTypes) ExtraFileExtensions(category settings.Category) []string {
 	module, ok := m.Registry.Module(media.Key(category.MediaType))

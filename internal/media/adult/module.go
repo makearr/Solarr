@@ -152,6 +152,7 @@ func (Module) Descriptor() media.Descriptor {
 		Key:                 MediaType,
 		Adult:               true,
 		Label:               "Adult",
+		NothingToPlace:      "this scene is already in the library, or the folder holds no file of it",
 		GenreTree:           GenreTree,
 		Vocabulary: media.Vocabulary{
 			Work:         media.Term{One: "Scene", Many: "Scenes"},

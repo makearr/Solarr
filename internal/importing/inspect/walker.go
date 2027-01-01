@@ -158,6 +158,10 @@ func (w *walkerRun) visit(ctx context.Context, relative string, asDisc bool) (cl
 		}
 		if isSubtitleFolder(entry.Name) {
 			ownOther = append(ownOther, w.subtitleFiles(path.Join(relative, entry.Name))...)
+			// At the top, beside a video, the folder is that video's and not a release holding nothing.
+			if relative == "" && len(ownMedia) > 0 {
+				continue
+			}
 		}
 		child, err := w.visit(ctx, path.Join(relative, entry.Name), numbered[entry.Name])
 		if err != nil {
@@ -209,7 +213,8 @@ func (w *walkerRun) visit(ctx context.Context, relative string, asDisc bool) (cl
 	}
 	var units []Unit
 	if len(allMedia) == 0 {
-		return w.emitUnits(ctx, looseUnits(relative, looseVideos), relative, shouldEmit)
+		// A folder that directly holds one video and gives nothing else is that video's: what lies in it goes along.
+		return w.emitUnits(ctx, looseUnits(relative, looseVideos, ownOther, !producedBelow), relative, shouldEmit)
 	}
 	if err := iogate.OnDisk(ctx, "", []string{absolute}, func() error {
 		tags := w.opts.Tags
@@ -237,7 +242,7 @@ func (w *walkerRun) visit(ctx context.Context, relative string, asDisc bool) (cl
 	for i := range units {
 		units[i].Other = otherOf(units, i, ownOther)
 	}
-	return w.emitUnits(ctx, append(units, looseUnits(relative, looseVideos)...), relative, shouldEmit)
+	return w.emitUnits(ctx, append(units, looseUnits(relative, looseVideos, ownOther, false)...), relative, shouldEmit)
 }
 
 // emitUnits hands a cluster's units on, unless a resume already did.
@@ -271,11 +276,21 @@ func (w *walkerRun) leftoverUnit(ctx context.Context, relative string) (Unit, bo
 	return Unit{Directory: relative, Other: other, Leftover: reason, Evidence: Evidence{Signals: []Signal{{Kind: SignalDirectoryBoundary}}}}, true, nil
 }
 
-// looseUnits is one unit per loose video.
-func looseUnits(relative string, videos []File) []Unit {
+// looseUnits is one unit per loose video, each with the files named after it; a video alone in its folder takes them all.
+func looseUnits(relative string, videos, others []File, alone bool) []Unit {
 	units := make([]Unit, len(videos))
 	for i, video := range videos {
 		units[i] = Unit{Directory: relative, Media: []File{video}, Evidence: Evidence{Signals: []Signal{{Kind: SignalDirectoryBoundary}}}}
+		if alone && len(videos) == 1 {
+			units[i].Other = others
+			continue
+		}
+		stem := strings.TrimSuffix(path.Base(video.RelPath), path.Ext(video.RelPath)) + "."
+		for _, other := range others {
+			if strings.HasPrefix(path.Base(other.RelPath), stem) {
+				units[i].Other = append(units[i].Other, other)
+			}
+		}
 	}
 	return units
 }
