@@ -12,7 +12,7 @@ import (
 
 var (
 	// numberUnits follow a number that counts something other than books ("64 kbps", "2 CDs", "1 of 2").
-	numberUnits = []string{"k", "kb", "kbit", "kbps", "khz", "bit", "mb", "gb", "cd", "cds", "disc", "discs", "of", "hr", "hrs", "hours", "h", "mp3", "min"}
+	numberUnits  = []string{"k", "kb", "kbit", "kbps", "khz", "bit", "mb", "gb", "cd", "cds", "disc", "discs", "of", "hr", "hrs", "hours", "h", "mp3", "min"}
 	volumeWordRe = regexp.MustCompile(`^(?:book|bk|vol|volume|band)$`)
 	// editionExtras are what a longer title adds without being another book.
 	editionExtras = []string{"a", "an", "anniversary", "annotated", "collectors", "complete", "deluxe", "edition", "expanded", "illustrated", "novel", "revised", "special", "the", "unabridged", "abridged"}

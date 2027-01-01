@@ -50,8 +50,8 @@ var (
 	yearPattern    = regexp.MustCompile(`(?:^|[^0-9])((?:1[5-9]|20)[0-9]{2})(?:[^0-9]|$)`)
 	bitratePattern = regexp.MustCompile(`(?i)\b([0-9]{2,3})\s?k(?:bps|b/s|bit)?\b`)
 	// postedFileEnd is the volume and extension a posted file adds to the release's name.
-	postedFileEnd  = regexp.MustCompile(`(?i)(?:\.(?:part\d+|vol\d+\+\d+))?\.(?:rar|par2|nfo|sfv|r\d\d|zip|nzb)$`)
-	asinPattern    = regexp.MustCompile(`\b(B0[0-9A-Z]{8})\b`)
+	postedFileEnd = regexp.MustCompile(`(?i)(?:\.(?:part\d+|vol\d+\+\d+))?\.(?:rar|par2|nfo|sfv|r\d\d|zip|nzb)$`)
+	asinPattern   = regexp.MustCompile(`\b(B0[0-9A-Z]{8})\b`)
 	// bracketedASIN is an older book's ASIN, which is its ISBN-10, named in brackets as an audiobook folder does.
 	bracketedASIN    = regexp.MustCompile(`\[([0-9]{9}[0-9X])\]`)
 	bracketPattern   = regexp.MustCompile(`[\[(\{][^\])\}]*[\])\}]`)

@@ -39,11 +39,11 @@ func TestParse_TechnicalSpellings(t *testing.T) {
 // Words that look like claims stay in a title that uses them.
 func TestParse_TechnicalSpellingsLeaveTitlesAlone(t *testing.T) {
 	for name, album := range map[string]string{
-		"Quillon Harbor - WV Nights (2011) [FLAC]":        "WV Nights",
-		"Quillon Harbor - A Bit Of Amber (2011) [FLAC]":   "A Bit Of Amber",
-		"Quillon Harbor - Amber Roads 16 (2011) [FLAC]":   "Amber Roads 16",
+		"Quillon Harbor - WV Nights (2011) [FLAC]":         "WV Nights",
+		"Quillon Harbor - A Bit Of Amber (2011) [FLAC]":    "A Bit Of Amber",
+		"Quillon Harbor - Amber Roads 16 (2011) [FLAC]":    "Amber Roads 16",
 		"Quillon Harbor - Live At Amber (12.03.1999) FLAC": "Live At Amber (12.03.1999)",
-		"Quillon Harbor - (Of) Amber Roads (2011) [FLAC]": "(Of) Amber Roads",
+		"Quillon Harbor - (Of) Amber Roads (2011) [FLAC]":  "(Of) Amber Roads",
 	} {
 		if got := Parse(name).Identity.Album; got != album {
 			t.Errorf("Parse(%q).Album = %q, want %q", name, got, album)

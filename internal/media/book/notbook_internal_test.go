@@ -14,7 +14,7 @@ func TestRead_RefusesWhatIsNotTheBookAlone(t *testing.T) {
 	w := wanted{title: "Ember Roads", authors: []string{"Mara Quell"}}
 	for name, want := range map[string]string{
 		"Mara Quell - Ember Roads (epub)":                   "",
-		"Mara Quell - Ember Roads (with Study Guide)":        "",
+		"Mara Quell - Ember Roads (with Study Guide)":       "",
 		"Mara Quell - Ember Roads Omnibus (epub)":           "pack",
 		"Summary of Ember Roads by Mara Quell (epub)":       "summary",
 		"Study Guide for Ember Roads by Mara Quell (epub)":  "summary",

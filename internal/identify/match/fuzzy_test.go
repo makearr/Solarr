@@ -39,9 +39,9 @@ func TestFuzzyLeavesAnotherKnownWorkAlone(t *testing.T) {
 
 func TestWrittenAs_ShortAndLongForms(t *testing.T) {
 	for claimed, name := range map[string]string{
-		"Amber Roads Vol. 2":     "Amber Roads Volume 2",
-		"Amber Roads Pt. II":     "Amber Roads Part 2",
-		"Mister Quell Returns":   "Mr Quell Returns",
+		"Amber Roads Vol. 2":      "Amber Roads Volume 2",
+		"Amber Roads Pt. II":      "Amber Roads Part 2",
+		"Mister Quell Returns":    "Mr Quell Returns",
 		"Amber Roads Vol Fifteen": "Amber Roads Vol. 15",
 	} {
 		if _, ok := WrittenAs(claimed, []string{name}); !ok {
