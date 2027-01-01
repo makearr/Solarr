@@ -2,7 +2,7 @@
 
 > **Level: 🟢 Basic** for adding a series, 🟡 Advanced for the library options.
 
-Create a library of kind **Comics** or **Manga** (the adult kinds ask for a confirmation). Add a series from the dashboard: a manga page says volumes and chapters, a comics page says issues. Issues and volumes you have are matched from the file names, ComicInfo.xml and the folder; wanted ones are searched with the series title and the number.
+Create a library of kind **Comics** or **Manga** (the adult kinds ask for a confirmation). Add a series from the dashboard: a manga page says volumes and chapters, a comics page says issues. The search lists the series of the very name first, then names beginning with it, then every other hit (so for every media type). Issues and volumes you have are matched from the file names, ComicInfo.xml and the folder; wanted ones are searched with the series title and the number.
 
 - **Pull list**: the Calendar with weeks starting on Wednesday, for your comic libraries.
 - **Quality**: pick a CBZ target (any page size, SD, HD, manga HD); a file whose pages are smaller than the target is an upgrade candidate.

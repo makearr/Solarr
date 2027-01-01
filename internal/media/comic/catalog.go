@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/makearr/Solarr/internal/identify/match"
 	"github.com/makearr/Solarr/internal/media"
 	"github.com/makearr/Solarr/internal/media/works"
 )
@@ -56,7 +57,8 @@ type catalogSource struct{ service Service }
 
 // Lookup implements works.Source.
 func (s catalogSource) Lookup(ctx context.Context, lookup media.AddLookup) ([]media.AddCandidate, error) {
-	found, err := s.service.Search(ctx, lookup.CategoryID, strings.TrimSpace(lookup.Query), lookup.Limit)
+	// All hits, so that a source listing them by its own order cannot push the named series past the limit.
+	found, err := s.service.Search(ctx, lookup.CategoryID, strings.TrimSpace(lookup.Query), 0)
 	if errors.Is(err, ErrNoSource) {
 		return nil, fmt.Errorf("%w: %w", media.ErrSourceUnavailable, err)
 	}
@@ -78,6 +80,10 @@ func (s catalogSource) Lookup(ctx context.Context, lookup media.AddLookup) ([]me
 			Overview: one.Overview, PosterURL: one.Cover, Year: int64(one.Year),
 			Traits: media.Traits{AniList: one.IDs[ProviderAniListManga] != ""},
 		})
+	}
+	match.ByQueryFit(candidates, lookup.Query, func(candidate media.AddCandidate) string { return candidate.Title })
+	if lookup.Limit > 0 && len(candidates) > lookup.Limit {
+		candidates = candidates[:lookup.Limit]
 	}
 	return candidates, nil
 }

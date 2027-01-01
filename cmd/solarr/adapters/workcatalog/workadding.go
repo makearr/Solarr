@@ -112,6 +112,7 @@ func (a WorkAdding) Lookup(ctx context.Context, categoryID int64, kind, query st
 	if len(found) == 0 && settings.GetLibrary(a.Categories.Cache.Snapshot(), categoryID, settings.FuzzySearchKey) {
 		found, searchedAs = a.looser(bounded, adding, lookup, mediaType)
 	}
+	match.ByQueryFit(found, cmp.Or(searchedAs, query), func(candidate media.AddCandidate) string { return candidate.Title })
 	rows := make([]apiserver.AddCandidateRow, len(found))
 	for i, candidate := range found {
 		rows[i] = apiserver.AddCandidateRow{
