@@ -125,6 +125,10 @@ type Service struct {
 	// Translations is optional: folds a translation into the original the library holds.
 	Translations *TranslationFolds
 	Exclusions   library.Exclusions
+	// Spellings merges the people two spellings of an author's name made; nil leaves them.
+	Spellings interface {
+		MergeSpellings(ctx context.Context, provider string, keys []string, key func(name string) string) (int, error)
+	}
 	Clock        clock.Clock
 	Logger       *slog.Logger
 }
@@ -870,7 +874,26 @@ func (s Service) Refresh(ctx context.Context, categoryID, workID int64) (Book, e
 	} else if err != nil {
 		return Book{}, err
 	}
+	s.mergeSpellings(ctx, write)
 	return book, s.keepOtherTitles(ctx, categoryID, workID, book)
+}
+
+// mergeSpellings joins a refreshed book's authors with their other spellings; a failure leaves them for the next refresh.
+func (s Service) mergeSpellings(ctx context.Context, write library.SeriesWrite) {
+	var keys []string
+	for _, credit := range write.Credits {
+		if credit.Role == RoleAuthor {
+			keys = append(keys, credit.ExternalID)
+		}
+	}
+	if s.Spellings == nil || len(keys) == 0 {
+		return
+	}
+	if merged, err := s.Spellings.MergeSpellings(ctx, ProviderPerson, keys, parsebook.WriterKey); err != nil {
+		s.warn("author spellings", strings.Join(keys, ", "), err)
+	} else if merged > 0 && s.Logger != nil {
+		s.Logger.Info("author spellings merged", slog.Int("merged", merged))
+	}
 }
 
 // failedSupplier is a source that holds the book's stored id and did not answer: a refresh built on the others would

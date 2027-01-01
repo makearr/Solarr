@@ -76,6 +76,10 @@ punctuation (a quoted nickname) is also tried. Their TV page then shows **Also k
 albums), with a link to the full profile. An actor who also records lists their MusicBrainz studio albums and
 EPs there too (found through Wikidata), added to the music library.
 
+**Two spellings of an author** ("J. K. Marrow" and "JK Marrow", "Marrow, J.K.") merge when one of their books is
+refreshed; both stay as other names. Two people stay two when their ids at one source or their birth dates differ, when a
+suffix (Jr., III) sets them apart, or when one name writes initials and the other a short name ("A. L." and "Al").
+
 ## Editing people (🟡, administrators)
 
 On a person's page: **Edit** the name, gender and attributes (nationality, height, weight, measurements, hair

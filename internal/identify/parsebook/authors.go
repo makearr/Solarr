@@ -4,6 +4,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"unicode"
 
 	"github.com/makearr/Solarr/internal/identify/releasename"
 	"github.com/makearr/Solarr/internal/identify/titlekey"
@@ -47,6 +48,57 @@ func AuthorKey(name string) string {
 		initials = single
 	}
 	return strings.Join(joined, " ")
+}
+
+// WriterKey is what two spellings of one writer share when their people are to be merged: stricter than AuthorKey, as a
+// merge cannot be guessed at. Initials written as such stay apart from a short name ("A. L. Stone", "Al Stone"), and a
+// suffix tells a son from a father. A name of one word has none.
+func WriterKey(name string) string {
+	if last, first, turned := strings.Cut(name, ","); turned && !strings.Contains(first, ",") {
+		if words := strings.Fields(titlekey.Fold(first, titlekey.Words)); len(words) > 0 && !slices.Contains(nameSuffixes, words[0]) && words[0] != "ph" {
+			name = first + " " + last
+		}
+	}
+	// Only a name that is not all capitals tells initials by them.
+	cased := strings.ContainsFunc(name, unicode.IsLower)
+	tokens := strings.FieldsFunc(name, func(r rune) bool { return r == ' ' || r == '.' || r == ',' })
+	suffix := ""
+	for len(tokens) > 1 {
+		last := titlekey.Fold(tokens[len(tokens)-1], titlekey.Words)
+		if !slices.Contains(nameSuffixes, last) && last != "d" {
+			break
+		}
+		// A degree ("PhD", "Ph.D.") names no other person.
+		if slices.Contains([]string{"jr", "sr", "ii", "iii", "iv"}, last) {
+			suffix = " /" + last
+		}
+		if tokens = tokens[:len(tokens)-1]; last == "d" && len(tokens) > 1 && strings.EqualFold(tokens[len(tokens)-1], "ph") {
+			tokens = tokens[:len(tokens)-1]
+		}
+	}
+	var out []string
+	initials := false
+	for i, token := range tokens {
+		word := titlekey.Fold(token, titlekey.Words)
+		if word == "" {
+			continue
+		}
+		capitals := cased && i < len(tokens)-1 && len([]rune(token)) <= 3 && !strings.ContainsFunc(token, func(r rune) bool { return !unicode.IsUpper(r) })
+		initial := len([]rune(word)) == 1 || capitals
+		switch {
+		case initial && initials:
+			out[len(out)-1] += word
+		case initial:
+			out = append(out, "#"+word)
+		default:
+			out = append(out, word)
+		}
+		initials = initial
+	}
+	if len(out) < 2 {
+		return ""
+	}
+	return strings.Join(out, " ") + suffix
 }
 
 // surnameOf is the surname among a name's words and how many words it takes.

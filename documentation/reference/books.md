@@ -27,7 +27,8 @@ provider id belongs to one work, so an audiobook keeps the writing's ids under k
 `isbn:audiobook`), as TMDB's films do with `tmdb:movie` (`Format.Provider`). Exclusions are kept by the same keys.
 
 Authors and narrators (each its own level, Narrators opening the people list on that role) are people kept by their name (`book:person`, `PersonKey`: lower case, dots and spacing
-normalised), so one writer is one person in every book and audiobook library, whichever provider named them.
+normalised), so one writer is one person in every book and audiobook library, whichever provider named them. A refresh merges the
+other spellings of a book's authors (`People.MergeSpellings`, `parsebook.WriterKey`), logged and undoable like every merge.
 
 ## Fetching
 

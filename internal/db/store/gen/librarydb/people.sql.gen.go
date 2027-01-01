@@ -1508,6 +1508,60 @@ func (q *Queries) ListOrganisationsForWork(ctx context.Context, workID int64) ([
 	return items, nil
 }
 
+const listPeopleByKeyWord = `-- name: ListPeopleByKeyWord :many
+SELECT p.id, p.name, p.born, p.monitored, p.name_locked,
+       CAST((SELECT COUNT(*) FROM credit c WHERE c.person_id = p.id) AS INTEGER) AS credits
+FROM person_external_id x
+JOIN person p ON p.id = x.person_id
+WHERE x.provider = ?1 AND x.external_id LIKE ?2
+GROUP BY p.id ORDER BY p.id
+`
+
+type ListPeopleByKeyWordParams struct {
+	Provider string
+	Pattern  string
+}
+
+type ListPeopleByKeyWordRow struct {
+	ID         int64
+	Name       string
+	Born       sql.NullString
+	Monitored  int64
+	NameLocked int64
+	Credits    int64
+}
+
+// The people one provider keys by a name holding a word, for a merge of two spellings of one writer.
+func (q *Queries) ListPeopleByKeyWord(ctx context.Context, arg ListPeopleByKeyWordParams) ([]ListPeopleByKeyWordRow, error) {
+	rows, err := q.db.QueryContext(ctx, listPeopleByKeyWord, arg.Provider, arg.Pattern)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListPeopleByKeyWordRow{}
+	for rows.Next() {
+		var i ListPeopleByKeyWordRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Born,
+			&i.Monitored,
+			&i.NameLocked,
+			&i.Credits,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listPeopleLackingProviderID = `-- name: ListPeopleLackingProviderID :many
 SELECT p.id FROM person p
 JOIN person_external_id known ON known.person_id = p.id AND known.provider = ?1

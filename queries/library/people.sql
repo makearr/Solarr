@@ -396,3 +396,12 @@ SELECT
   (SELECT COUNT(*) FROM subscription s WHERE s.subject_type = 'person' AND s.subject_id = sqlc.arg(person_id)) AS follows,
   (SELECT COUNT(*) FROM artwork a WHERE a.subject_type = 'person' AND a.subject_id = sqlc.arg(person_id))
     + (SELECT COUNT(*) FROM person i WHERE i.id = sqlc.arg(person_id) AND json_extract(i.fields_json, '$.image_url') <> '') AS pictures;
+
+-- The people one provider keys by a name holding a word, for a merge of two spellings of one writer.
+-- name: ListPeopleByKeyWord :many
+SELECT p.id, p.name, p.born, p.monitored, p.name_locked,
+       CAST((SELECT COUNT(*) FROM credit c WHERE c.person_id = p.id) AS INTEGER) AS credits
+FROM person_external_id x
+JOIN person p ON p.id = x.person_id
+WHERE x.provider = sqlc.arg(provider) AND x.external_id LIKE sqlc.arg(pattern)
+GROUP BY p.id ORDER BY p.id;
