@@ -104,6 +104,9 @@ type PartChoice struct {
 	Parts []string
 }
 
+// RuleBonusMaterial turns away a release that promotes the work instead of being it.
+const RuleBonusMaterial = "bonus_material"
+
 // RuleNotAnUpgrade turns away a file which does not strictly beat the owned one it would replace.
 const RuleNotAnUpgrade = "not_an_upgrade"
 

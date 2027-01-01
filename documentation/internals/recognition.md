@@ -190,6 +190,13 @@ candidate has is read the same way, as a network's name before the site's.
 A name that numbers a second or later part ("Title Part 5") is not the unnumbered scene or release "Title"
 (`titlekey.LaterPart`).
 
+## Films: a promotion is not the film
+
+A name with "trailer", "teaser", "first look" and the like outside the film's titles is not the film: the search lists
+it as refused, to be sent by hand, and an import offers it for review unless the length fits. The same words are extras,
+and the film is taken, when they follow "+", "with" or "incl." or are named with a disc edition
+(`releasename/promo.go`).
+
 ## Series: a number with no season
 
 "07.mkv" with no season folder is the absolute number only for anime, for a name padded to three digits ("007") and for

@@ -13,8 +13,10 @@ import (
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/store/gen/librarydb"
 	"github.com/makearr/Solarr/internal/identify/match"
+	"github.com/makearr/Solarr/internal/identify/model"
 	"github.com/makearr/Solarr/internal/identify/parsemovie"
 	"github.com/makearr/Solarr/internal/identify/parsetv"
+	"github.com/makearr/Solarr/internal/identify/releasename"
 	"github.com/makearr/Solarr/internal/identify/score"
 	"github.com/makearr/Solarr/internal/media/works"
 )
@@ -133,7 +135,18 @@ func (movieSpec) Read(w wanted, raw indexer.RawItem, conn judge.Conn, _ time.Tim
 			return works.Release{}, false
 		}
 	}
-	return w.release(info, raw, conn), true
+	return w.promoRefused(w.release(info, raw, conn), raw.Title), true
+}
+
+// promoRefused lists a promotion of the film as refused, so that a person can see why and still send it.
+func (w wanted) promoRefused(release works.Release, title string) works.Release {
+	if releasename.NamesPromo(title, append([]string{w.title}, w.aliases...)...) {
+		release.Plausible = func(decision *model.Decision) {
+			decision.Outcome = model.OutcomeReject
+			decision.Rejections = append(decision.Rejections, model.Rejection{Rule: model.RuleBonusMaterial, Field: "release", Wanted: "the film", Got: "promotional material"})
+		}
+	}
+	return release
 }
 
 // release is what a release of the film claims to be.
@@ -158,7 +171,7 @@ func (movieSpec) ReadFuzzy(w wanted, raw indexer.RawItem, conn judge.Conn, _ tim
 	}
 	for _, title := range append([]string{info.Title}, info.AllTitles...) {
 		if hit, found := match.Fuzzy(title, append([]string{w.title}, w.aliases...), nil); found && !w.another(title) {
-			return w.release(info, raw, conn), strings.Join(hit.Reasons, ", "), true
+			return w.promoRefused(w.release(info, raw, conn), raw.Title), strings.Join(hit.Reasons, ", "), true
 		}
 	}
 	return works.Release{}, "", false
@@ -217,8 +230,5 @@ func (w wanted) isTheMovie(info parsemovie.Info) bool {
 var extraMarker = regexp.MustCompile(`(?i)\[extras?\b|[._ -]extras[._ -]|featurettes?|behind[._ -]the[._ -]scenes|deleted[._ -]scenes`)
 
 func isExtra(title string) bool {
-	return extraMarker.MatchString(plusExtras.ReplaceAllString(title, " "))
+	return extraMarker.MatchString(releasename.WithoutAdded(title))
 }
-
-// plusExtras marks a release that holds the film and its extras.
-var plusExtras = regexp.MustCompile(`(?i)\+[ ._]*extras?\b`)

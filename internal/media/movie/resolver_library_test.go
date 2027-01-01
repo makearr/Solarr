@@ -181,4 +181,12 @@ func TestAPromoNamedAfterAFilmIsOfferedNotPlaced(t *testing.T) {
 	if id, _ := resolveAdded(t, resolver, 5, info, movie.IDs{}); id <= 0 {
 		t.Errorf("the film's own name: work %d", id)
 	}
+	renamed, _ := parsemovie.ParsePathAt("Zorblat Reckoning (2026) Trailer 2 1080p/k3j9x0q2.mkv", 2027)
+	if id, external, _ := resolver.Resolve(t.Context(), 5, renamed, movie.IDs{}); id != 0 || external != nil {
+		t.Errorf("a renamed file in a trailer's folder: work %d, external %+v", id, external)
+	}
+	extras, _ := parsemovie.ParsePathAt("Zorblat Reckoning (2026) The Ultimate Cut + Featurettes (1080p).mkv", 2027)
+	if id, _, _ := resolver.Resolve(t.Context(), 5, extras, movie.IDs{}); id <= 0 {
+		t.Errorf("the film with its extras: work %d", id)
+	}
 }

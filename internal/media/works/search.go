@@ -57,7 +57,7 @@ type Release struct {
 	Held int
 	// Share is how much of what is wanted it holds, 0 to 1; zero is all of it.
 	Share float64
-	// Plausible, when set, rejects the release in its decision when its size cannot be what its name claims.
+	// Plausible, when set, rejects the release in its decision when it cannot be what its name claims.
 	Plausible func(*model.Decision)
 }
 

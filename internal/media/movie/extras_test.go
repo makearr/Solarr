@@ -11,6 +11,8 @@ func TestIsExtra(t *testing.T) {
 		"Trailer.Park.Boys.The.Movie.2006.720p.WEB":               false,
 		"The Gadi Strikes (1976) + Extras (1080p BluRay x265)":    false,
 		"Extras.2005.DVDRip":                                      false,
+		"Zorblats (2009) The Ultimate Cut + Featurettes (1080p)":  false,
+		"Zorblats.2009.with.Behind.the.Scenes.1080p":              false,
 	} {
 		if got := isExtra(title); got != want {
 			t.Errorf("isExtra(%q) = %v, want %v", title, got, want)

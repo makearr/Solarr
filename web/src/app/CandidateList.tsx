@@ -155,7 +155,9 @@ export function CandidateList({
             <ul className="text-xs text-danger">
               {decision.rejections.map((rejection, index) => (
                 <li key={index}>
-                  {rejection.rule === AMBIGUOUS
+                  {rejection.rule === "bonus_material"
+                    ? t("candidateList.bonusMaterial")
+                    : rejection.rule === AMBIGUOUS
                     ? t("candidateList.ambiguousNumbering", { first: rejection.wanted, others: rejection.got })
                     : t("candidateList.wantedGot", { field: rejection.field.replaceAll("_", " "), wanted: rejection.wanted, got: rejection.got })}
                 </li>

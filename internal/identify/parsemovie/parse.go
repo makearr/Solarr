@@ -18,6 +18,8 @@ import (
 // Info is what a movie release or file name says about itself: identity separate from the technical Claims (ADR-18).
 type Info struct {
 	ReleaseTitle string
+	// FolderRelease is the folder's name where the title and year were read from it, not from the file.
+	FolderRelease string
 	// Title is the movie's name as the release writes it, with the year and everything after it removed.
 	Title string
 	// AllTitles holds the alternatives of "A / B" and "A AKA B" titles; empty otherwise.
@@ -187,7 +189,7 @@ func parsePathNames(rel string, thisYear int) (Info, bool) {
 		return info, ok
 	}
 	if fromFolder, folderOK := ParseAt(folder, thisYear); folderOK && (fromFolder.Year != 0 || !ok) {
-		fromFolder.ReleaseTitle = info.ReleaseTitle
+		fromFolder.FolderRelease, fromFolder.ReleaseTitle = fromFolder.ReleaseTitle, info.ReleaseTitle
 		if info.Claims.HasQuality() || !fromFolder.Claims.HasQuality() {
 			fromFolder.Claims = info.Claims
 		}

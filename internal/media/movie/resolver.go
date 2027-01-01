@@ -78,7 +78,7 @@ func (r Resolver) Resolve(ctx context.Context, categoryID int64, info parsemovie
 		return 0, nil, nil
 	}
 	// A promo named exactly like a held film is not that film.
-	if id, found := r.inLibrary(ctx, categoryID, info); found && !releasename.NamesPromo(info.ReleaseTitle, append([]string{info.Title}, info.AllTitles...)...) {
+	if id, found := r.inLibrary(ctx, categoryID, info); found && !r.promotes(info, append([]string{info.Title}, info.AllTitles...)) {
 		return id, nil, nil
 	}
 	candidates, err := r.Service.Search(ctx, info.Title, info.Year, searchLimit)
@@ -119,10 +119,16 @@ func (r Resolver) Resolve(ctx context.Context, categoryID int64, info parsemovie
 // isTheFilm holds a picked film against words the name has and no title of it does: a name that goes on after the
 // title, or promotes it, is the film only when the file's length says so.
 func (r Resolver) isTheFilm(ctx context.Context, categoryID int64, pick Candidate, info parsemovie.Info) bool {
-	if !goesOn(pick, info) && !releasename.NamesPromo(info.ReleaseTitle, pick.names()...) {
+	if !goesOn(pick, info) && !r.promotes(info, pick.names()) {
 		return true
 	}
 	return info.DurationSec >= 60 && r.runtimeFits(ctx, categoryID, pick, info.DurationSec, false)
+}
+
+// promotes reports a name, of the file or of the folder that named the film, that promotes it: a file a download
+// client renamed says so only by its folder.
+func (r Resolver) promotes(info parsemovie.Info, titles []string) bool {
+	return releasename.NamesPromo(info.ReleaseTitle, titles...) || releasename.NamesPromo(info.FolderRelease, titles...)
 }
 
 var remark = regexp.MustCompile(`\s*(?:\([^()]*\)|\[[^][]*\])\s*$`)

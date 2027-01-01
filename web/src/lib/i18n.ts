@@ -5012,6 +5012,7 @@ const catalogue = {
   "candidateList.noClient": "no {protocol} client",
   "candidateList.seeders": "{seeders} seeders",
   "candidateList.match": "{match_confidence}% match",
+  "candidateList.bonusMaterial": "A trailer or other promotion of the film, not the film itself",
   "candidateList.wantedGot": "{field}: wanted {wanted}, got {got}",
   "candidateList.ambiguousNumbering": "The orderings of this series number it differently: {first} or {others}. It is not grabbed on its own; send it and say which it is.",
   "candidateList.whichIsIt": "Which episode is it?",
