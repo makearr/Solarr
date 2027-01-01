@@ -319,6 +319,9 @@ func (m UnitMatch) Lead(rule model.LeadRule) UnitMatch {
 // UnitMatchOfResolved is the match of a unit a type resolved to a work the library holds (workID), to one it does not hold
 // yet (external, which ENSURE adds), or to neither with the candidates it might be.
 func UnitMatchOfResolved(workID int64, external *model.ExternalID, candidates []model.Identification) UnitMatch {
+	if workID == 0 && external == nil {
+		candidates = model.ByFit(candidates)
+	}
 	match := UnitMatchOf(workID, candidates)
 	if workID == 0 && external != nil {
 		match.External, match.Confidence = external, external.Confidence

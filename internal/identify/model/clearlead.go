@@ -159,3 +159,24 @@ func sameAnswer(a, b Identification) bool {
 }
 
 func fitText(score float64) string { return strconv.FormatFloat(score, 'f', 2, 64) }
+
+// SuggestionCeiling is the most a suggestion nothing placed is shown with.
+const SuggestionCeiling = 0.85
+
+// ByFit orders suggestions by their fit and shows each with it, so a number never stands for a provider's rank alone.
+func ByFit(candidates []Identification) []Identification {
+	if !slices.ContainsFunc(candidates, func(c Identification) bool { return c.Fit != nil }) {
+		return candidates
+	}
+	out := slices.Clone(candidates)
+	for index := range out {
+		if fit := out[index].Fit; fit != nil {
+			out[index].Confidence = max(0.01, min(fit.Score, SuggestionCeiling))
+			if fit.Contradiction != "" {
+				out[index].Confidence /= 2
+			}
+		}
+	}
+	slices.SortStableFunc(out, func(a, b Identification) int { return cmp.Compare(b.Confidence, a.Confidence) })
+	return out
+}

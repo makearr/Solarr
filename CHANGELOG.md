@@ -5,11 +5,11 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 ## Unreleased
 
 - A film named in another language than its listed title is looked up by the other titles of the best few search results.
-
 - A file named only with the last words of a film's title is no longer placed as that film: it is offered for review unless its length is the film's.
 - Music folder names with "BOXSET", a closing list of formats or "&amp;" for "&" are searched by the album's own name, and a film named with "The Movie" before its subtitle is found.
 - A change Solarr holds back (title changed, episodes lost, file moved to another title) always shows under Review > Problems with what is held now, also when an earlier one had just been answered.
 - **Series that share a name are no longer guessed**: "Show S01E01" is not placed on "Show (IL)" or another marked namesake by its name alone; the episode, its title and the file's length decide, and episodes of one series imported together get one answer.
+- The percentage beside a suggestion in Review now says how well it matches the name, not how high the metadata source listed it.
 - While an import is still identifying, its items are no longer counted as "queued": the session says "identified 12 of 106", and the status bar and the rate count only what is done.
 - Comics are recognised better from their names: the year is read as the issue's where the number shows it ("Title 190 1979" is the long run begun years earlier), a series begun after the file's year no longer competes, a leading "The" makes no difference, and a folder holding issues of two series is imported as two.
 - **A promo is not the film**: a release, download or library file whose name goes on after a film's title ("... A Special Look", "Teaser", "Trailer") is offered for review instead of being placed as the film, unless its length fits.
@@ -74,7 +74,6 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 - Album covers are also taken from the cover.jpg or folder.jpg in the album folder (first in the order on new installs; add it under a music library's cover sources otherwise), and from any track's embedded picture, not only the first.
 - Albums left without an artist after a metadata refresh, and followed albums that never got their type and genres, are now filled in by the next runs.
 - A folder recognised from its audio that fits two editions of an album about equally now takes the edition AcoustID knows most of its files from.
-
 - Release names are read better: a genre tag in front, a date in brackets, audiophile pressing codes (MFSL, XRCD), "wav+mp3" and a group glued behind an edition bracket no longer end up in the album title.
 - Albums are searched for and recognised under their other names too (translations, former titles), and a release or folder using one is no longer turned down for differing from the main title.
 - Music files tagged with an ISRC are placed on their track by it even without MusicBrainz ids; albums keep their tracks' ISRCs from the next metadata refresh.
