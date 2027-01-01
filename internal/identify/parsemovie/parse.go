@@ -341,7 +341,8 @@ func (info *Info) addCutTitles() {
 		info.Edition = cmp.Or(info.Edition, edition)
 	}
 	if len(cut) > 0 {
-		info.AllTitles = append(titles, cut...)
+		titles = append(titles, cut...)
+		info.AllTitles = titles
 	}
 }
 
