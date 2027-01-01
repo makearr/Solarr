@@ -303,7 +303,7 @@ func TestAnotherPartsNameIsNotTheUnnumberedScene(t *testing.T) {
 	if _, _, ok := pickCandidate(plain, parseadult.Info{Title: "Harbour Lights Part 5", Date: "2020-03-04"}); ok {
 		t.Error("a fifth part was read as the unnumbered scene")
 	}
-	numbered := append(plain, Candidate{IDs: IDs{StashDB: "p5"}, Title: "Harbour Lights Part 5", Date: "2020-03-04"})
+	numbered := []Candidate{plain[0], {IDs: IDs{StashDB: "p5"}, Title: "Harbour Lights Part 5", Date: "2020-03-04"}}
 	if pick, _, ok := pickCandidate(numbered, parseadult.Info{Title: "Harbour Lights Part 5", Date: "2020-03-04"}); !ok || pick.IDs.StashDB != "p5" {
 		t.Errorf("picked %q, %v, want the fifth part", pick.IDs.StashDB, ok)
 	}
