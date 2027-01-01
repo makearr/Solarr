@@ -1,6 +1,7 @@
 package match
 
 import (
+	"regexp"
 	"strconv"
 	"strings"
 
@@ -29,6 +30,17 @@ const (
 	shortestLength, longestLength = 0.6, 1.6
 )
 
+// qualityWords say how a file is encoded; two names sharing one share nothing about the work.
+var qualityWords = regexp.MustCompile(`(?i)(?:^|[ ._\[(-])(?:2160p|1080[pi]|720p|480p|hdtv|web-?dl|webrip|blu-?ray|bdrip|dvdrip|[xh]\.?26[45]|hevc)\b[\])]?`)
+
+// withoutQuality is title without its quality words, or as it was when it holds nothing else.
+func withoutQuality(title string) string {
+	if bare := strings.TrimSpace(qualityWords.ReplaceAllString(title, "")); bare != "" {
+		return bare
+	}
+	return title
+}
+
 // Fit scores how well a listing matches the claim, the one scale the clear-lead rule compares.
 func Fit(claim, listing Facts) *model.Fit {
 	similarity, name, title := 0.0, "", ""
@@ -41,6 +53,7 @@ func Fit(claim, listing Facts) *model.Fit {
 			if claimed == "" {
 				continue
 			}
+			claimed, listed := withoutQuality(claimed), withoutQuality(listed)
 			similarity = max(similarity, TitleSimilarity(claimed, listed))
 			if titlekey.SameButForForm(claimed, listed) {
 				// A little under the exact title, so a work named exactly still leads.

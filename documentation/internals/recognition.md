@@ -148,6 +148,12 @@ A file whose name says nothing is read with its folder's name, but a season dire
 ("Season 02" is not absolute 2): such a file is matched by its tags, title or subtitles, else left for Review. In
 "Title 13 - 041" the 13 ends the title; a range pads both of its ends alike.
 
+## A season said in words
+
+A series search that finds nothing for a name is asked once more without "XV The Farewell Season", "Season" or the
+quality words behind the title. What that finds fits at most 0.6: offered in Review, never placed. Quality words count
+as no title words in `match.Fit`, and another type's guess below 0.3 is not listed.
+
 ## One folder, several sets
 
 Without tags or names that split it, a folder whose track numbers start again is read as two sets. A file named as a

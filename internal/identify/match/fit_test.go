@@ -51,3 +51,12 @@ func TestFitSaysWhatItCompared(t *testing.T) {
 		t.Fatalf("compared = %q, want %q", got, want)
 	}
 }
+
+func TestFit_QualityWordsAreNotSharedTitleWords(t *testing.T) {
+	claim := match.Facts{Titles: []string{"Harbour Singer The Farewell Season 1080p HDTV x264"}}
+	with := match.Fit(claim, match.Facts{Titles: []string{"Quite Another Thing 1080P - Bo Singer"}})
+	without := match.Fit(match.Facts{Titles: []string{"Harbour Singer The Farewell Season"}}, match.Facts{Titles: []string{"Quite Another Thing - Bo Singer"}})
+	if with.Score != without.Score {
+		t.Errorf("score with quality words %v, without %v", with.Score, without.Score)
+	}
+}

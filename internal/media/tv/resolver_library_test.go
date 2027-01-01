@@ -191,3 +191,33 @@ func TestASeriesNoProviderKnowsHasNoIdentityToKeep(t *testing.T) {
 		t.Errorf("work %d, identity %+v; want neither", id, external)
 	}
 }
+
+type onlyShorter struct {
+	noSearchSkyhook
+	asked *[]string
+}
+
+func (s onlyShorter) Search(_ context.Context, term string) ([]skyhook.Series, error) {
+	*s.asked = append(*s.asked, term)
+	if term != "Harbour Singer" {
+		return nil, nil
+	}
+	series := fixtureSkyhook()
+	series.Title = "Harbour Singer"
+	return []skyhook.Series{series}, nil
+}
+
+// A name that says its season in words still offers the show, and offers it only.
+func TestASeasonSaidInWordsOffersTheShow(t *testing.T) {
+	var asked []string
+	service, opened := newService(t, onlyShorter{noSearchSkyhook: noSearchSkyhook{series: fixtureSkyhook()}, asked: &asked}, fakeTVmaze{err: errors.New("down")})
+	resolver := tv.Resolver{Service: service, Reader: library.NewSeriesReader(opened), Clock: service.Clock, DefaultProfileID: 1, Categories: categories{}, Logger: slog.Default()}
+	const name = "Harbour Singer XV The Farewell Season 1080p HDTV x264"
+	id, external, candidates := resolver.ResolveFolder(t.Context(), 3, name, []string{name + "/" + name + ".mkv"}, tv.FolderGuess{})
+	if id != 0 || external != nil {
+		t.Fatalf("placed as %d, %+v; want an offer only (asked %q)", id, external, asked)
+	}
+	if len(candidates) != 1 || candidates[0].Fit == nil || candidates[0].Fit.Score > 0.6 {
+		t.Fatalf("offered %+v (asked %q), want the show below a placing fit", candidates, asked)
+	}
+}

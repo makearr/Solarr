@@ -10,8 +10,12 @@ import (
 	"github.com/makearr/Solarr/internal/importing/inspect"
 )
 
-// maxReadings bounds what one other type adds to a unit's pool.
-const maxReadings = 3
+// maxReadings bounds what one other type adds to a unit's pool, and a guess below minReadingFit adds nothing: it could
+// never stand near a lead, and alone it would read as the file's only explanation.
+const (
+	maxReadings   = 3
+	minReadingFit = 0.3
+)
 
 // settleHeld settles the units a group's own type held with no work. With move (Best match), another type sure of one at
 // secondOpinionFloor takes it (documentation/guide/importing.md). Otherwise the other types' readings are pooled with the
@@ -190,7 +194,7 @@ func readingsOf(mediaType string, match importbatch.UnitMatch) []model.Identific
 	}
 	var out []model.Identification
 	for _, candidate := range match.Candidates {
-		if candidate.Fit == nil || len(out) == maxReadings {
+		if candidate.Fit == nil || candidate.Fit.Score < minReadingFit || len(out) == maxReadings {
 			continue
 		}
 		out = append(out, reading(candidate.Fit.Title, candidate.Dated(), candidate.Precedence, *candidate.Fit))

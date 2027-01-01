@@ -262,6 +262,9 @@ func (c Resolver) resolveFolder(ctx context.Context, categoryID int64, folder st
 		c.Logger.Warn("tv series lookup failed", slog.String("folder", folder), slog.Any("error", err))
 		return 0, nil, nil
 	}
+	if len(candidates) == 0 {
+		return 0, nil, c.offeredByFewerWords(ctx, guess)
+	}
 	if pick, confidence, ok := c.pick(ctx, candidates, guess, relPaths); ok && model.AcceptsFolderMatch(confidence, c.Threshold) {
 		if id, external := c.seriesByIDs(ctx, IDs{TVDB: pick.TVDBID, TMDB: pick.TMDBID}, confidence, pick.Title, pick.Year); id != 0 || external != nil {
 			return id, external, nil

@@ -20,6 +20,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 - An episode file with no number in its name, inside a season folder, is no longer placed on the episode numbered like the season: it is matched by its episode title, and waits in Review when there is none.
 - A book or audiobook search no longer takes another book of the same series for the wanted one ("Ember Roads: Flame" for "Ember Roads: Inferno").
 - A scene release folder is read better: an .nfo under any name identifies the film when it is the folder's only one, and an episode file named by initials is matched by the folder's series name.
+- **A season said in words finds its show** ("Show XV The Farewell Season 1080p"): it is offered in Review. Quality words such as 1080p no longer make two titles look related, and a very weak guess of another media type is not offered.
 - **A copy of a track no longer tears an album apart**: a "song(1)" or "song - Copy" beside its original stays in the same folder's import, and both files are kept under two names.
 - **Untagged music folders are looked up by the release's name**: a "FLAC", "MP3" or "CD 1" subfolder no longer stands for the album, and a search that finds nothing is asked again without the year or bitrate behind the title, or by the title alone for the same artist written with other punctuation.
 - **A book file called just "01.epub"** under "Author/07 - Title/" is now recognised by its folders.
