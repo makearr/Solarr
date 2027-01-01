@@ -66,6 +66,7 @@ func TestJob_BestMatchPoolsTheReadingsOfOtherTypes(t *testing.T) {
 		filmNext         float64
 		chosen           bool
 		noOwn            bool
+		certain          bool // the files have the first type's own shape and the other claims nothing in them
 		want             outcome
 	}{
 		"film clearly ahead of the series":   {film: 0.95, show: 0.5, want: outcome{category: 1, placed: true}},
@@ -83,8 +84,11 @@ func TestJob_BestMatchPoolsTheReadingsOfOtherTypes(t *testing.T) {
 		"chosen library, the other ahead": {film: 0.80, filmNext: 0.50, show: 0.95, chosen: true, want: outcome{category: 1, readAsTV: true, firstRead: "tv"}},
 		"chosen library, own lead stands": {film: 0.80, filmNext: 0.50, show: 0.40, chosen: true, want: outcome{category: 1, placed: true}},
 		// A held series imported into the film library: nothing of the library's own, never placed, shown with the reading.
-		"chosen library, nothing of its own": {noOwn: true, show: 0.95, chosen: true, want: outcome{category: 1, readAsTV: true, firstRead: "tv"}},
-		"a hard fact against the best":       {film: 0.95, show: 0.5, filmContra: "year", want: outcome{category: 1, readAsTV: true}},
+		"chosen library, nothing of its own":            {noOwn: true, show: 0.95, chosen: true, want: outcome{category: 1, readAsTV: true, firstRead: "tv"}},
+		"a namesake of a type the shape speaks against": {film: 0.80, filmNext: 0.60, show: 1, showType: "adult", certain: true, want: outcome{category: 1, placed: true}},
+		"a namesake where the own type is unsure":       {film: 0.70, show: 1, showType: "adult", certain: true, want: outcome{category: 1, readAsTV: true}},
+		"a namesake, chosen library":                    {film: 0.80, show: 1, showType: "adult", certain: true, chosen: true, want: outcome{category: 1, placed: true}},
+		"a hard fact against the best":                  {film: 0.95, show: 0.5, filmContra: "year", want: outcome{category: 1, readAsTV: true}},
 	} {
 		showType := "tv"
 		if tc.showType != "" {
@@ -96,14 +100,18 @@ func TestJob_BestMatchPoolsTheReadingsOfOtherTypes(t *testing.T) {
 		fits := func(fit float64) fittingImporter {
 			return fittingImporter{fits: map[string]float64{".mkv": fit}, floor: 300 * 1024, workID: workID}
 		}
-		films := &leadingImporter{fitting: fits(0.6), candidates: []model.Identification{candidate("1", tc.film, tc.filmContra)}, off: tc.filmOff}
+		ownFit, otherFit := 0.6, 0.3
+		if tc.certain {
+			ownFit, otherFit = batch.FitCertain, 0
+		}
+		films := &leadingImporter{fitting: fits(ownFit), candidates: []model.Identification{candidate("1", tc.film, tc.filmContra)}, off: tc.filmOff}
 		if tc.noOwn {
 			films.candidates = nil
 		}
 		if tc.filmNext > 0 {
 			films.candidates = append(films.candidates, candidate("3", tc.filmNext, ""))
 		}
-		shows := &leadingImporter{fitting: fits(0.3), candidates: []model.Identification{candidate("2", tc.show, "")}, off: tc.showOff}
+		shows := &leadingImporter{fitting: fits(otherFit), candidates: []model.Identification{candidate("2", tc.show, "")}, off: tc.showOff}
 		if tc.show == 0 {
 			shows.candidates = nil
 		}
@@ -193,6 +201,27 @@ func (r *judgingReader) ImportBatch(context.Context, batch.Request) (batch.Resul
 }
 
 // A scan asks every type that could read the unit, not only the best fitting one.
+// A season's files read as another type's namesake are weighed at half in a library scan too.
+func TestReadings_HalvesANamesakeTheShapeSpeaksAgainst(t *testing.T) {
+	unit := inspect.Unit{Media: []inspect.File{{RelPath: "Invented.S01E01.mkv", SizeBytes: 1 << 30, Class: inspect.ClassMedia}}}
+	for name, tc := range map[string]struct {
+		ownFit, otherFit, want float64
+		contradiction          string
+	}{
+		"own shape, nothing claimed":  {batch.FitCertain, 0, 0.5, "shape"},
+		"own shape, the other claims": {batch.FitCertain, batch.FitPossible, 1, ""},
+		"no shape of its own":         {batch.FitLikely, 0, 1, ""},
+	} {
+		own := &leadingImporter{fitting: fittingImporter{fits: map[string]float64{".mkv": tc.ownFit}}}
+		other := &leadingImporter{fitting: fittingImporter{fits: map[string]float64{".mkv": tc.otherFit}}, candidates: []model.Identification{candidate("2", 1, "")}, off: true}
+		got := importjob.Readings(t.Context(), map[string]batch.Importer{"tv": own, "adult": other},
+			[]importjob.Library{{CategoryID: 1, MediaType: "tv"}, {CategoryID: 2, MediaType: "adult"}}, "tv", "/library", unit)
+		if len(got) != 1 || got[0].Fit.Score != tc.want || got[0].Confidence != tc.want || got[0].Fit.Contradiction != tc.contradiction {
+			t.Errorf("%s: Readings = %+v, want fit %v against %q", name, got, tc.want, tc.contradiction)
+		}
+	}
+}
+
 func TestReadings_AsksEveryType(t *testing.T) {
 	sure := func(title string) *judgingReader {
 		return &judgingReader{match: batch.UnitMatch{Confidence: 0.97, Title: title, WorkID: 3}}

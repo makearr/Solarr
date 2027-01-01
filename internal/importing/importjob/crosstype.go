@@ -1,8 +1,10 @@
 package importjob
 
 import (
+	"cmp"
 	"context"
 	"log/slog"
+	"slices"
 
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/identify/model"
@@ -101,6 +103,9 @@ func (j *Job) weighReadings(
 		var candidates, readings []model.Identification
 		if len(matches) == 1 {
 			candidates, readings = matches[0].Candidates, readingsOf(other.mediaType, j.titled(ctx, matches[0]))
+			if namesakeType(group.importer, request.Units[k], other) {
+				candidates, readings = asNamesakes(candidates), asNamesakes(readings)
+			}
 		}
 		sides, read = append(sides, candidates), append(read, readings)
 	}
@@ -202,6 +207,35 @@ func readingsOf(mediaType string, match importbatch.UnitMatch) []model.Identific
 	return out
 }
 
+// contradictionShape is a work of a type the files' shape speaks against.
+const contradictionShape = "shape"
+
+// namesakeType says the files have a shape only their own type has and the other type claims nothing in them: a work it
+// finds only shares the title, as a film named like a season's series does.
+func namesakeType(own importbatch.Importer, unit inspect.Unit, other routed) bool {
+	fitter, ok := own.(importbatch.Fitter)
+	if !ok || fitter.Fit(unit) < importbatch.FitCertain {
+		return false
+	}
+	claimant, ok := other.importer.(importbatch.Fitter)
+	return ok && claimant.Fit(other.unit) == 0
+}
+
+// asNamesakes keeps the candidates to be chosen by hand at half their fit, where none can lead or hold up a lead.
+func asNamesakes(candidates []model.Identification) []model.Identification {
+	out := slices.Clone(candidates)
+	for i := range out {
+		fit := model.Fit{Score: out[i].Confidence}
+		if out[i].Fit != nil {
+			fit = *out[i].Fit
+		}
+		fit.Score /= 2
+		fit.Contradiction = cmp.Or(fit.Contradiction, contradictionShape)
+		out[i].Fit, out[i].Confidence, out[i].Precedence = &fit, fit.Score, model.PrecedenceSearched
+	}
+	return out
+}
+
 // Readings is what the other media types with a library read in one unit of a library of type own, as a library scan
 // weighs its own answer against (batch.Readings).
 func Readings(
@@ -216,7 +250,11 @@ func Readings(
 			CategoryID: *other.category, SourcePath: sourcePath, Units: []inspect.Unit{other.unit}, Threshold: secondOpinionFloor(0),
 		})
 		if len(matches) == 1 {
-			out = append(out, readingsOf(other.mediaType, matches[0])...)
+			readings := readingsOf(other.mediaType, matches[0])
+			if namesakeType(importers[own], unit, other) {
+				readings = asNamesakes(readings)
+			}
+			out = append(out, readings...)
 		}
 	}
 	return out
