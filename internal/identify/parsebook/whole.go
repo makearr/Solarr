@@ -39,10 +39,10 @@ var (
 		`|tutti i (?:libri|romanzi)|todos los libros|todos os livros|alle (?:\d{1,2} )?(?:bande|teile|delen|boeken)|toute la serie|verzameld werk|raccolta|cofanetto|l? ?integrale` +
 		`|0?(?:[2-9]|[1-9]\d) (?:tomos|tomes|libros|livres|libri|bande|boeken|delen|livros|volumenes|volumi|romanzi))\b`)
 	// companionRe is a book about a book whatever title follows.
-	companionRe = regexp.MustCompile(`\b(?:encyclopa?edia|enciclopedia|encyclopedie|enzyklopadie|concordance|companion|lexikon|(?:biography|biografie|biographie|biografia) (?:of|de|di|da|von|van))\b`)
+	companionRe = regexp.MustCompile(`\b(?:encyclopa?edia|enciclopedia|encyclopedie|enzyklopadie|concordance|companion|lexikon|(?:biography|biografie|biographie|biografia) (?:of|de|di|da|von|van))\b`) //nolint:misspell // words of other languages
 	// aboutWords before "<title>" make it a book about that one.
 	aboutWords = []string{"secrets of", "science of", "philosophy of", "making of", "art of", "world of", "wisdom of", "guide to", "road to",
-		"geheimnisse von", "secretos de", "secrets de", "segreti di", "geheimen van", "segredos de"}
+		"geheimnisse von", "secretos de", "secrets de", "segreti di", "geheimen van", "segredos de"} //nolint:misspell // words of other languages
 	adaptedWords = []string{"the graphic novel", "graphic novel adaptation", "comic adaptation", "manga adaptation", "the comic book"}
 	// fieldEndRe parts a name into what its dashes and brackets separate.
 	fieldEndRe = regexp.MustCompile(`\s+-\s+|[\[\]()]|\s*[\x{2013}\x{2014};]\s*`)

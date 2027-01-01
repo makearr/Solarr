@@ -12,7 +12,7 @@ import (
 
 var (
 	// numberUnits follow a number that counts something other than books ("64 kbps", "2 CDs", "1 of 2").
-	numberUnits  = []string{"k", "kb", "kbit", "kbps", "khz", "bit", "mb", "gb", "cd", "cds", "disc", "discs", "of", "hr", "hrs", "hours", "h", "mp3", "min"}
+	numberUnits = []string{"k", "kb", "kbit", "kbps", "khz", "bit", "mb", "gb", "cd", "cds", "disc", "discs", "of", "hr", "hrs", "hours", "h", "mp3", "min"}
 	// romanVolumes are the numerals read as a volume; "i", "v" and "x" are words and letters as often.
 	romanVolumes = map[string]int{"ii": 2, "iii": 3, "iv": 4, "vi": 6, "vii": 7, "viii": 8, "ix": 9, "xi": 11, "xii": 12}
 	volumeWordRe = regexp.MustCompile(`^(?:book|bk|vol|volume|band)$`)

@@ -22,7 +22,7 @@ func TestPickCandidate_AmongReadingsOfOneBookTheKnownOneWins(t *testing.T) {
 	abridged := reading("B2", func(c *Candidate) { c.Abridged, c.Votes = true, 900 })
 	little := reading("B3", func(c *Candidate) { c.Votes = 3 })
 	known := reading("B4", func(c *Candidate) { c.Votes, c.RuntimeMin = 4000, 600 })
-	close := reading("B5", func(c *Candidate) { c.Votes, c.RuntimeMin = 1500, 200 })
+	near := reading("B5", func(c *Candidate) { c.Votes, c.RuntimeMin = 1500, 200 })
 	tests := []struct {
 		name string
 		hits []Candidate
@@ -33,8 +33,8 @@ func TestPickCandidate_AmongReadingsOfOneBookTheKnownOneWins(t *testing.T) {
 		{"an abridged reading loses to a whole one", []Candidate{abridged, little}, info, "B3"},
 		{"an abridged copy takes the abridged reading", []Candidate{abridged, little}, parsebook.Info{Author: info.Author, Title: info.Title, Abridged: true}, "B2"},
 		{"the far better known one wins", []Candidate{little, known}, info, "B4"},
-		{"a near one keeps the source's order", []Candidate{close, known}, info, "B5"},
-		{"the running time decides", []Candidate{close, known}, parsebook.Info{Author: info.Author, Title: info.Title, RuntimeMs: 610 * 60_000}, "B4"},
+		{"a near one keeps the source's order", []Candidate{near, known}, info, "B5"},
+		{"the running time decides", []Candidate{near, known}, parsebook.Info{Author: info.Author, Title: info.Title, RuntimeMs: 610 * 60_000}, "B4"},
 		{"the only one there is stays", []Candidate{synthetic}, info, "B1"},
 	}
 	for _, test := range tests {
