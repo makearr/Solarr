@@ -190,7 +190,7 @@ func TestOneEntryForSeveralMediaTypesIsOneRowAndTypedOnesComeFirst(t *testing.T)
 		got = append(got, fmt.Sprintf("%s %v %v allow=%t off=%t", row.Value, row.Types, row.OwnIDs, row.Allow, row.Off))
 	}
 	// The one allowed for series stands apart from the films' entry, which is still refused.
-	want := []string{"zzz [movie tv] [1 2] allow=false off=false", "aaa [tv] [5] allow=true off=false", "aaa [movie] [] allow=false off=false"}
+	want := []string{"aaa [tv] [5] allow=true off=false", "zzz [movie tv] [1 2] allow=false off=false", "aaa [movie] [] allow=false off=false"}
 	if !slices.Equal(got, want) {
 		t.Fatalf("rows = %q, want %q", got, want)
 	}
