@@ -42,6 +42,13 @@ waits for a library, as below; one that no library holds is skipped. Each folder
 it went to, and reverting the session undoes every one of them. **Assign** on the session gives the waiting folders
 a library afterwards.
 
+### Series that share a name (🟡)
+
+A series whose title carries a country or year the name lacks ("Show (US)", "Show (2017)") is one of several, so the
+name alone does not place it: the file's episode must exist in it and its episode title or length agree, or a season of
+files be there. Among several of one name, the one left after those that lack the episode or run another length is
+taken; otherwise all are offered in Review. Downloads of one series' episodes are looked up together and get one answer.
+
 ## Items you do not have yet (🟡)
 
 What arrives by itself, in a watched folder or as a download Solarr did not send, can belong to a film, series, album,

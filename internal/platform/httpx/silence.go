@@ -52,6 +52,18 @@ func unheard(ctx context.Context, source string, until time.Time) {
 	}
 }
 
+// Unanswered is the silence collected under ctx so far, false when every source answered or nothing listens.
+func Unanswered(ctx context.Context) (Silence, bool) {
+	silences, listening := ctx.Value(silencesKey{}).(*Silences)
+	if !listening {
+		return Silence{}, false
+	}
+	return silences.Longest()
+}
+
+// Tell records under ctx a silence that a call made elsewhere met.
+func Tell(ctx context.Context, silence Silence) { unheard(ctx, silence.Source, silence.Until) }
+
 // SilentUntil is when the source behind err may answer again; false when err is an answer rather than silence.
 func SilentUntil(err error) (Silence, bool) {
 	var paused *PausedError

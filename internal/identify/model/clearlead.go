@@ -30,6 +30,8 @@ type Fit struct {
 	Work string
 	// Title is the listed name, how to show a work not yet added.
 	Title string
+	// Unsure says the title is one of several's, so the fit alone never places the candidate.
+	Unsure bool `json:",omitempty"`
 	// Shares is what each signal added to the confidence, for the "why".
 	Shares []SignalShare `json:",omitempty"`
 }
@@ -82,7 +84,7 @@ func (r LeadRule) Pick(candidates []Identification) (Identification, bool) {
 	}
 	top := candidates[best]
 	score := top.fit()
-	if !r.On || score < ClearLeadFloor || top.contradicted() {
+	if !r.On || score < ClearLeadFloor || top.contradicted() || top.Fit != nil && top.Fit.Unsure {
 		return Identification{}, false
 	}
 	next, others := 0.0, false

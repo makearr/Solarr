@@ -63,6 +63,10 @@ func (m Matcher) MatchUnits(ctx context.Context, request batch.MatchRequest) []b
 		resolver.Resolved = m.memory
 	}
 	matches := make([]batch.UnitMatch, len(request.Units))
+	var shows map[int]*sharedShow
+	if !request.InPlace {
+		shows = m.unitsOfOneShow(request)
+	}
 	batch.ResolveAll(ctx, request.Units, func(ctx context.Context, index int) {
 		if request.InPlace {
 			matches[index] = m.matchInPlace(ctx, resolver, request, request.Units[index])
@@ -83,7 +87,23 @@ func (m Matcher) MatchUnits(ctx context.Context, request batch.MatchRequest) []b
 			}
 		}
 		named.Path = above
-		matches[index] = m.Recall.Apply(ctx, request, unit, batch.UnitMatchOfResolved(resolver.ResolveFolder(ctx, request.CategoryID, folder, []string{firstMedia(unit)}, named)).Lead(
+		relPaths, media := []string{firstMedia(unit)}, unit.Media
+		resolve := func(ctx context.Context) resolvedShow {
+			named.Runtime = typicalRuntime(request, media)
+			id, external, candidates := resolver.ResolveFolder(ctx, request.CategoryID, folder, relPaths, named)
+			return resolvedShow{id: id, external: external, candidates: candidates}
+		}
+		var found resolvedShow
+		if show := shows[index]; show != nil && named.TVDBID == 0 && named.TMDBID == 0 && named.IMDbID == "" {
+			found = show.resolve(ctx, func(ctx context.Context) resolvedShow {
+				// One lookup judged on every unit's files, so the units of one show never get different answers.
+				folder, relPaths, media = show.folder, show.relPaths, show.media
+				return resolve(ctx)
+			})
+		} else {
+			found = resolve(ctx)
+		}
+		matches[index] = m.Recall.Apply(ctx, request, unit, batch.UnitMatchOfResolved(found.id, found.external, found.candidates).Lead(
 			works.LeadRule(resolver.Categories, request.CategoryID, m.Resolver.Threshold, request)))
 	})
 	var held []int
@@ -125,6 +145,7 @@ func (m Matcher) matchInPlace(ctx context.Context, resolver Resolver, request ba
 			named.Suggested = true
 		}
 	}
+	named.Runtime = typicalRuntime(request, unit.Media)
 	var series int64
 	var external *model.ExternalID
 	var candidates []model.Identification

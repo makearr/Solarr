@@ -25,6 +25,7 @@ import (
 	"github.com/makearr/Solarr/internal/media/works"
 	"github.com/makearr/Solarr/internal/metadata/skyhook"
 	"github.com/makearr/Solarr/internal/platform/clock"
+	"github.com/makearr/Solarr/internal/platform/httpx"
 	"github.com/makearr/Solarr/internal/platform/keyedlock"
 )
 
@@ -77,6 +78,8 @@ type FolderGuess struct {
 	Path string
 	// Suggested marks ids a media server matched to the folder, which unlike an id written in a name or nfo can be wrong.
 	Suggested bool
+	// Runtime is how long one of the files runs, typically; zero when none was measured.
+	Runtime time.Duration
 }
 
 var (
@@ -237,6 +240,7 @@ func (c Resolver) resolveFolder(ctx context.Context, categoryID int64, folder st
 		}
 	}
 	guess := GuessFolder(name)
+	guess.Runtime = named.Runtime
 	unnamed := guess.TVDBID == 0 && guess.TMDBID == 0 && guess.IMDbID == ""
 	if unnamed && (!named.Suggested || !c.yearsContradict(ctx, named, guess.Year)) {
 		guess.TVDBID, guess.TMDBID, guess.IMDbID = named.TVDBID, named.TMDBID, named.IMDbID
@@ -267,12 +271,14 @@ func (c Resolver) resolveFolder(ctx context.Context, categoryID int64, folder st
 	if len(candidates) == 0 {
 		return 0, nil, c.offeredByFewerWords(ctx, categoryID, guess)
 	}
-	if pick, confidence, ok := c.pick(ctx, candidates, guess, relPaths); ok && model.AcceptsFolderMatch(confidence, c.Threshold) {
+	// With a source silent, only a title that is the name's own places: the series it lacks may be the one meant.
+	_, silent := httpx.Unanswered(ctx)
+	if pick, confidence, ok := c.pick(ctx, candidates, guess, relPaths); ok && model.AcceptsFolderMatch(confidence, c.Threshold) && (!silent || plainlyNamed(pick, guess)) {
 		if id, external := c.seriesByIDs(ctx, IDs{TVDB: pick.TVDBID, TMDB: pick.TMDBID}, confidence, pick.Title, pick.Year); id != 0 || external != nil {
 			return id, external, nil
 		}
 	}
-	return 0, nil, fitted(candidates, guess)
+	return 0, nil, fitted(candidates, guess, silent)
 }
 
 // yearsContradict says the series a media server suggests first aired years from the year the folder gives: servers file
@@ -519,9 +525,17 @@ func scanMonitor(policy string) MonitorOption {
 func (c Resolver) pick(ctx context.Context, candidates []Candidate, guess FolderGuess, relPaths []string) (Candidate, float64, bool) {
 	matches := titleMatches(candidates, guess)
 	if len(matches) == 1 {
+		// A mark the name lacks says the title is one of several, whether or not the search returned the others.
+		if markedOnly(matches[0], guess) && !c.vouched(ctx, matches[0], guess, relPaths) {
+			return Candidate{}, 0, false
+		}
 		return matches[0], model.FolderExactMatch, true
 	}
 	if len(matches) > 1 {
+		// A length that fits only one of them speaks before a count of numbers that several could hold.
+		if picked, ok := c.byElimination(ctx, matches, guess, relPaths); ok {
+			return picked, model.FolderSettledMatch, true
+		}
 		if picked, ok := c.byEpisodes(ctx, matches, relPaths, c.Clock.Now()); ok {
 			return picked, model.FolderSettledMatch, true
 		}
@@ -838,11 +852,17 @@ func seasonCountsMatch(folder, listed map[int]int) bool {
 
 // fitted are the hits a person picks from, each scored for the clear-lead rule; an id the folder gives that named no
 // series speaks against every hit.
-func fitted(candidates []Candidate, guess FolderGuess) []model.Identification {
+func fitted(candidates []Candidate, guess FolderGuess, silent bool) []model.Identification {
 	out := identifications(candidates)
 	claim := match.Facts{Titles: []string{guess.Title}}
 	if guess.Year > 0 {
 		claim.Date = strconv.Itoa(guess.Year)
+	}
+	want, namesakes := parsetv.CleanTitle(guess.Title), 0
+	for _, candidate := range candidates {
+		if hasTitle(candidate, want) {
+			namesakes++
+		}
 	}
 	next := 0
 	for _, candidate := range candidates {
@@ -854,6 +874,7 @@ func fitted(candidates []Candidate, guess FolderGuess) []model.Identification {
 			listing.Date = strconv.Itoa(candidate.Year)
 		}
 		out[next].Fit = match.Fit(claim, listing)
+		out[next].Fit.Unsure = namesakes > 1 && hasTitle(candidate, want) || markedOnly(candidate, guess) || silent && !plainlyNamed(candidate, guess)
 		if guess.TVDBID > 0 || guess.TMDBID > 0 || guess.IMDbID != "" {
 			out[next].Fit.Contradiction = "id"
 		}

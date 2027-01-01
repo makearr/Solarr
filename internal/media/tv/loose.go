@@ -27,7 +27,7 @@ func (c Resolver) offeredByFewerWords(ctx context.Context, categoryID int64, gue
 		c.Logger.Warn("tv series lookup failed", slog.String("title", shorter), slog.Any("error", err))
 		return nil
 	}
-	offered := fitted(candidates, guess)
+	offered := fitted(candidates, guess, false)
 	for i := range offered {
 		if fit := offered[i].Fit; fit != nil {
 			fit.Score = min(fit.Score, looseFit)
