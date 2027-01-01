@@ -470,6 +470,9 @@ func (m ManualCommitter) PlaceUnplaced(ctx context.Context, sessionID int64) (pl
 		}
 		if _, err := m.placeHeld(ctx, session, unit, nil, pairedOn{}); err != nil {
 			errs = append(errs, err)
+			if noteErr := m.noteRefusal(ctx, unit, err); noteErr != nil {
+				errs = append(errs, noteErr)
+			}
 			if closeErr := m.closeUnplaceable(ctx, session.ID, unit, err); closeErr != nil {
 				errs = append(errs, closeErr)
 			}
@@ -526,13 +529,20 @@ func (m ManualCommitter) CommitAllHeld(ctx context.Context, sessionID int64, onl
 			slices.Contains(m.choice.ExcludedIDs, unit.ID) {
 			continue
 		}
-		unit, err = m.moved(ctx, unit)
+		target, err := m.moved(ctx, unit)
 		if err != nil {
 			errs = append(errs, err)
+			if noteErr := m.noteRefusal(ctx, unit, err); noteErr != nil {
+				errs = append(errs, noteErr)
+			}
 			continue
 		}
+		unit = target
 		if _, err := m.placeHeld(ctx, session, unit, nil, pairedOn{}); err != nil {
 			errs = append(errs, err)
+			if noteErr := m.noteRefusal(ctx, unit, err); noteErr != nil {
+				errs = append(errs, noteErr)
+			}
 			continue
 		}
 		committed++

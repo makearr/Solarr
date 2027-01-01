@@ -357,7 +357,8 @@ function SessionRow({
           </button>
         )}
       </div>
-      {session.category_id === undefined && session.state !== "REVERTED" && session.units_total > session.units_skipped && (
+      {session.category_id === undefined && session.library_ids !== undefined && <RoutedLibraries ids={session.library_ids} />}
+      {session.category_id === undefined && session.state !== "REVERTED" && (session.units_unassigned ?? 0) > 0 && (
         <AssignCategory sessionId={session.id} />
       )}
       {FINISHED_STATES.has(session.state) && session.units_queued > 0 && session.category_id !== undefined && (
@@ -388,6 +389,14 @@ function SessionRow({
       )}
     </div>
   );
+}
+
+/** Where a Best match import sent its units, as it has no library of its own. */
+function RoutedLibraries({ ids }: { ids: number[] }) {
+  const libraryLabel = useLibraryLabel();
+  const libraries = useCategories().data?.filter((entry) => ids.includes(entry.id)) ?? [];
+  if (libraries.length === 0) return null;
+  return <p className="text-ink-muted">{t("importSessions.wentInto", { libraries: libraries.map(libraryLabel).join(", ") })}</p>;
 }
 
 /** todo 4.9's "assign a category later": a session that started with
@@ -472,13 +481,11 @@ export function UnitList({ sessionId }: { sessionId: number }) {
   );
   const placeAll = useMutation({
     meta: { handlesErrors: true },
-    mutationFn: async (ids: number[]) => {
-      for (const unitId of ids) {
-        await ok(api.POST("/import/sessions/{id}/units/{unitId}/commit", {
-          params: { path: { id: sessionId, unitId } },
-        }));
-      }
-    },
+    // One bulk placing: a unit that cannot be placed says why on itself and the rest still go.
+    mutationFn: (ids: number[]) => ok(api.POST("/import/sessions/{id}/commit", {
+      params: { path: { id: sessionId } },
+      body: { unit_ids: ids },
+    })),
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: ["import-units", sessionId] });
       void queryClient.invalidateQueries({ queryKey: ["import-sessions"] });
@@ -523,7 +530,7 @@ export function UnitList({ sessionId }: { sessionId: number }) {
       {shown.length > 0 && (
         <div className="flex flex-wrap items-center gap-3 border-b border-border-subtle px-3 py-2 text-xs text-ink-muted">
           <span className="flex-1">{describeSessionTransfers(shown)}</span>
-          {placeAll.isError && <Failed error={placeAll.error} inline className="text-danger">{t("import.placingStoppedAtA")}</Failed>}
+          {placeAll.isError && <Failed error={placeAll.error} inline className="text-danger">{t("import.thatCouldNotBe2")}</Failed>}
           <button
             type="button"
             disabled={identified.length === 0 || placeAll.isPending}
@@ -634,7 +641,23 @@ function reasonText(reason: string): string {
       ? t("importSessions.sourceSilentUntil", { source, time: new Date(silent[2]).toLocaleString() })
       : t("importSessions.sourceSilent", { source });
   }
+  const refused = /^REFUSED\|([a-z_]+)\|(.*)$/s.exec(reason);
+  if (refused) return refusalText(refused[1]!, refused[2]!);
   return reason;
+}
+
+/** Why placing several units at once could not take this one. */
+function refusalText(kind: string, detail: string): string {
+  if (kind === "nothing_new") return t("importSessions.refusedNothingNew");
+  if (kind === "taken") return t("importSessions.refusedTaken", { path: detail });
+  if (kind === "other_type") return t("importSessions.refusedOtherType", { title: detail });
+  if (kind === "no_candidate") return t("importSessions.refusedNoCandidate");
+  if (kind === "weak_guess") return t("importSessions.refusedWeakGuess");
+  if (kind === "blocked") return t("importSessions.refusedBlocked");
+  if (kind === "no_root") return t("importSessions.refusedNoRoot");
+  if (kind === "changed") return t("importSessions.refusedChanged");
+  if (kind === "rules") return t("importSessions.refusedRules", { detail });
+  return t("importSessions.refusedFailed", { detail });
 }
 
 function UnitRow({ sessionId, unit, categoryId: sessionCategoryId, selected, onSelect, monitor, onMonitor }: {

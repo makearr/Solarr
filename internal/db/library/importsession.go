@@ -861,6 +861,39 @@ type SessionPage struct {
 	Limit           int64
 }
 
+// SessionLibraries is where the units of one session without a library of its own went.
+type SessionLibraries struct {
+	LibraryIDs []int64
+	// Unassigned units still need a library.
+	Unassigned int64
+}
+
+// Libraries answers SessionLibraries by session for the ids given.
+func (s ImportSessions) Libraries(ctx context.Context, sessionIDs []int64) (map[int64]SessionLibraries, error) {
+	found := map[int64]SessionLibraries{}
+	if len(sessionIDs) == 0 {
+		return found, nil
+	}
+	encoded, err := json.Marshal(sessionIDs)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := librarydb.New(s.store.Read()).ListImportSessionLibraries(ctx, string(encoded))
+	if err != nil {
+		return nil, fmt.Errorf("library: list import session libraries: %w", err)
+	}
+	for _, row := range rows {
+		one := found[row.SessionID]
+		if row.CategoryID == 0 {
+			one.Unassigned += row.Unplaced
+		} else {
+			one.LibraryIDs = append(one.LibraryIDs, row.CategoryID)
+		}
+		found[row.SessionID] = one
+	}
+	return found, nil
+}
+
 // ListPage answers one page of sessions.
 func (s ImportSessions) ListPage(ctx context.Context, page SessionPage) ([]Session, error) {
 	rows, err := librarydb.New(s.store.Read()).ListImportSessionsPage(ctx, librarydb.ListImportSessionsPageParams{

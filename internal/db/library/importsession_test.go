@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"reflect"
 	"slices"
 	"testing"
 	"time"
@@ -758,5 +759,30 @@ func TestImportSessions_UnplacedCommitCountsAsWaiting(t *testing.T) {
 	}
 	if got.UnitsCommitted != 1 || got.UnitsWaiting != 1 || got.BytesImported != 1000 {
 		t.Errorf("committed/waiting/bytes = %d/%d/%d, want 1/1/1000", got.UnitsCommitted, got.UnitsWaiting, got.BytesImported)
+	}
+}
+
+// A session without a library of its own says where its units went, and how many still need one.
+func TestImportSessions_LibrariesOfASessionWithoutOne(t *testing.T) {
+	opened, _ := newLibrary(t)
+	sessions := library.NewImportSessions(opened)
+	session, err := sessions.Create(t.Context(), library.NewSession{SourcePath: "/downloads", Origin: "manual", Threshold: 0.9, StartedAt: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	routed, other := int64(4), int64(7)
+	ids, err := sessions.AddUnits(t.Context(), session, []library.NewUnit{
+		{RelPath: "a", Shape: "SINGLE", CategoryID: &routed}, {RelPath: "b", Shape: "SINGLE", CategoryID: &other},
+		{RelPath: "c", Shape: "SINGLE"}, {RelPath: "d", Shape: "SINGLE"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := sessions.SetUnitDecisions(t.Context(), session, []library.UnitDecision{{UnitID: ids[3], Decision: library.UnitSkip}}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := sessions.Libraries(t.Context(), []int64{session})
+	if want := (library.SessionLibraries{LibraryIDs: []int64{routed, other}, Unassigned: 1}); err != nil || !reflect.DeepEqual(got[session], want) {
+		t.Errorf("libraries = %+v, %v; want %+v", got[session], err, want)
 	}
 }

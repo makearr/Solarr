@@ -6335,7 +6335,7 @@ export interface paths {
         put?: never;
         /**
          * Commit the units this session held for review, all or a chosen subset. Administrator only. Answers 202; a job in the import pool places them.
-         * @description The bulk half of "commit what was held" (ADR-48): each unit is placed with the same top-ranked candidate IDENTIFY already found, exactly as `POST .../units/{unitId}/commit` does one at a time, never a re-run of IDENTIFY and never a choice among the other candidates. Pairs with a `preview` inspection, which holds every unit on purpose. Best-effort: a unit that cannot be committed is logged and left held, and the rest still go. Refused with 409 if the session has no category yet (assign one first) or was reverted; a unit that is not QUEUE is skipped, not an error.
+         * @description The bulk half of "commit what was held" (ADR-48): each unit is placed with the same top-ranked candidate IDENTIFY already found, exactly as `POST .../units/{unitId}/commit` does one at a time, never a re-run of IDENTIFY and never a choice among the other candidates. Pairs with a `preview` inspection, which holds every unit on purpose. Best-effort: a unit that cannot be committed is left held with why in its reason (`REFUSED|kind|detail`), and the rest still go. Refused with 409 if the session has no category yet (assign one first) or was reverted; a unit that is not QUEUE is skipped, not an error.
          */
         post: operations["commitHeldImportUnits"];
         delete?: never;
@@ -17597,6 +17597,13 @@ export interface components {
             origin: "manual" | "acquisition" | "watched" | "adoption" | "peer" | "client";
             /** Format: int64 */
             category_id?: number;
+            /** @description The libraries the units of a session without one of its own (a Best match import) went to; absent with a category_id or when none was routed. */
+            library_ids?: number[];
+            /**
+             * Format: int64
+             * @description Units of a session without a library of its own that still need one before they can be placed; absent when none does.
+             */
+            units_unassigned?: number;
             /** @enum {string} */
             state: "INSPECTING" | "IMPORTING" | "CANCELLING" | "DONE" | "FAILED" | "REVERTED" | "CANCELLED";
             /**

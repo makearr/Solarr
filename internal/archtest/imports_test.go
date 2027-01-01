@@ -433,7 +433,7 @@ var allowedInternalImports = map[string][]string{
 	"internal/importing/journal/journaltest": {"internal/db/library", "internal/db/settings", "internal/db/store", "internal/db/store/storetest",
 		"internal/importing/batch", "internal/importing/importjob", "internal/importing/inspect", "internal/importing/journal", "internal/jobs",
 		"internal/moving/mover", "internal/platform/clock", "internal/platform/fsx"},
-	"internal/importing/importjob": {"internal/importing/journal", "internal/identify/learned", "internal/platform/parallel", "internal/platform/filekind", "internal/importing/batch",
+	"internal/importing/importjob": {"internal/importing/placer", "internal/moving/mover", "internal/importing/journal", "internal/identify/learned", "internal/platform/parallel", "internal/platform/filekind", "internal/importing/batch",
 		"internal/platform/clock", "internal/platform/fsx", "internal/importing/inspect", "internal/importing/unpack", "internal/platform/archive", "internal/importing/pack",
 		"internal/jobs", "internal/db/library", "internal/identify/model", "internal/platform/events",
 	},

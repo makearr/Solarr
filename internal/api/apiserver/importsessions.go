@@ -171,11 +171,14 @@ type ImportSessionRow struct {
 	UnitsIdentifying                        int64
 	UnitsSkipped, UnitsFailed               int64
 	UnitsEstimated                          *int64
-	BytesImported                           int64
-	StartedAt                               time.Time
-	FinishedAt                              *time.Time
-	Error                                   string
-	DismissedAt                             *time.Time
+	// LibraryIDs are where the units of a session without a library of its own went; UnitsUnassigned still need one.
+	LibraryIDs      []int64
+	UnitsUnassigned int64
+	BytesImported   int64
+	StartedAt       time.Time
+	FinishedAt      *time.Time
+	Error           string
+	DismissedAt     *time.Time
 }
 
 // ImportEvidenceSignal is one GROUP signal that shaped a unit's boundary.
@@ -848,6 +851,12 @@ func importSessionView(row ImportSessionRow) gen.ImportSession {
 	}
 	if row.DismissedAt != nil {
 		view.DismissedAt = row.DismissedAt
+	}
+	if len(row.LibraryIDs) > 0 {
+		view.LibraryIds = &row.LibraryIDs
+	}
+	if row.UnitsUnassigned > 0 {
+		view.UnitsUnassigned = &row.UnitsUnassigned
 	}
 	return view
 }

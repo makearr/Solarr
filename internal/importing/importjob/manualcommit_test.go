@@ -924,3 +924,31 @@ func TestManualCommitter_LearnsNoNameOfThePlaceAReleaseLiesIn(t *testing.T) {
 		})
 	}
 }
+
+// A unit a bulk placing could not take says why on itself, and the rest are placed.
+func TestManualCommitter_CommitAllHeldKeepsWhyAUnitWasNotPlaced(t *testing.T) {
+	fx := newFixture(t, "Artist/Album1/01.flac", "Artist/Album2/01.flac")
+	fx.tool.byPath[filepath.Join(root, "Artist/Album1/01.flac")] = mediatool.Tags{"musicbrainz_releasegroupid": releaseGroupMBID}
+	fx.tool.byPath[filepath.Join(root, "Artist/Album2/01.flac")] = mediatool.Tags{"musicbrainz_releasegroupid": releaseGroupMBID}
+	if err := fx.run(t, fx.job(t, 0.90), importjob.Payload{SourcePath: root, Origin: library.ImportOriginManual, Preview: true}); err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	sessions := fx.sessions()
+	done, _ := sessions.List(t.Context(), library.ImportDone, false)
+	units, _ := sessions.ListUnits(t.Context(), done[0].ID)
+	if err := sessions.SetCategory(t.Context(), done[0].ID, 9); err != nil {
+		t.Fatalf("SetCategory: %v", err)
+	}
+	committer := &fakeCommitter{workID: seedWork(t, fx), errFor: map[string]error{units[0].RelPath: batch.ErrNothingToPlace}}
+	committed, errs := manualCommitter(fx, committer).CommitAllHeld(t.Context(), done[0].ID, nil)
+	if committed != 1 || len(errs) != 1 {
+		t.Fatalf("committed %d with errors %v, want one of each", committed, errs)
+	}
+	refused, err := sessions.GetUnit(t.Context(), units[0].ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if refused.Decision != library.UnitQueue || refused.Reason != "REFUSED|nothing_new|" || refused.CandidatesJSON != units[0].CandidatesJSON {
+		t.Errorf("unit = %+v, want it still held with why", refused)
+	}
+}

@@ -1144,6 +1144,8 @@ type Querier interface {
 	// filter_by_state=0 means unfiltered, the same two-argument shape ListUnidentified
 	// already uses -- an "arg = '' OR ..." single-argument form leaves sqlc unable to
 	// infer a concrete type for the argument.
+	// Where the units of sessions without a library of their own went; category 0 is no library yet.
+	ListImportSessionLibraries(ctx context.Context, sessionIds any) ([]ListImportSessionLibrariesRow, error)
 	ListImportSessions(ctx context.Context, arg ListImportSessionsParams) ([]ImportSession, error)
 	// The imports of one source folder in one state, newest first; dismissed ones included.
 	ListImportSessionsBySourcePath(ctx context.Context, arg ListImportSessionsBySourcePathParams) ([]ImportSession, error)

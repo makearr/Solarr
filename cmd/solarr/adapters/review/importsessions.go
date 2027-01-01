@@ -109,9 +109,25 @@ func (a ImportSessions) ListImportSessions(
 	if err != nil {
 		return nil, err
 	}
+	return a.sessionRows(ctx, sessions)
+}
+
+// sessionRows says of each session without a library of its own where its units went.
+func (a ImportSessions) sessionRows(ctx context.Context, sessions []library.Session) ([]apiserver.ImportSessionRow, error) {
+	var unrouted []int64
+	for _, s := range sessions {
+		if s.CategoryID == nil {
+			unrouted = append(unrouted, s.ID)
+		}
+	}
+	libraries, err := a.Sessions.Libraries(ctx, unrouted)
+	if err != nil {
+		return nil, err
+	}
 	rows := make([]apiserver.ImportSessionRow, len(sessions))
 	for i, s := range sessions {
 		rows[i] = importSessionRow(s)
+		rows[i].LibraryIDs, rows[i].UnitsUnassigned = libraries[s.ID].LibraryIDs, libraries[s.ID].Unassigned
 	}
 	return rows, nil
 }
@@ -121,7 +137,11 @@ func (a ImportSessions) GetImportSession(ctx context.Context, id int64) (apiserv
 	if err != nil {
 		return apiserver.ImportSessionRow{}, err
 	}
-	return importSessionRow(s), nil
+	rows, err := a.sessionRows(ctx, []library.Session{s})
+	if err != nil {
+		return apiserver.ImportSessionRow{}, err
+	}
+	return rows[0], nil
 }
 
 // CancelImportSession checks existence first for a genuine 404 -- RequestCancel's own UPDATE cannot tell them apart.

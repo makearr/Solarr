@@ -9300,8 +9300,8 @@ paths:
         `POST .../units/{unitId}/commit` does one at a time, never a re-run of
         IDENTIFY and never a choice among the other candidates. Pairs with a
         `preview` inspection, which holds every unit on purpose. Best-effort:
-        a unit that cannot be committed is logged and left held, and the rest
-        still go. Refused with 409 if the session has no category yet (assign
+        a unit that cannot be committed is left held with why in its reason
+        (`REFUSED|kind|detail`), and the rest still go. Refused with 409 if the session has no category yet (assign
         one first) or was reverted; a unit that is not QUEUE is skipped, not
         an error.
       requestBody:
@@ -22811,6 +22811,14 @@ components:
         source_path: { type: string }
         origin: { type: string, enum: [manual, acquisition, watched, adoption, peer, client] }
         category_id: { type: integer, format: int64 }
+        library_ids:
+          type: array
+          items: { type: integer, format: int64 }
+          description: The libraries the units of a session without one of its own (a Best match import) went to; absent with a category_id or when none was routed.
+        units_unassigned:
+          type: integer
+          format: int64
+          description: Units of a session without a library of its own that still need one before they can be placed; absent when none does.
         state:
           type: string
           enum: [INSPECTING, IMPORTING, CANCELLING, DONE, FAILED, REVERTED, CANCELLED]

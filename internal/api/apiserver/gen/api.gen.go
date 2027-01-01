@@ -11224,14 +11224,17 @@ type ImportSession struct {
 	CategoryId    *int64 `json:"category_id,omitempty"`
 
 	// DismissedAt When this finished session was hidden from the Import screen. Absent while it is still shown. Dismissal hides, never deletes: the session is still what a revert reads.
-	DismissedAt *time.Time          `json:"dismissed_at,omitempty"`
-	Error       *string             `json:"error,omitempty"`
-	FinishedAt  *time.Time          `json:"finished_at,omitempty"`
-	Id          int64               `json:"id"`
-	Origin      ImportSessionOrigin `json:"origin"`
-	SourcePath  string              `json:"source_path"`
-	StartedAt   time.Time           `json:"started_at"`
-	State       ImportSessionState  `json:"state"`
+	DismissedAt *time.Time `json:"dismissed_at,omitempty"`
+	Error       *string    `json:"error,omitempty"`
+	FinishedAt  *time.Time `json:"finished_at,omitempty"`
+	Id          int64      `json:"id"`
+
+	// LibraryIds The libraries the units of a session without one of its own (a Best match import) went to; absent with a category_id or when none was routed.
+	LibraryIds *[]int64            `json:"library_ids,omitempty"`
+	Origin     ImportSessionOrigin `json:"origin"`
+	SourcePath string              `json:"source_path"`
+	StartedAt  time.Time           `json:"started_at"`
+	State      ImportSessionState  `json:"state"`
 
 	// Threshold import.auto_commit_confidence's value in force for this run.
 	Threshold      float32 `json:"threshold"`
@@ -11246,6 +11249,9 @@ type ImportSession struct {
 	UnitsQueued      int64 `json:"units_queued"`
 	UnitsSkipped     int64 `json:"units_skipped"`
 	UnitsTotal       int64 `json:"units_total"`
+
+	// UnitsUnassigned Units of a session without a library of its own that still need one before they can be placed; absent when none does.
+	UnitsUnassigned *int64 `json:"units_unassigned,omitempty"`
 
 	// UnitsWaiting Units decided to import that no library could take yet (no root folder, an episode still unaired); they stay until one can.
 	UnitsWaiting int64 `json:"units_waiting"`

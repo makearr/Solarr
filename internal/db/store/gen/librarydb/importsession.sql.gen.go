@@ -513,6 +513,51 @@ func (q *Queries) InsertImportUnitMedia(ctx context.Context, arg InsertImportUni
 	return err
 }
 
+const listImportSessionLibraries = `-- name: ListImportSessionLibraries :many
+SELECT session_id, CAST(COALESCE(category_id, 0) AS INTEGER) AS category_id,
+       CAST(SUM(CASE WHEN work_id IS NULL THEN 1 ELSE 0 END) AS INTEGER) AS unplaced
+FROM import_unit
+WHERE session_id IN (SELECT value FROM json_each(?1)) AND decision <> 'SKIP'
+GROUP BY session_id, category_id
+ORDER BY session_id, category_id
+`
+
+type ListImportSessionLibrariesRow struct {
+	SessionID  int64
+	CategoryID int64
+	Unplaced   int64
+}
+
+// Small, operator-facing list -- session counts never approach library scale
+// (Invariant 22 is about files, not import runs), so this is a plain list
+// rather than cursor-paginated, newest first per idx_import_session_state.
+// filter_by_state=0 means unfiltered, the same two-argument shape ListUnidentified
+// already uses -- an "arg = ” OR ..." single-argument form leaves sqlc unable to
+// infer a concrete type for the argument.
+// Where the units of sessions without a library of their own went; category 0 is no library yet.
+func (q *Queries) ListImportSessionLibraries(ctx context.Context, sessionIds any) ([]ListImportSessionLibrariesRow, error) {
+	rows, err := q.db.QueryContext(ctx, listImportSessionLibraries, sessionIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListImportSessionLibrariesRow{}
+	for rows.Next() {
+		var i ListImportSessionLibrariesRow
+		if err := rows.Scan(&i.SessionID, &i.CategoryID, &i.Unplaced); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listImportSessions = `-- name: ListImportSessions :many
 SELECT id, source_path, origin, acquisition_id, category_id, state, threshold,
        units_total, units_committed, units_queued, bytes_imported, extract_dir,
@@ -529,12 +574,6 @@ type ListImportSessionsParams struct {
 	IncludeDismissed any
 }
 
-// Small, operator-facing list -- session counts never approach library scale
-// (Invariant 22 is about files, not import runs), so this is a plain list
-// rather than cursor-paginated, newest first per idx_import_session_state.
-// filter_by_state=0 means unfiltered, the same two-argument shape ListUnidentified
-// already uses -- an "arg = ” OR ..." single-argument form leaves sqlc unable to
-// infer a concrete type for the argument.
 func (q *Queries) ListImportSessions(ctx context.Context, arg ListImportSessionsParams) ([]ImportSession, error) {
 	rows, err := q.db.QueryContext(ctx, listImportSessions, arg.FilterByState, arg.State, arg.IncludeDismissed)
 	if err != nil {

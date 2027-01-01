@@ -22,6 +22,15 @@ FROM import_session WHERE id = ?;
 -- filter_by_state=0 means unfiltered, the same two-argument shape ListUnidentified
 -- already uses -- an "arg = '' OR ..." single-argument form leaves sqlc unable to
 -- infer a concrete type for the argument.
+-- Where the units of sessions without a library of their own went; category 0 is no library yet.
+-- name: ListImportSessionLibraries :many
+SELECT session_id, CAST(COALESCE(category_id, 0) AS INTEGER) AS category_id,
+       CAST(SUM(CASE WHEN work_id IS NULL THEN 1 ELSE 0 END) AS INTEGER) AS unplaced
+FROM import_unit
+WHERE session_id IN (SELECT value FROM json_each(sqlc.arg(session_ids))) AND decision <> 'SKIP'
+GROUP BY session_id, category_id
+ORDER BY session_id, category_id;
+
 -- name: ListImportSessions :many
 SELECT id, source_path, origin, acquisition_id, category_id, state, threshold,
        units_total, units_committed, units_queued, bytes_imported, extract_dir,
