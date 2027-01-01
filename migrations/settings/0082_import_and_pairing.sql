@@ -97,8 +97,17 @@ CREATE TABLE alias_list (
 );
 
 -- Which subtitle files a profile keeps: forced ones, and what to do with those for the hearing impaired.
-ALTER TABLE quality_profile ADD COLUMN subtitle_forced TEXT NOT NULL DEFAULT 'keep' CHECK (subtitle_forced IN ('keep', 'drop'));
+ALTER TABLE quality_profile ADD COLUMN subtitle_forced TEXT NOT NULL DEFAULT 'keep' CHECK (subtitle_forced IN ('keep', 'keep_search', 'drop'));
 ALTER TABLE quality_profile ADD COLUMN subtitle_hearing_impaired TEXT NOT NULL DEFAULT 'fallback' CHECK (subtitle_hearing_impaired IN ('keep', 'drop', 'prefer', 'fallback'));
+
+-- And their forced rules: "also" meant search for them too; libraries that disagree leave "keep".
+UPDATE quality_profile SET subtitle_forced = (
+  SELECT CASE WHEN COUNT(DISTINCT s.forced) = 1 AND MIN(s.forced) = 'also' THEN 'keep_search' ELSE 'keep' END
+  FROM category_subtitle s JOIN category c ON c.id = s.category_id
+  WHERE EXISTS (SELECT 1 FROM library_setting l, json_each(l.value_json) p WHERE l.category_id = c.id AND l.key = 'quality.profiles' AND p.value = quality_profile.id)
+     OR (NOT EXISTS (SELECT 1 FROM library_setting l WHERE l.category_id = c.id AND l.key = 'quality.profiles')
+         AND quality_profile.name IN ('Any', 'Movie Any') AND quality_profile.media_type = c.media_type)
+);
 
 -- The libraries' old hearing-impaired rules move to the profiles they use; libraries that disagree leave the default.
 UPDATE quality_profile SET subtitle_hearing_impaired = (

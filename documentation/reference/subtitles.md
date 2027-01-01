@@ -25,7 +25,9 @@ still lack a wanted subtitle.
 
 The video's quality profile says so, for importing and for downloading alike:
 
-* Forced subtitles: **Keep** (default) or **Do not keep**. Kept ones are also wanted when downloading.
+* Forced subtitles: **Keep** (default) takes them when a release or folder brings them, never searches for them and never
+  counts them as missing; **Keep and search** also downloads them and lists them under Wanted; **Do not keep**. A manual
+  search can always ask for forced ones.
 * For the hearing impaired: **Only if there is no normal one** (default), **Prefer over the normal one**, **Keep** both,
   or **Do not keep**.
 

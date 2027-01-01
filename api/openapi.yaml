@@ -22000,7 +22000,7 @@ components:
         validateQualityProfile).
       required: [id, name, rules, upgrade, media_type, subtitle_forced, subtitle_hearing_impaired]
       properties:
-        subtitle_forced: { type: string, enum: [keep, drop], description: Whether forced subtitles are kept and fetched. }
+        subtitle_forced: { type: string, enum: [keep, keep_search, drop], description: "Forced subtitles: taken when a release or folder brings them, also downloaded and listed as wanted, or not kept." }
         subtitle_hearing_impaired:
           type: string
           enum: [keep, drop, prefer, fallback]
@@ -22027,7 +22027,7 @@ components:
           description: Set when a profile is created, music when absent; an update cannot change it.
         rules: { type: string }
         upgrade: { type: string }
-        subtitle_forced: { type: string, enum: [keep, drop], description: Absent leaves it as it is. }
+        subtitle_forced: { type: string, enum: [keep, keep_search, drop], description: Absent leaves it as it is. }
         subtitle_hearing_impaired: { type: string, enum: [keep, drop, prefer, fallback], description: Absent leaves it as it is. }
 
     QualityProfileCheck:

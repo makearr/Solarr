@@ -28,6 +28,11 @@ func (f fakeFiles) VideoFiles(_ context.Context, _ []int64, after int64, size in
 	return page, nil
 }
 
+// searchForced is a quality profile that downloads forced subtitles too.
+func searchForced(context.Context, int64, int64) (subtitlefile.Policy, error) {
+	return subtitlefile.Policy{SearchForced: true}, nil
+}
+
 // noForced is a quality profile that keeps no forced subtitles.
 func noForced(context.Context, int64, int64) (subtitlefile.Policy, error) {
 	return subtitlefile.Policy{DropForced: true}, nil
@@ -69,7 +74,7 @@ func TestLister_CountMissingCountsEachWantedLanguageAndForcedApart(t *testing.T)
 		{MediaObjectID: 3, Tracks: []library.SubtitleTrack{{Language: "de"}}},
 	}
 	profile := settings.SubtitleProfile{CategoryID: 5, Enabled: true, Languages: []string{"en", "de"}}
-	lister := Lister{Profiles: fakeProfiles{profile}, Files: files, Roots: func(int64) []int64 { return []int64{9} }}
+	lister := Lister{Profiles: fakeProfiles{profile}, Files: files, Roots: func(int64) []int64 { return []int64{9} }, Policies: searchForced}
 
 	got, err := lister.CountMissing(t.Context(), 5)
 	if err != nil {
@@ -95,7 +100,7 @@ func TestLister_MissingInAgreesWithTheCounterOfEachWant(t *testing.T) {
 		files = append(files, file)
 	}
 	profile := settings.SubtitleProfile{CategoryID: 5, Enabled: true, Languages: []string{"en", "de"}}
-	lister := Lister{Profiles: fakeProfiles{profile}, Files: files, Roots: func(int64) []int64 { return []int64{9} }}
+	lister := Lister{Profiles: fakeProfiles{profile}, Files: files, Roots: func(int64) []int64 { return []int64{9} }, Policies: searchForced}
 
 	counts, err := lister.CountMissing(t.Context(), 5)
 	if err != nil {
@@ -120,5 +125,19 @@ func TestLister_MissingInAgreesWithTheCounterOfEachWant(t *testing.T) {
 	}
 	if len(counts) != 4 {
 		t.Errorf("counts = %v, want the four wants", counts)
+	}
+}
+
+// A downloaded forced subtitle is only searched again where the profile searches for forced ones.
+func TestLister_UpgradableListsForcedSubtitlesOnlyWhereTheyAreSearched(t *testing.T) {
+	files := fakeFiles{{MediaObjectID: 1, Tracks: []library.SubtitleTrack{{Sidecar: true, Provider: "a", Language: "en", Forced: true, Score: 10}}}}
+	profile := settings.SubtitleProfile{CategoryID: 5, Enabled: true, Languages: []string{"en"}}
+	lister := Lister{Profiles: fakeProfiles{profile}, Files: files, Roots: func(int64) []int64 { return []int64{9} }}
+	if found, _, err := lister.Upgradable(t.Context(), 5, 0, 5); err != nil || len(found) != 0 {
+		t.Errorf("a kept forced subtitle was listed: %+v, %v", found, err)
+	}
+	lister.Policies = searchForced
+	if found, _, err := lister.Upgradable(t.Context(), 5, 0, 5); err != nil || len(found) != 1 {
+		t.Errorf("a searched forced subtitle was not listed: %+v, %v", found, err)
 	}
 }

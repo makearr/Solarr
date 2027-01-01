@@ -113,12 +113,12 @@ func (l Lister) Missing(ctx context.Context, categoryID, afterID int64, limit in
 }
 
 // Upgradable walks the same way for files whose wanted language is met by a subtitle Solarr downloaded that a better
-// score could still beat; a person's own sidecars and embedded streams are never listed.
+// score could still beat; a person's own sidecars and embedded streams are never listed, forced ones only where searched.
 func (l Lister) Upgradable(ctx context.Context, categoryID, afterID int64, limit int) (found []WantedFile, next int64, err error) {
 	return l.walk(ctx, categoryID, afterID, limit, math.MaxInt, func(rules subtitlefile.Rules, file library.VideoFile) (WantedFile, bool) {
 		var weak []library.SubtitleTrack
 		for _, track := range file.Tracks {
-			if track.Sidecar && track.Provider != "" && track.Score < maxScore && slices.Contains(rules.Languages, track.Language) {
+			if (!track.Forced || rules.Policy.SearchForced) && track.Sidecar && track.Provider != "" && track.Score < maxScore && slices.Contains(rules.Languages, track.Language) {
 				weak = append(weak, track)
 			}
 		}

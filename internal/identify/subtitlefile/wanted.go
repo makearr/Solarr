@@ -16,14 +16,14 @@ type Want struct {
 }
 
 // Missing lists what the rules want that the file's tracks do not give, in the rules' language order. A forced track is
-// wanted besides the regular one when the profile keeps them; a hearing impaired track counts unless it drops those.
+// wanted besides the regular one only when the profile searches for them; a hearing impaired track counts unless it drops those.
 func Missing(rules Rules, have []Track) []Want {
 	var missing []Want
 	for _, language := range rules.Languages {
 		if !slices.ContainsFunc(have, func(track Track) bool { return countsFor(rules.Policy, track, language, false) }) {
 			missing = append(missing, Want{Language: language})
 		}
-		if !rules.Policy.DropForced && !slices.ContainsFunc(have, func(track Track) bool { return countsFor(rules.Policy, track, language, true) }) {
+		if rules.Policy.SearchForced && !slices.ContainsFunc(have, func(track Track) bool { return countsFor(rules.Policy, track, language, true) }) {
 			missing = append(missing, Want{Language: language, Forced: true})
 		}
 	}

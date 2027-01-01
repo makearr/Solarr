@@ -589,7 +589,7 @@ func (c *Cache) CreateQualityProfileFor(
 
 // The values a profile's subtitle rules take.
 var (
-	subtitleForcedRules  = []string{"keep", "drop"}
+	subtitleForcedRules  = []string{"keep", "keep_search", "drop"}
 	subtitleHearingRules = []string{"keep", "drop", "prefer", "fallback"}
 )
 
@@ -597,7 +597,7 @@ var (
 func subtitleRuleProblems(forced, hearing string) config.Problems {
 	var problems config.Problems
 	if forced != "" && !slices.Contains(subtitleForcedRules, forced) {
-		problems = append(problems, config.Problem{Path: "subtitle_forced", Value: forced, Expectation: "keep or drop"})
+		problems = append(problems, config.Problem{Path: "subtitle_forced", Value: forced, Expectation: "keep, keep_search or drop"})
 	}
 	if hearing != "" && !slices.Contains(subtitleHearingRules, hearing) {
 		problems = append(problems, config.Problem{Path: "subtitle_hearing_impaired", Value: hearing, Expectation: "keep, drop, prefer or fallback"})

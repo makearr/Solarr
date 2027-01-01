@@ -20,7 +20,9 @@ const (
 
 // Policy is what a quality profile keeps of subtitles; the zero value is the default.
 type Policy struct {
-	DropForced      bool
+	DropForced bool
+	// SearchForced downloads forced subtitles too; otherwise they are only taken when a release or folder brings them.
+	SearchForced    bool
 	HearingImpaired HearingRule
 }
 

@@ -3987,8 +3987,9 @@ func (e ProxyKind) Valid() bool {
 
 // Defines values for QualityProfileSubtitleForced.
 const (
-	QualityProfileSubtitleForcedDrop QualityProfileSubtitleForced = "drop"
-	QualityProfileSubtitleForcedKeep QualityProfileSubtitleForced = "keep"
+	QualityProfileSubtitleForcedDrop       QualityProfileSubtitleForced = "drop"
+	QualityProfileSubtitleForcedKeep       QualityProfileSubtitleForced = "keep"
+	QualityProfileSubtitleForcedKeepSearch QualityProfileSubtitleForced = "keep_search"
 )
 
 // Valid indicates whether the value is a known member of the QualityProfileSubtitleForced enum.
@@ -3997,6 +3998,8 @@ func (e QualityProfileSubtitleForced) Valid() bool {
 	case QualityProfileSubtitleForcedDrop:
 		return true
 	case QualityProfileSubtitleForcedKeep:
+		return true
+	case QualityProfileSubtitleForcedKeepSearch:
 		return true
 	default:
 		return false
@@ -4029,8 +4032,9 @@ func (e QualityProfileSubtitleHearingImpaired) Valid() bool {
 
 // Defines values for QualityProfileWriteSubtitleForced.
 const (
-	QualityProfileWriteSubtitleForcedDrop QualityProfileWriteSubtitleForced = "drop"
-	QualityProfileWriteSubtitleForcedKeep QualityProfileWriteSubtitleForced = "keep"
+	QualityProfileWriteSubtitleForcedDrop       QualityProfileWriteSubtitleForced = "drop"
+	QualityProfileWriteSubtitleForcedKeep       QualityProfileWriteSubtitleForced = "keep"
+	QualityProfileWriteSubtitleForcedKeepSearch QualityProfileWriteSubtitleForced = "keep_search"
 )
 
 // Valid indicates whether the value is a known member of the QualityProfileWriteSubtitleForced enum.
@@ -4039,6 +4043,8 @@ func (e QualityProfileWriteSubtitleForced) Valid() bool {
 	case QualityProfileWriteSubtitleForcedDrop:
 		return true
 	case QualityProfileWriteSubtitleForcedKeep:
+		return true
+	case QualityProfileWriteSubtitleForcedKeepSearch:
 		return true
 	default:
 		return false
@@ -14611,7 +14617,7 @@ type QualityProfile struct {
 	// Rules ADR-40's rule JSON -- internal/identify/score.Parse's own shape.
 	Rules string `json:"rules"`
 
-	// SubtitleForced Whether forced subtitles are kept and fetched.
+	// SubtitleForced Forced subtitles: taken when a release or folder brings them, also downloaded and listed as wanted, or not kept.
 	SubtitleForced QualityProfileSubtitleForced `json:"subtitle_forced"`
 
 	// SubtitleHearingImpaired Subtitles for the hearing impaired are kept beside the others, never, preferred, or only when a language has no other.
@@ -14621,7 +14627,7 @@ type QualityProfile struct {
 	Upgrade string `json:"upgrade"`
 }
 
-// QualityProfileSubtitleForced Whether forced subtitles are kept and fetched.
+// QualityProfileSubtitleForced Forced subtitles: taken when a release or folder brings them, also downloaded and listed as wanted, or not kept.
 type QualityProfileSubtitleForced string
 
 // QualityProfileSubtitleHearingImpaired Subtitles for the hearing impaired are kept beside the others, never, preferred, or only when a language has no other.

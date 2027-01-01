@@ -25,5 +25,10 @@ func (p *process) subtitlePolicy(ctx context.Context, workID, categoryID int64) 
 	if !found {
 		return subtitlefile.Policy{}, nil
 	}
-	return subtitlefile.Policy{DropForced: profile.SubtitleForced == "drop", HearingImpaired: subtitlefile.HearingRule(profile.SubtitleHearing)}, nil
+	return subtitleRulesOf(profile.SubtitleForced, profile.SubtitleHearing), nil
+}
+
+// subtitleRulesOf reads a profile's two stored subtitle settings.
+func subtitleRulesOf(forced, hearing string) subtitlefile.Policy {
+	return subtitlefile.Policy{DropForced: forced == "drop", SearchForced: forced == "keep_search", HearingImpaired: subtitlefile.HearingRule(hearing)}
 }

@@ -290,6 +290,7 @@ export function ProfileForm({
               {t("qualityProfileEditor.forcedSubtitles")}
               <select className={input} value={forcedSubtitles} onChange={(event) => setForcedSubtitles(event.target.value as typeof forcedSubtitles)}>
                 <option value="keep">{t("qualityProfileEditor.subtitlesKeep")}</option>
+                <option value="keep_search">{t("qualityProfileEditor.subtitlesKeepSearch")}</option>
                 <option value="drop">{t("qualityProfileEditor.subtitlesDrop")}</option>
               </select>
             </label>

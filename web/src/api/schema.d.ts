@@ -17027,10 +17027,10 @@ export interface components {
         /** @description ADR-40's policy: hard gates, then lexicographic tiers, then an additive score. `rules` and `upgrade` are kept as opaque JSON here -- internal/identify/score owns that shape (Parse/ParseUpgrade); this layer only checks a name and that they decode (settings. validateQualityProfile). */
         QualityProfile: {
             /**
-             * @description Whether forced subtitles are kept and fetched.
+             * @description Forced subtitles: taken when a release or folder brings them, also downloaded and listed as wanted, or not kept.
              * @enum {string}
              */
-            subtitle_forced: "keep" | "drop";
+            subtitle_forced: "keep" | "keep_search" | "drop";
             /**
              * @description Subtitles for the hearing impaired are kept beside the others, never, preferred, or only when a language has no other.
              * @enum {string}
@@ -17056,7 +17056,7 @@ export interface components {
              * @description Absent leaves it as it is.
              * @enum {string}
              */
-            subtitle_forced?: "keep" | "drop";
+            subtitle_forced?: "keep" | "keep_search" | "drop";
             /**
              * @description Absent leaves it as it is.
              * @enum {string}

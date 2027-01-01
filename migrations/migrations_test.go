@@ -271,3 +271,43 @@ func TestSettingsMigration_FoldsChartListsIntoDiscover(t *testing.T) {
 		t.Errorf("discovery_job still exists: %v", got)
 	}
 }
+
+// The libraries' forced rule moves to the profiles they use: "also" asks for a search, and libraries that disagree leave "keep".
+func TestSettingsMigration_MovesTheForcedSubtitleRuleToTheProfiles(t *testing.T) {
+	ctx := t.Context()
+	owner, err := migrations.Settings()
+	if err != nil {
+		t.Fatal(err)
+	}
+	opened, err := store.Open(ctx, clock.NewFakeAtEpoch(), store.Config{
+		Name: "settings", Path: filepath.Join(t.TempDir(), "settings.db"), ReadPoolSize: 2, Logger: slog.New(slog.DiscardHandler),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = opened.Close() })
+	before := owner
+	before.Migrations = owner.Migrations[:len(owner.Migrations)-1]
+	if err := store.Migrate(ctx, opened, t.TempDir(), before); err != nil {
+		t.Fatal(err)
+	}
+	for _, statement := range []string{
+		`INSERT INTO quality_profile (id, name, rules_json, upgrade_json, media_type) VALUES
+		 (101, 'Searched', '{}', '{}', 'movie'), (102, 'Ignored', '{}', '{}', 'movie'), (103, 'Shared', '{}', '{}', 'movie'), (104, 'Unused', '{}', '{}', 'movie')`,
+		`INSERT INTO category (id, media_type, name, monitor_release_types) VALUES (1, 'movie', 'A', ''), (2, 'movie', 'B', ''), (3, 'movie', 'C', ''), (4, 'movie', 'D', '')`,
+		`INSERT INTO category_subtitle (category_id, forced) VALUES (1, 'also'), (2, 'ignore'), (3, 'also'), (4, 'ignore')`,
+		`INSERT INTO library_setting (category_id, key, value_json) VALUES
+		 (1, 'quality.profiles', '[101]'), (2, 'quality.profiles', '[102]'), (3, 'quality.profiles', '[103]'), (4, 'quality.profiles', '[103]')`,
+	} {
+		if _, err := opened.Read().ExecContext(ctx, statement); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := store.Migrate(ctx, opened, t.TempDir(), owner); err != nil {
+		t.Fatal(err)
+	}
+	got := queryStrings(ctx, t, opened.Read(), `SELECT id || ':' || subtitle_forced FROM quality_profile WHERE id > 100 ORDER BY id`)
+	if want := []string{"101:keep_search", "102:keep", "103:keep", "104:keep"}; !slices.Equal(got, want) {
+		t.Errorf("subtitle_forced = %v, want %v", got, want)
+	}
+}
