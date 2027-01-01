@@ -8,8 +8,8 @@ import (
 )
 
 var (
-	// discRe is Radarr's BRDISKRegex (ATTRIBUTION): a whole Blu-ray, not an encode or a remux of one.
-	discRe    = compile(`^(?!.*\b((?<!HD[._ -]|HD)DVD|BDRip|720p|MKV|XviD|WMV|d3g|(BD)?REMUX|^(?=.*1080p)(?=.*HEVC)|[xh][-_. ]?26[456]|German.*[DM]L|((?<=\d{4}).*German.*([DM]L)?)(?=.*\b(AVC|HEVC|VC[-_. ]?1|MVC|MPEG[-_. ]?2)\b))\b)(((?=.*\b(Blu[-_. ]?ray|BD)\b)(?=.*\b(AVC|HEVC|VC[-_. ]?1|MVC|MPEG[-_. ]?2|BDMV|ISO)\b))|^((?=.*\b(((?=.*\b((.*_)?COMPLETE.*|Dis[ck])\b)(?=.*(Blu[-_. ]?ray|HD[-_. ]?DVD)))|3D[-_. ]?BD|BR[-_. ]?DISK|Full[-_. ]?Blu[-_. ]?ray|^((?=.*((BD|UHD)[-_. ]?(25|50|66|100|ISO)))))))).*`, regexp2.IgnoreCase)
+	// discRe is from Radarr's BRDISKRegex (ATTRIBUTION), narrowed: only a disc word makes a whole disc, never a codec.
+	discRe    = compile(`^(?!.*\b((?<!HD[._ -]|HD)DVD|BDRip|720p|MKV|XviD|WMV|d3g|(BD)?REMUX|^(?=.*1080p)(?=.*HEVC)|[xh][-_. ]?26[456]|German.*[DM]L|((?<=\d{4}).*German.*([DM]L)?)(?=.*\b(AVC|HEVC|VC[-_. ]?1|MVC|MPEG[-_. ]?2)\b))\b)(((?=.*\b(Blu[-_. ]?ray|BD)\b)((?=.*\b(BDMV|ISO|UNTOUCHED)\b)|(?=.*\b(?:19|20)\d{2}\b.*\bMenus?\b)))|^((?=.*\b(((?=.*\b((.*_)?COMPLETE.*|Dis[ck])\b)(?=.*(Blu[-_. ]?ray|HD[-_. ]?DVD)))|3D[-_. ]?BD|BR[-_. ]?DISK|Full[-_. ]?Blu[-_. ]?ray|^((?=.*((BD|UHD)[-_. ]?(25|50|66|100|ISO)))))))).*`, regexp2.IgnoreCase)
 	dvdDiscRe = regexp.MustCompile(`(?i)\b(?:\d?x?M?DVD-?[R59])\b`)
 	// A title starts no name with these, and none is a word of one.
 	plainPrereleaseRe = regexp.MustCompile(`(?i)[. _\[(-](?:(?P<cam>HD-?CAM(?:-?Rip)?|CAM-?Rip|HQ-?CAM|NEW-?CAM)|(?P<telesync>HD-?TS(?:-?Rip)?|TS-?Rip|TELESYNCH?)|(?P<telecine>HD-?TC|TELECINE)|(?P<screener>DVD-?SCR(?:EENER)?))(?:$|[. _\])-])`)
