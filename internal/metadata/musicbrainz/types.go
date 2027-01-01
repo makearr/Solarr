@@ -140,7 +140,7 @@ type Track struct {
 	// sort_key is padded from, never the printed Number, which is a vinyl side
 	// letter as often as a plain digit ("A1").
 	Position int
-	// Optional is a hidden pregap (position 0): matched when a file is tagged for it, never owed.
+	// Optional is a hidden pregap or a video track: matched when a file is tagged for it, never owed.
 	Optional      bool
 	Number        string
 	Title         string
