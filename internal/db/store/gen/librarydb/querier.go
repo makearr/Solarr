@@ -1215,6 +1215,10 @@ type Querier interface {
 	ListListedAliasesByName(ctx context.Context, arg ListListedAliasesByNameParams) ([]ListListedAliasesByNameRow, error)
 	// What the lists call a work of this name, whether the library holds it or not.
 	ListListedAliasesOfName(ctx context.Context, arg ListListedAliasesOfNameParams) ([]string, error)
+	// The same by the name a list knows a person by.
+	ListListedAliasesOfPersonName(ctx context.Context, arg ListListedAliasesOfPersonNameParams) ([]string, error)
+	// The other names the alias lists give the people credited on a work in a role, by the id they know them by.
+	ListListedAliasesOfWorkCredits(ctx context.Context, arg ListListedAliasesOfWorkCreditsParams) ([]string, error)
 	ListListedNamePage(ctx context.Context, arg ListListedNamePageParams) ([]ListListedNamePageRow, error)
 	// The other names organisations of a kind go by in the lists, either way round.
 	ListListedOrganisationNames(ctx context.Context, arg ListListedOrganisationNamesParams) ([]ListListedOrganisationNamesRow, error)

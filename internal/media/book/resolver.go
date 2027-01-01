@@ -84,7 +84,7 @@ func (r Resolver) Resolve(ctx context.Context, categoryID int64, info parsebook.
 		info.ISBN, ids.ISBN, info.EmbeddedISBN = "", "", false
 	}
 	if r.Locks != nil {
-		key := strconv.FormatInt(categoryID, 10) + "|" + parsebook.CleanTitle(info.Title) + "|" + PersonKey(info.Author)
+		key := strconv.FormatInt(categoryID, 10) + "|" + parsebook.CleanTitle(info.Title) + "|" + parsebook.AuthorKey(info.Author)
 		if !ids.Empty() {
 			key = strconv.FormatInt(categoryID, 10) + "|" + ids.ISBN + ids.ASIN
 		}
@@ -283,7 +283,7 @@ func (r Resolver) editionsOf(candidates []Candidate, categoryID int64, info pars
 	groups := map[string][]Candidate{}
 	var order []string
 	for _, candidate := range candidates {
-		key := parsebook.CleanTitle(candidate.Title) + "|" + PersonKey(candidate.Author)
+		key := parsebook.CleanTitle(candidate.Title) + "|" + parsebook.AuthorKey(candidate.Author)
 		if _, seen := groups[key]; !seen {
 			order = append(order, key)
 		}
@@ -530,7 +530,7 @@ func pickCandidate(candidates []Candidate, info parsebook.Info) (Candidate, floa
 func (c Candidate) namesAuthor(wanted string) bool {
 	spaced := " " + parsebook.CleanTitle(wanted) + " "
 	for _, name := range append([]string{c.Author}, c.CoAuthors...) {
-		if parsebook.NamesAuthor(spaced, name) || PersonKey(name) == PersonKey(wanted) {
+		if parsebook.NamesAuthor(spaced, name) || parsebook.AuthorKey(name) == parsebook.AuthorKey(wanted) {
 			return true
 		}
 	}

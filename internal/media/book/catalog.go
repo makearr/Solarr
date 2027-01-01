@@ -68,7 +68,7 @@ func (s catalogSource) Lookup(ctx context.Context, lookup media.AddLookup) ([]me
 			continue
 		}
 		// The same book from a later source is one entry; two of one source are two books to choose between.
-		key := [2]string{foldTitle(book.Title), PersonKey(book.Author)}
+		key := [2]string{foldTitle(book.Title), parsebook.AuthorKey(book.Author)}
 		if first, listed := seen[key]; listed && first != provider {
 			continue
 		}

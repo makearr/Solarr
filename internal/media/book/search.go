@@ -16,6 +16,8 @@ import (
 	"github.com/makearr/Solarr/internal/identify/model"
 	"github.com/makearr/Solarr/internal/identify/parsebook"
 	"github.com/makearr/Solarr/internal/identify/score"
+	"github.com/makearr/Solarr/internal/identify/titlekey"
+	"github.com/makearr/Solarr/internal/identify/releasename"
 	"github.com/makearr/Solarr/internal/media/works"
 )
 
@@ -56,6 +58,8 @@ type wanted struct {
 	title   string
 	aliases []string
 	authors []string
+	// pennames are the authors' other names: a release may be filed under one.
+	pennames []string
 	// owned is, for an upgrade, the facts of the file the book has now: a release must strictly beat it.
 	owned *score.Facts
 }
@@ -81,6 +85,9 @@ func (b bookSpec) Wanted(ctx context.Context, item librarydb.DesiredItem, _ int,
 	w := wanted{title: basics.Title, aliases: basics.Aliases}
 	if facts.Author != "" && facts.Author != unknownAuthor {
 		w.authors = []string{facts.Author}
+		if w.pennames, err = s.Reader.AuthorAliases(ctx, item.WorkID, item.CategoryID, s.Format.MediaType, RoleAuthor, w.authors); err != nil {
+			return wanted{}, false, err
+		}
 	}
 	if item.PresentCount == 0 {
 		return w, true, nil
@@ -114,6 +121,13 @@ func (bookSpec) Queries(w wanted) [][]judge.Query {
 		structured = append(structured, judge.Query{Function: "book", Extra: map[string]string{"author": clean, "title": title}, Needs: []string{"author", "title"}})
 		withAuthor = append(withAuthor, judge.Query{Function: "search", Text: clean + " " + title})
 	}
+	// One other name is asked too, for the books a writer's releases carry it on.
+	for _, alias := range w.pennames {
+		if clean := releasefacts.CleanQuery(alias); clean != "" && !slices.ContainsFunc(w.authors, func(author string) bool { return parsebook.AuthorKey(author) == parsebook.AuthorKey(alias) }) {
+			withAuthor = append(withAuthor, judge.Query{Function: "search", Text: clean + " " + title})
+			break
+		}
+	}
 	if len(structured) > 0 {
 		tiers = append(tiers, structured, withAuthor)
 	}
@@ -143,6 +157,9 @@ func (w wanted) othersRefused(release works.Release, name string) works.Release 
 	if kind == "" && match.DerivativeBook(strings.Join(append(titles, w.authors...), " "), name) {
 		kind = "summary"
 	}
+	if kind == "" && parsebook.OtherAuthor(name, w.title, w.authorNames()) {
+		kind = "author"
+	}
 	if kind != "" {
 		release.Plausible = func(decision *model.Decision) {
 			decision.Outcome = model.OutcomeReject
@@ -170,13 +187,16 @@ func (w wanted) spellings() []string { return append([]string{w.title}, w.aliase
 
 // byItsAuthor says the name names an author, where the book has one.
 func (w wanted) byItsAuthor(name string) bool {
-	words := " " + parsebook.CleanTitle(strings.NewReplacer(".", " ", "_", " ").Replace(name)) + " "
-	return len(w.authors) == 0 || slices.ContainsFunc(w.authors, func(author string) bool { return parsebook.NamesAuthor(words, author) })
+	words := " " + titlekey.Fold(strings.NewReplacer(".", " ", "_", " ").Replace(releasename.Plain(name)), titlekey.Words) + " "
+	return len(w.authors) == 0 || slices.ContainsFunc(w.authorNames(), func(author string) bool { return parsebook.NamesAuthor(words, author) })
 }
+
+// authorNames are every name a release may give the author.
+func (w wanted) authorNames() []string { return slices.Concat(w.authors, w.pennames) }
 
 func (w wanted) isTheBook(name string) bool {
 	for _, title := range append([]string{w.title}, w.aliases...) {
-		if parsebook.Names(name, title, w.authors) {
+		if parsebook.Names(name, title, w.authorNames()) {
 			return true
 		}
 	}

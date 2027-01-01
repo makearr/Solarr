@@ -52,3 +52,18 @@ SELECT DISTINCT a.alias FROM credit c
 JOIN person_alias a ON a.person_id = c.person_id
 WHERE c.work_id = sqlc.arg(work_id) AND c.role = sqlc.arg(role)
 ORDER BY a.alias;
+
+-- The other names the alias lists give the people credited on a work in a role, by the id they know them by.
+-- name: ListListedAliasesOfWorkCredits :many
+SELECT DISTINCT a.alias FROM credit c
+JOIN person_external_id x ON x.person_id = c.person_id
+JOIN list_alias a ON a.provider = x.provider AND a.external_id = x.external_id AND a.entity = 'person'
+WHERE c.work_id = sqlc.arg(work_id) AND c.role = sqlc.arg(role) AND a.provider <> '' AND a.category_id IN (0, sqlc.arg(category_id))
+ORDER BY a.alias;
+
+-- The same by the name a list knows a person by.
+-- name: ListListedAliasesOfPersonName :many
+SELECT DISTINCT alias FROM list_alias
+WHERE media_type = sqlc.arg(media_type) AND entity = 'person' AND name_key = sqlc.arg(name_key) AND name_key <> ''
+  AND category_id IN (0, sqlc.arg(category_id))
+ORDER BY alias;

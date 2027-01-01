@@ -3724,6 +3724,7 @@ const catalogue = {
   "blocklist.noLongerAtTheIndexer": "No longer at the indexer",
   "candidateList.bookPack": "Several books in one release, not this book alone",
   "candidateList.bookSummary": "A summary, study guide or sample, not the book",
+  "candidateList.bookAuthor": "By another writer of the same surname",
   "candidateList.bookFragment": "One disc, part or file, not the whole book",
   "candidateList.bookVideo": "A film or episode, not a book",
   "candidateList.blocklist": "Blocklist",

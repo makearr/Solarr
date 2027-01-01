@@ -11,7 +11,8 @@ import (
 // Names says a name is the book when its title appears as whole words with one of its authors (full name, surname or "Surname, First"), Readarr's search-criteria match; with no comparable authors the title alone decides.
 func Names(name, title string, authors []string) bool {
 	name = releasename.Plain(name)
-	words := " " + CleanTitle(dotsToSpaces(name)) + " "
+	// The leading article stays: "A. F. Quell" starts with an initial, not with "a".
+	words := " " + titlekey.Fold(dotsToSpaces(name), titlekey.Words) + " "
 	if !containsTitle(words, title) || titlekey.OtherPart(name, title) || otherInSeries(name, title) {
 		return false
 	}
@@ -51,20 +52,6 @@ func describes(subtitle string) bool {
 // isLatinName says the text holds a Latin letter; an author without one cannot be compared with a Latin release name.
 func isLatinName(text string) bool {
 	return strings.IndexFunc(text, func(r rune) bool { return unicode.Is(unicode.Latin, r) }) >= 0
-}
-
-// NamesAuthor says cleaned words (spaced at both ends) name the author: in full, or by surname of four letters or more.
-func NamesAuthor(words, author string) bool {
-	clean := CleanTitle(author)
-	if clean == "" {
-		return false
-	}
-	if strings.Contains(words, " "+clean+" ") {
-		return true
-	}
-	parts := strings.Fields(clean)
-	surname := parts[len(parts)-1]
-	return len([]rune(surname)) >= 4 && strings.Contains(words, " "+surname+" ")
 }
 
 func containsTitle(words, title string) bool {

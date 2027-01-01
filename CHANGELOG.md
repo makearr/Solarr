@@ -4,6 +4,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- A book or audiobook search uses the author's other names, from its source and from the alias lists (a pen name, another spelling), and reads "Rowling, J.K.", "JK Rowling" and "J. K. Rowling" as one writer; a release by another writer of the same surname is listed as refused.
 - A book or audiobook search no longer takes a multi-book pack, a summary or study guide, a single disc, part or file, or a film of the book for the book; such a release is listed as refused with the reason and can still be sent.
 - Release names written with long dashes (`Artist – Album`) or with character codes (`&amp;`, `&#039;`) are read like any other, by every media type.
 - An audiobook ripped into `CD1`, `Disc 2` folders keeps its folder's title, and a folder numbered `01 - Title` is no longer read as written by "01".
