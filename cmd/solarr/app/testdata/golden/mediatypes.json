@@ -382,6 +382,7 @@
     "unidentified_retry": "identify_retry",
     "video_files": false,
     "wanted_grain": "work",
+    "weekly_releases": false,
     "work": {
       "many": "Albums",
       "one": "Album"
@@ -985,6 +986,7 @@
     "unidentified_retry": "identify_retry",
     "video_files": true,
     "wanted_grain": "part",
+    "weekly_releases": false,
     "work": {
       "many": "Series",
       "one": "Series"
@@ -1273,6 +1275,7 @@
     "unidentified_retry": "identify_retry",
     "video_files": true,
     "wanted_grain": "work",
+    "weekly_releases": false,
     "work": {
       "many": "Movies",
       "one": "Movie"
@@ -1534,6 +1537,7 @@
     "unidentified_retry": "identify_retry",
     "video_files": true,
     "wanted_grain": "work",
+    "weekly_releases": false,
     "work": {
       "many": "Scenes",
       "one": "Scene"
@@ -1655,7 +1659,27 @@
         "text": "fileSetting.comic.reader_files"
       }
     ],
-    "follow_options": [],
+    "follow_options": [
+      {
+        "choices": [
+          {
+            "key": "include",
+            "label": "Include"
+          },
+          {
+            "key": "leave_out",
+            "label": "Leave out"
+          }
+        ],
+        "default": [
+          "include"
+        ],
+        "key": "imprints",
+        "label": "Imprints",
+        "many": false,
+        "subject": "organisation"
+      }
+    ],
     "genre_tree": {
       "key": "comics",
       "label": "Comics"
@@ -1812,6 +1836,7 @@
     "unidentified_retry": "identify_retry",
     "video_files": false,
     "wanted_grain": "part",
+    "weekly_releases": true,
     "work": {
       "many": "Series",
       "one": "Series"
@@ -2056,6 +2081,7 @@
     "unidentified_retry": "identify_retry",
     "video_files": false,
     "wanted_grain": "work",
+    "weekly_releases": false,
     "work": {
       "many": "Books",
       "one": "Book"
@@ -2323,6 +2349,7 @@
     "unidentified_retry": "identify_retry",
     "video_files": false,
     "wanted_grain": "work",
+    "weekly_releases": false,
     "work": {
       "many": "Audiobooks",
       "one": "Audiobook"

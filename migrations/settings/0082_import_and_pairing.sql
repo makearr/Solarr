@@ -79,11 +79,12 @@ UPDATE peer_path SET state = 'unknown', local_path = NULL WHERE source = 'auto' 
 UPDATE node_path SET verified = 0;
 UPDATE node_path SET writable = 0 WHERE source = 'auto';
 
--- A list of other names a title goes by, read from a URL, a file or a published dump; its rows live in library.db.
-CREATE TABLE alias_list (
+-- A list of names: other names a title goes by (rows in library.db), or names a release may not carry (block_entry).
+CREATE TABLE name_list (
   id            INTEGER PRIMARY KEY,
   name          TEXT    NOT NULL,
-  kind          TEXT    NOT NULL CHECK (kind IN ('url', 'file', 'anidb', 'imdb', 'default')),
+  purpose       TEXT    NOT NULL CHECK (purpose IN ('alias', 'block')),
+  kind          TEXT    NOT NULL CHECK (kind IN ('url', 'file', 'anidb', 'imdb', 'default', 'own')),
   location      TEXT    NOT NULL DEFAULT '',
   format        TEXT    NOT NULL DEFAULT 'json' CHECK (format IN ('json', 'csv')),
   category_id   INTEGER NOT NULL DEFAULT 0,
@@ -95,8 +96,28 @@ CREATE TABLE alias_list (
   entries       INTEGER NOT NULL DEFAULT 0,
   report_json   TEXT    NOT NULL DEFAULT ''
 );
--- The list shipped with Solarr, read from the binary; it can be turned off, not removed.
-INSERT INTO alias_list (name, kind, format, refresh_hours) VALUES ('Solarr', 'default', 'csv', 24);
+-- The lists shipped with Solarr, read from the binary, and the entries typed here; they can be turned off, not removed.
+INSERT INTO name_list (name, purpose, kind, format, refresh_hours)
+VALUES ('Solarr', 'alias', 'default', 'csv', 24), ('Own entries', 'alias', 'own', 'csv', 24),
+       ('Solarr', 'block', 'default', 'csv', 24), ('Own entries', 'block', 'own', 'csv', 24);
+
+-- One entry of a block list; media_type '' is every type, allow switches the entry off in the other lists.
+CREATE TABLE block_entry (
+  id         INTEGER PRIMARY KEY,
+  list_id    INTEGER NOT NULL REFERENCES name_list(id) ON DELETE CASCADE,
+  media_type TEXT    NOT NULL DEFAULT '',
+  match_kind TEXT    NOT NULL CHECK (match_kind IN ('source', 'word', 'group', 'pattern')),
+  value      TEXT    NOT NULL,
+  value_key  TEXT    NOT NULL,
+  name       TEXT    NOT NULL DEFAULT '',
+  category   TEXT    NOT NULL CHECK (category IN ('source', 'fake', 'group', 'version', 'junk')),
+  note       TEXT    NOT NULL DEFAULT '',
+  origin     TEXT    NOT NULL DEFAULT '',
+  licence    TEXT    NOT NULL DEFAULT '',
+  allow      INTEGER NOT NULL DEFAULT 0 CHECK (allow IN (0, 1))
+);
+CREATE INDEX block_entry_list ON block_entry(list_id);
+CREATE INDEX block_entry_value ON block_entry(value_key, id);
 
 -- Which subtitle files a profile keeps: forced ones, and what to do with those for the hearing impaired.
 ALTER TABLE quality_profile ADD COLUMN subtitle_forced TEXT NOT NULL DEFAULT 'keep' CHECK (subtitle_forced IN ('keep', 'keep_search', 'drop'));

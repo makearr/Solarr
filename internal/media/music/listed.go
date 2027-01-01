@@ -21,8 +21,10 @@ func SearchListed(ctx context.Context, lists works.ListedLookup, artist, title s
 	if err != nil {
 		return found, err
 	}
-	artists := works.ListsSay(ctx, lists, string(MediaType), 0, works.ListedPerson, artist)
-	titles := works.ListsSay(ctx, lists, string(MediaType), 0, works.ListedWork, title)
+	// The library being identified, so a list limited to it counts; 0 reads the lists for every library.
+	library := musicbrainz.LibraryOf(ctx)
+	artists := works.ListsSay(ctx, lists, string(MediaType), library, works.ListedPerson, artist)
+	titles := works.ListsSay(ctx, lists, string(MediaType), library, works.ListedWork, title)
 	found = slices.Clone(found)
 	// A listed name's own search failing leaves the asked one's answer standing.
 	add := func(artist, title string) {

@@ -115,96 +115,6 @@ func (e AddDownloaderRequestProtocol) Valid() bool {
 	}
 }
 
-// Defines values for AliasListFormat.
-const (
-	AliasListFormatCsv  AliasListFormat = "csv"
-	AliasListFormatJson AliasListFormat = "json"
-)
-
-// Valid indicates whether the value is a known member of the AliasListFormat enum.
-func (e AliasListFormat) Valid() bool {
-	switch e {
-	case AliasListFormatCsv:
-		return true
-	case AliasListFormatJson:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for AliasListKind.
-const (
-	AliasListKindAnidb   AliasListKind = "anidb"
-	AliasListKindDefault AliasListKind = "default"
-	AliasListKindFile    AliasListKind = "file"
-	AliasListKindImdb    AliasListKind = "imdb"
-	AliasListKindUrl     AliasListKind = "url"
-)
-
-// Valid indicates whether the value is a known member of the AliasListKind enum.
-func (e AliasListKind) Valid() bool {
-	switch e {
-	case AliasListKindAnidb:
-		return true
-	case AliasListKindDefault:
-		return true
-	case AliasListKindFile:
-		return true
-	case AliasListKindImdb:
-		return true
-	case AliasListKindUrl:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for AliasListWriteFormat.
-const (
-	AliasListWriteFormatCsv  AliasListWriteFormat = "csv"
-	AliasListWriteFormatJson AliasListWriteFormat = "json"
-)
-
-// Valid indicates whether the value is a known member of the AliasListWriteFormat enum.
-func (e AliasListWriteFormat) Valid() bool {
-	switch e {
-	case AliasListWriteFormatCsv:
-		return true
-	case AliasListWriteFormatJson:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for AliasListWriteKind.
-const (
-	AliasListWriteKindAnidb   AliasListWriteKind = "anidb"
-	AliasListWriteKindDefault AliasListWriteKind = "default"
-	AliasListWriteKindFile    AliasListWriteKind = "file"
-	AliasListWriteKindImdb    AliasListWriteKind = "imdb"
-	AliasListWriteKindUrl     AliasListWriteKind = "url"
-)
-
-// Valid indicates whether the value is a known member of the AliasListWriteKind enum.
-func (e AliasListWriteKind) Valid() bool {
-	switch e {
-	case AliasListWriteKindAnidb:
-		return true
-	case AliasListWriteKindDefault:
-		return true
-	case AliasListWriteKindFile:
-		return true
-	case AliasListWriteKindImdb:
-		return true
-	case AliasListWriteKindUrl:
-		return true
-	default:
-		return false
-	}
-}
-
 // Defines values for ArrApp.
 const (
 	ArrAppChaptarr ArrApp = "chaptarr"
@@ -466,6 +376,108 @@ func (e BackupRetentionMode) Valid() bool {
 	case BackupRetentionModeCount:
 		return true
 	case BackupRetentionModeDays:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BlockEntryCategory.
+const (
+	BlockEntryCategoryFake    BlockEntryCategory = "fake"
+	BlockEntryCategoryGroup   BlockEntryCategory = "group"
+	BlockEntryCategoryJunk    BlockEntryCategory = "junk"
+	BlockEntryCategorySource  BlockEntryCategory = "source"
+	BlockEntryCategoryVersion BlockEntryCategory = "version"
+)
+
+// Valid indicates whether the value is a known member of the BlockEntryCategory enum.
+func (e BlockEntryCategory) Valid() bool {
+	switch e {
+	case BlockEntryCategoryFake:
+		return true
+	case BlockEntryCategoryGroup:
+		return true
+	case BlockEntryCategoryJunk:
+		return true
+	case BlockEntryCategorySource:
+		return true
+	case BlockEntryCategoryVersion:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BlockEntryMatch.
+const (
+	BlockEntryMatchGroup   BlockEntryMatch = "group"
+	BlockEntryMatchPattern BlockEntryMatch = "pattern"
+	BlockEntryMatchSource  BlockEntryMatch = "source"
+	BlockEntryMatchWord    BlockEntryMatch = "word"
+)
+
+// Valid indicates whether the value is a known member of the BlockEntryMatch enum.
+func (e BlockEntryMatch) Valid() bool {
+	switch e {
+	case BlockEntryMatchGroup:
+		return true
+	case BlockEntryMatchPattern:
+		return true
+	case BlockEntryMatchSource:
+		return true
+	case BlockEntryMatchWord:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BlockEntryWriteCategory.
+const (
+	BlockEntryWriteCategoryFake    BlockEntryWriteCategory = "fake"
+	BlockEntryWriteCategoryGroup   BlockEntryWriteCategory = "group"
+	BlockEntryWriteCategoryJunk    BlockEntryWriteCategory = "junk"
+	BlockEntryWriteCategorySource  BlockEntryWriteCategory = "source"
+	BlockEntryWriteCategoryVersion BlockEntryWriteCategory = "version"
+)
+
+// Valid indicates whether the value is a known member of the BlockEntryWriteCategory enum.
+func (e BlockEntryWriteCategory) Valid() bool {
+	switch e {
+	case BlockEntryWriteCategoryFake:
+		return true
+	case BlockEntryWriteCategoryGroup:
+		return true
+	case BlockEntryWriteCategoryJunk:
+		return true
+	case BlockEntryWriteCategorySource:
+		return true
+	case BlockEntryWriteCategoryVersion:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BlockEntryWriteMatch.
+const (
+	BlockEntryWriteMatchGroup   BlockEntryWriteMatch = "group"
+	BlockEntryWriteMatchPattern BlockEntryWriteMatch = "pattern"
+	BlockEntryWriteMatchSource  BlockEntryWriteMatch = "source"
+	BlockEntryWriteMatchWord    BlockEntryWriteMatch = "word"
+)
+
+// Valid indicates whether the value is a known member of the BlockEntryWriteMatch enum.
+func (e BlockEntryWriteMatch) Valid() bool {
+	switch e {
+	case BlockEntryWriteMatchGroup:
+		return true
+	case BlockEntryWriteMatchPattern:
+		return true
+	case BlockEntryWriteMatchSource:
+		return true
+	case BlockEntryWriteMatchWord:
 		return true
 	default:
 		return false
@@ -1339,6 +1351,24 @@ func (e FitNoteTag) Valid() bool {
 	case FitNoteTagSubtitleLanguage:
 		return true
 	case FitNoteTagVideoCodec:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FollowOptionSubject.
+const (
+	FollowOptionSubjectOrganisation FollowOptionSubject = "organisation"
+	FollowOptionSubjectPerson       FollowOptionSubject = "person"
+)
+
+// Valid indicates whether the value is a known member of the FollowOptionSubject enum.
+func (e FollowOptionSubject) Valid() bool {
+	switch e {
+	case FollowOptionSubjectOrganisation:
+		return true
+	case FollowOptionSubjectPerson:
 		return true
 	default:
 		return false
@@ -2986,6 +3016,138 @@ func (e MoveJobState) Valid() bool {
 	case MoveJobStatePLANNED:
 		return true
 	case MoveJobStateRUNNING:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for NameListFormat.
+const (
+	NameListFormatCsv  NameListFormat = "csv"
+	NameListFormatJson NameListFormat = "json"
+)
+
+// Valid indicates whether the value is a known member of the NameListFormat enum.
+func (e NameListFormat) Valid() bool {
+	switch e {
+	case NameListFormatCsv:
+		return true
+	case NameListFormatJson:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for NameListKind.
+const (
+	NameListKindAnidb   NameListKind = "anidb"
+	NameListKindDefault NameListKind = "default"
+	NameListKindFile    NameListKind = "file"
+	NameListKindImdb    NameListKind = "imdb"
+	NameListKindOwn     NameListKind = "own"
+	NameListKindUrl     NameListKind = "url"
+)
+
+// Valid indicates whether the value is a known member of the NameListKind enum.
+func (e NameListKind) Valid() bool {
+	switch e {
+	case NameListKindAnidb:
+		return true
+	case NameListKindDefault:
+		return true
+	case NameListKindFile:
+		return true
+	case NameListKindImdb:
+		return true
+	case NameListKindOwn:
+		return true
+	case NameListKindUrl:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for NameListPurpose.
+const (
+	NameListPurposeAlias NameListPurpose = "alias"
+	NameListPurposeBlock NameListPurpose = "block"
+)
+
+// Valid indicates whether the value is a known member of the NameListPurpose enum.
+func (e NameListPurpose) Valid() bool {
+	switch e {
+	case NameListPurposeAlias:
+		return true
+	case NameListPurposeBlock:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for NameListWriteFormat.
+const (
+	NameListWriteFormatCsv  NameListWriteFormat = "csv"
+	NameListWriteFormatJson NameListWriteFormat = "json"
+)
+
+// Valid indicates whether the value is a known member of the NameListWriteFormat enum.
+func (e NameListWriteFormat) Valid() bool {
+	switch e {
+	case NameListWriteFormatCsv:
+		return true
+	case NameListWriteFormatJson:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for NameListWriteKind.
+const (
+	NameListWriteKindAnidb   NameListWriteKind = "anidb"
+	NameListWriteKindDefault NameListWriteKind = "default"
+	NameListWriteKindFile    NameListWriteKind = "file"
+	NameListWriteKindImdb    NameListWriteKind = "imdb"
+	NameListWriteKindOwn     NameListWriteKind = "own"
+	NameListWriteKindUrl     NameListWriteKind = "url"
+)
+
+// Valid indicates whether the value is a known member of the NameListWriteKind enum.
+func (e NameListWriteKind) Valid() bool {
+	switch e {
+	case NameListWriteKindAnidb:
+		return true
+	case NameListWriteKindDefault:
+		return true
+	case NameListWriteKindFile:
+		return true
+	case NameListWriteKindImdb:
+		return true
+	case NameListWriteKindOwn:
+		return true
+	case NameListWriteKindUrl:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for NameListWritePurpose.
+const (
+	NameListWritePurposeAlias NameListWritePurpose = "alias"
+	NameListWritePurposeBlock NameListWritePurpose = "block"
+)
+
+// Valid indicates whether the value is a known member of the NameListWritePurpose enum.
+func (e NameListWritePurpose) Valid() bool {
+	switch e {
+	case NameListWritePurposeAlias:
+		return true
+	case NameListWritePurposeBlock:
 		return true
 	default:
 		return false
@@ -4889,6 +5051,7 @@ func (e TVProviderKey) Valid() bool {
 const (
 	TVProviderTestIdAnilist TVProviderTestId = "anilist"
 	TVProviderTestIdDnb     TVProviderTestId = "dnb"
+	TVProviderTestIdGcd     TVProviderTestId = "gcd"
 	TVProviderTestIdSkyhook TVProviderTestId = "skyhook"
 	TVProviderTestIdTmdb    TVProviderTestId = "tmdb"
 	TVProviderTestIdTvdb    TVProviderTestId = "tvdb"
@@ -4901,6 +5064,8 @@ func (e TVProviderTestId) Valid() bool {
 	case TVProviderTestIdAnilist:
 		return true
 	case TVProviderTestIdDnb:
+		return true
+	case TVProviderTestIdGcd:
 		return true
 	case TVProviderTestIdSkyhook:
 		return true
@@ -6178,24 +6343,6 @@ func (e WorkWatchStatus) Valid() bool {
 	}
 }
 
-// Defines values for ExportAliasesParamsFormat.
-const (
-	ExportAliasesParamsFormatCsv  ExportAliasesParamsFormat = "csv"
-	ExportAliasesParamsFormatJson ExportAliasesParamsFormat = "json"
-)
-
-// Valid indicates whether the value is a known member of the ExportAliasesParamsFormat enum.
-func (e ExportAliasesParamsFormat) Valid() bool {
-	switch e {
-	case ExportAliasesParamsFormatCsv:
-		return true
-	case ExportAliasesParamsFormatJson:
-		return true
-	default:
-		return false
-	}
-}
-
 // Defines values for SetLibraryMetadataSourcesJSONBodyPreferAdvisory.
 const (
 	SetLibraryMetadataSourcesJSONBodyPreferAdvisoryClean    SetLibraryMetadataSourcesJSONBodyPreferAdvisory = "clean"
@@ -6637,6 +6784,96 @@ func (e ListMoveJobsParamsState) Valid() bool {
 	case ListMoveJobsParamsStatePLANNED:
 		return true
 	case ListMoveJobsParamsStateRUNNING:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListNameListsParamsPurpose.
+const (
+	ListNameListsParamsPurposeAlias ListNameListsParamsPurpose = "alias"
+	ListNameListsParamsPurposeBlock ListNameListsParamsPurpose = "block"
+)
+
+// Valid indicates whether the value is a known member of the ListNameListsParamsPurpose enum.
+func (e ListNameListsParamsPurpose) Valid() bool {
+	switch e {
+	case ListNameListsParamsPurposeAlias:
+		return true
+	case ListNameListsParamsPurposeBlock:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ExportNameListParamsPurpose.
+const (
+	ExportNameListParamsPurposeAlias ExportNameListParamsPurpose = "alias"
+	ExportNameListParamsPurposeBlock ExportNameListParamsPurpose = "block"
+)
+
+// Valid indicates whether the value is a known member of the ExportNameListParamsPurpose enum.
+func (e ExportNameListParamsPurpose) Valid() bool {
+	switch e {
+	case ExportNameListParamsPurposeAlias:
+		return true
+	case ExportNameListParamsPurposeBlock:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ExportNameListParamsFormat.
+const (
+	ExportNameListParamsFormatCsv  ExportNameListParamsFormat = "csv"
+	ExportNameListParamsFormatJson ExportNameListParamsFormat = "json"
+)
+
+// Valid indicates whether the value is a known member of the ExportNameListParamsFormat enum.
+func (e ExportNameListParamsFormat) Valid() bool {
+	switch e {
+	case ExportNameListParamsFormatCsv:
+		return true
+	case ExportNameListParamsFormatJson:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ImportNameListJSONBodyFormat.
+const (
+	ImportNameListJSONBodyFormatCsv  ImportNameListJSONBodyFormat = "csv"
+	ImportNameListJSONBodyFormatJson ImportNameListJSONBodyFormat = "json"
+)
+
+// Valid indicates whether the value is a known member of the ImportNameListJSONBodyFormat enum.
+func (e ImportNameListJSONBodyFormat) Valid() bool {
+	switch e {
+	case ImportNameListJSONBodyFormatCsv:
+		return true
+	case ImportNameListJSONBodyFormatJson:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ImportNameListJSONBodyPurpose.
+const (
+	ImportNameListJSONBodyPurposeAlias ImportNameListJSONBodyPurpose = "alias"
+	ImportNameListJSONBodyPurposeBlock ImportNameListJSONBodyPurpose = "block"
+)
+
+// Valid indicates whether the value is a known member of the ImportNameListJSONBodyPurpose enum.
+func (e ImportNameListJSONBodyPurpose) Valid() bool {
+	switch e {
+	case ImportNameListJSONBodyPurposeAlias:
+		return true
+	case ImportNameListJSONBodyPurposeBlock:
 		return true
 	default:
 		return false
@@ -7704,55 +7941,37 @@ type AddWorkResult struct {
 	WorkId    *int64 `json:"work_id,omitempty"`
 }
 
-// AliasList defines model for AliasList.
-type AliasList struct {
-	// CategoryId The library the names apply to; 0 is every library.
-	CategoryId   int64              `json:"category_id"`
-	CheckedAt    *time.Time         `json:"checked_at,omitempty"`
-	Enabled      bool               `json:"enabled"`
-	Entries      int64              `json:"entries"`
-	Failure      *string            `json:"failure,omitempty"`
-	Format       AliasListFormat    `json:"format"`
-	Id           int64              `json:"id"`
-	Kind         AliasListKind      `json:"kind"`
-	LoadedAt     *time.Time         `json:"loaded_at,omitempty"`
-	Location     string             `json:"location"`
-	Name         string             `json:"name"`
-	Problems     []AliasListProblem `json:"problems"`
-	RefreshHours int64              `json:"refresh_hours"`
-	Skipped      int64              `json:"skipped"`
+// AliasEntry defines model for AliasEntry.
+type AliasEntry struct {
+	Alias      string `json:"alias"`
+	Entity     string `json:"entity"`
+	ExternalId string `json:"external_id"`
+	Kind       string `json:"kind"`
+	Language   string `json:"language"`
+
+	// Lists The lists that bring it.
+	Lists []string `json:"lists"`
+	Name  string   `json:"name"`
+
+	// OwnId The entry typed here; 0 when only other lists bring it.
+	OwnId    int64  `json:"own_id"`
+	Part     string `json:"part"`
+	Provider string `json:"provider"`
+	Type     string `json:"type"`
 }
 
-// AliasListFormat defines model for AliasList.Format.
-type AliasListFormat string
-
-// AliasListKind defines model for AliasList.Kind.
-type AliasListKind string
-
-// AliasListProblem defines model for AliasListProblem.
-type AliasListProblem struct {
-	Code string `json:"code"`
-	Line int    `json:"line"`
+// AliasEntryWrite defines model for AliasEntryWrite.
+type AliasEntryWrite struct {
+	Alias      string  `json:"alias"`
+	Entity     *string `json:"entity,omitempty"`
+	ExternalId *string `json:"external_id,omitempty"`
+	Kind       *string `json:"kind,omitempty"`
+	Language   *string `json:"language,omitempty"`
+	Name       *string `json:"name,omitempty"`
+	Part       *string `json:"part,omitempty"`
+	Provider   *string `json:"provider,omitempty"`
+	Type       string  `json:"type"`
 }
-
-// AliasListWrite defines model for AliasListWrite.
-type AliasListWrite struct {
-	CategoryId *int64 `json:"category_id,omitempty"`
-
-	// Enabled Left out, true for an address or a file and false for a published dump, whose licence a person accepts first.
-	Enabled      *bool                 `json:"enabled,omitempty"`
-	Format       *AliasListWriteFormat `json:"format,omitempty"`
-	Kind         AliasListWriteKind    `json:"kind"`
-	Location     *string               `json:"location,omitempty"`
-	Name         string                `json:"name"`
-	RefreshHours *int64                `json:"refresh_hours,omitempty"`
-}
-
-// AliasListWriteFormat defines model for AliasListWrite.Format.
-type AliasListWriteFormat string
-
-// AliasListWriteKind defines model for AliasListWrite.Kind.
-type AliasListWriteKind string
 
 // ArrApp Which *Arr application a connection talks to (ADR-52). Only lidarr has a real sync this pass (music exists); the other four can be connected for when their own stage ships. prowlarr has no library: its active indexers and download clients are used from it.
 type ArrApp string
@@ -8286,6 +8505,49 @@ type BazarrSettings struct {
 		Label     string `json:"label"`
 	} `json:"providers"`
 }
+
+// BlockEntry defines model for BlockEntry.
+type BlockEntry struct {
+	Allow    bool               `json:"allow"`
+	Category BlockEntryCategory `json:"category"`
+	Licence  string             `json:"licence"`
+	Lists    []string           `json:"lists"`
+	Match    BlockEntryMatch    `json:"match"`
+	Name     string             `json:"name"`
+	Note     string             `json:"note"`
+
+	// Off An entry typed here switches it off.
+	Off    bool   `json:"off"`
+	OwnId  int64  `json:"own_id"`
+	Source string `json:"source"`
+
+	// Type The media type; empty is every one.
+	Type  string `json:"type"`
+	Value string `json:"value"`
+}
+
+// BlockEntryCategory defines model for BlockEntry.Category.
+type BlockEntryCategory string
+
+// BlockEntryMatch defines model for BlockEntry.Match.
+type BlockEntryMatch string
+
+// BlockEntryWrite defines model for BlockEntryWrite.
+type BlockEntryWrite struct {
+	Allow    *bool                    `json:"allow,omitempty"`
+	Category *BlockEntryWriteCategory `json:"category,omitempty"`
+	Match    BlockEntryWriteMatch     `json:"match"`
+	Name     *string                  `json:"name,omitempty"`
+	Note     *string                  `json:"note,omitempty"`
+	Type     *string                  `json:"type,omitempty"`
+	Value    string                   `json:"value"`
+}
+
+// BlockEntryWriteCategory defines model for BlockEntryWrite.Category.
+type BlockEntryWriteCategory string
+
+// BlockEntryWriteMatch defines model for BlockEntryWrite.Match.
+type BlockEntryWriteMatch string
 
 // BlockedContentEntry Bytes that never enter the library again (ADR-53 part 2), keyed on content hashes, never on a filename (Invariant 82). At least one of `oshash`/`quick_hash`/`chromaprint`/`phash` is always present.
 type BlockedContentEntry struct {
@@ -10473,7 +10735,13 @@ type FollowOption struct {
 
 	// Many Takes a list of choices; otherwise exactly one.
 	Many bool `json:"many"`
+
+	// Subject Only follows of this kind of subject have the option; absent is both.
+	Subject *FollowOptionSubject `json:"subject,omitempty"`
 }
+
+// FollowOptionSubject Only follows of this kind of subject have the option; absent is both.
+type FollowOptionSubject string
 
 // FollowPreview defines model for FollowPreview.
 type FollowPreview struct {
@@ -12759,7 +13027,10 @@ type MediaTypeInfo struct {
 
 	// WantedGrain What Wanted lists: works (Lidarr's albums) or parts (Sonarr's episodes, GET /wanted/parts).
 	WantedGrain MediaTypeInfoWantedGrain `json:"wanted_grain"`
-	Work        MediaTerm                `json:"work"`
+
+	// WeeklyReleases The type's source lists each week's releases (/calendar/releases).
+	WeeklyReleases bool      `json:"weekly_releases"`
+	Work           MediaTerm `json:"work"`
 
 	// WorkImage The shape of a work's picture: an album's square cover, a series' tall poster.
 	WorkImage MediaTypeInfoWorkImage `json:"work_image"`
@@ -13060,6 +13331,72 @@ type NameContradiction struct {
 	Field    string `json:"field"`
 	Measured string `json:"measured"`
 }
+
+// NameList defines model for NameList.
+type NameList struct {
+	// CategoryId The library the names of an alias list apply to; 0 is every library.
+	CategoryId   int64             `json:"category_id"`
+	CheckedAt    *time.Time        `json:"checked_at,omitempty"`
+	Enabled      bool              `json:"enabled"`
+	Entries      int64             `json:"entries"`
+	Failure      *string           `json:"failure,omitempty"`
+	Format       NameListFormat    `json:"format"`
+	Id           int64             `json:"id"`
+	Kind         NameListKind      `json:"kind"`
+	LoadedAt     *time.Time        `json:"loaded_at,omitempty"`
+	Location     string            `json:"location"`
+	Name         string            `json:"name"`
+	Problems     []NameListProblem `json:"problems"`
+	Purpose      NameListPurpose   `json:"purpose"`
+	RefreshHours int64             `json:"refresh_hours"`
+	Skipped      int64             `json:"skipped"`
+}
+
+// NameListFormat defines model for NameList.Format.
+type NameListFormat string
+
+// NameListKind defines model for NameList.Kind.
+type NameListKind string
+
+// NameListPurpose defines model for NameList.Purpose.
+type NameListPurpose string
+
+// NameListImport defines model for NameListImport.
+type NameListImport struct {
+	Entries  int64             `json:"entries"`
+	Failure  *string           `json:"failure,omitempty"`
+	Problems []NameListProblem `json:"problems"`
+	Skipped  int64             `json:"skipped"`
+}
+
+// NameListProblem defines model for NameListProblem.
+type NameListProblem struct {
+	Code string `json:"code"`
+	Line int    `json:"line"`
+}
+
+// NameListWrite defines model for NameListWrite.
+type NameListWrite struct {
+	CategoryId *int64 `json:"category_id,omitempty"`
+
+	// Enabled Left out, true for an address or a file and false for a published dump, whose licence a person accepts first.
+	Enabled      *bool                 `json:"enabled,omitempty"`
+	Format       *NameListWriteFormat  `json:"format,omitempty"`
+	Kind         NameListWriteKind     `json:"kind"`
+	Location     *string               `json:"location,omitempty"`
+	Name         string                `json:"name"`
+	Purpose      *NameListWritePurpose `json:"purpose,omitempty"`
+	RefreshHours *int64                `json:"refresh_hours,omitempty"`
+}
+
+// NameListWriteFormat defines model for NameListWrite.Format.
+type NameListWriteFormat string
+
+// NameListWriteKind defines model for NameListWrite.Kind.
+type NameListWriteKind string
+
+// NameListWritePurpose defines model for NameListWrite.Purpose.
+type NameListWritePurpose string
 
 // NamingExample defines model for NamingExample.
 type NamingExample struct {
@@ -13487,7 +13824,10 @@ type OrganisationDetail struct {
 	CreditsNextCursor *string           `json:"credits_next_cursor,omitempty"`
 	Id                int64             `json:"id"`
 	Ids               map[string]string `json:"ids"`
-	Kind              string            `json:"kind"`
+
+	// Imprints A publisher's imprints, as the alias lists name them.
+	Imprints *[]string `json:"imprints,omitempty"`
+	Kind     string    `json:"kind"`
 
 	// Libraries Only libraries the caller may read.
 	Libraries []PersonLibrary `json:"libraries"`
@@ -15107,6 +15447,36 @@ type ReleaseFilter struct {
 
 // ReleaseFilterKind defines model for ReleaseFilter.Kind.
 type ReleaseFilterKind string
+
+// ReleaseWeek defines model for ReleaseWeek.
+type ReleaseWeek struct {
+	From   string         `json:"from"`
+	Items  []ReleasedItem `json:"items"`
+	Source string         `json:"source"`
+	To     string         `json:"to"`
+}
+
+// ReleasedItem defines model for ReleasedItem.
+type ReleasedItem struct {
+	CoverUrl   string `json:"cover_url"`
+	Date       string `json:"date"`
+	ExternalId string `json:"external_id"`
+
+	// Kind With provider and external_id
+	Kind     string `json:"kind"`
+	Number   string `json:"number"`
+	Provider string `json:"provider"`
+
+	// Publisher Empty where the source states none.
+	Publisher string `json:"publisher"`
+
+	// SameName The library holds a work of this title under another id.
+	SameName bool   `json:"same_name"`
+	Title    string `json:"title"`
+
+	// WorkId The library's work of that id.
+	WorkId *int64 `json:"work_id,omitempty"`
+}
 
 // RemoveAndBlockRequest Each step is independently requestable (architecture.md section 10.8's own text) -- requesting none of the four is accepted and does nothing.
 type RemoveAndBlockRequest struct {
@@ -18186,13 +18556,11 @@ type SearchGroup = string
 // SearchPart defines model for SearchPart.
 type SearchPart = int64
 
-// ExportAliasesParams defines parameters for ExportAliases.
-type ExportAliasesParams struct {
-	Format *ExportAliasesParamsFormat `form:"format,omitempty" json:"format,omitempty"`
+// ListAliasEntriesParams defines parameters for ListAliasEntries.
+type ListAliasEntriesParams struct {
+	Q      *string `form:"q,omitempty" json:"q,omitempty"`
+	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
-
-// ExportAliasesParamsFormat defines parameters for ExportAliases.
-type ExportAliasesParamsFormat string
 
 // ListArrImportsParams defines parameters for ListArrImports.
 type ListArrImportsParams struct {
@@ -18232,6 +18600,11 @@ type LoginJSONBody struct {
 	// Remember Keep the session across browser restarts. Unset issues a session cookie that dies when the browser closes; the server-side lifetime is the same either way.
 	Remember *bool  `json:"remember,omitempty"`
 	Username string `json:"username"`
+}
+
+// ListBlockEntriesParams defines parameters for ListBlockEntries.
+type ListBlockEntriesParams struct {
+	Q *string `form:"q,omitempty" json:"q,omitempty"`
 }
 
 // ListBlockedContentParams defines parameters for ListBlockedContent.
@@ -18288,6 +18661,14 @@ type GetCalendarFeedICSParams struct {
 // ListOnThisDayParams defines parameters for ListOnThisDay.
 type ListOnThisDayParams struct {
 	// Date The day asked about, as "2024-03-01".
+	Date string `form:"date" json:"date"`
+}
+
+// ListWeekReleasesParams defines parameters for ListWeekReleases.
+type ListWeekReleasesParams struct {
+	CategoryId int64 `form:"category_id" json:"category_id"`
+
+	// Date Any day of the ISO week asked for, as 2027-01-06.
 	Date string `form:"date" json:"date"`
 }
 
@@ -19124,6 +19505,39 @@ type ListMoveJobsParamsReason string
 
 // ListMoveJobsParamsState defines parameters for ListMoveJobs.
 type ListMoveJobsParamsState string
+
+// ListNameListsParams defines parameters for ListNameLists.
+type ListNameListsParams struct {
+	Purpose ListNameListsParamsPurpose `form:"purpose" json:"purpose"`
+}
+
+// ListNameListsParamsPurpose defines parameters for ListNameLists.
+type ListNameListsParamsPurpose string
+
+// ExportNameListParams defines parameters for ExportNameList.
+type ExportNameListParams struct {
+	Purpose ExportNameListParamsPurpose `form:"purpose" json:"purpose"`
+	Format  *ExportNameListParamsFormat `form:"format,omitempty" json:"format,omitempty"`
+}
+
+// ExportNameListParamsPurpose defines parameters for ExportNameList.
+type ExportNameListParamsPurpose string
+
+// ExportNameListParamsFormat defines parameters for ExportNameList.
+type ExportNameListParamsFormat string
+
+// ImportNameListJSONBody defines body for ImportNameList for application/json ContentType.
+type ImportNameListJSONBody struct {
+	Format  ImportNameListJSONBodyFormat  `json:"format"`
+	Purpose ImportNameListJSONBodyPurpose `json:"purpose"`
+	Text    string                        `json:"text"`
+}
+
+// ImportNameListJSONBodyFormat defines model for ImportNameListJSONBody.Format.
+type ImportNameListJSONBodyFormat string
+
+// ImportNameListJSONBodyPurpose defines model for ImportNameListJSONBody.Purpose.
+type ImportNameListJSONBodyPurpose string
 
 // PutErrandFileParams defines parameters for PutErrandFile.
 type PutErrandFileParams struct {
@@ -20222,11 +20636,11 @@ type ListWorkTimelineParams struct {
 	Limit  *int    `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
-// AddAliasListJSONRequestBody defines body for AddAliasList for application/json ContentType.
-type AddAliasListJSONRequestBody = AliasListWrite
+// AddAliasEntryJSONRequestBody defines body for AddAliasEntry for application/json ContentType.
+type AddAliasEntryJSONRequestBody = AliasEntryWrite
 
-// UpdateAliasListJSONRequestBody defines body for UpdateAliasList for application/json ContentType.
-type UpdateAliasListJSONRequestBody = AliasListWrite
+// UpdateAliasEntryJSONRequestBody defines body for UpdateAliasEntry for application/json ContentType.
+type UpdateAliasEntryJSONRequestBody = AliasEntryWrite
 
 // AddArrInstanceJSONRequestBody defines body for AddArrInstance for application/json ContentType.
 type AddArrInstanceJSONRequestBody = AddArrInstanceRequest
@@ -20257,6 +20671,12 @@ type TestArrConnectionJSONRequestBody TestArrConnectionJSONBody
 
 // LoginJSONRequestBody defines body for Login for application/json ContentType.
 type LoginJSONRequestBody LoginJSONBody
+
+// AddBlockEntryJSONRequestBody defines body for AddBlockEntry for application/json ContentType.
+type AddBlockEntryJSONRequestBody = BlockEntryWrite
+
+// UpdateBlockEntryJSONRequestBody defines body for UpdateBlockEntry for application/json ContentType.
+type UpdateBlockEntryJSONRequestBody = BlockEntryWrite
 
 // UpdateCacheBudgetJSONRequestBody defines body for UpdateCacheBudget for application/json ContentType.
 type UpdateCacheBudgetJSONRequestBody UpdateCacheBudgetJSONBody
@@ -20572,6 +20992,15 @@ type SetMetadataProviderPaceJSONRequestBody SetMetadataProviderPaceJSONBody
 
 // UpdateMetadataSettingsJSONRequestBody defines body for UpdateMetadataSettings for application/json ContentType.
 type UpdateMetadataSettingsJSONRequestBody = MetadataSettings
+
+// AddNameListJSONRequestBody defines body for AddNameList for application/json ContentType.
+type AddNameListJSONRequestBody = NameListWrite
+
+// ImportNameListJSONRequestBody defines body for ImportNameList for application/json ContentType.
+type ImportNameListJSONRequestBody ImportNameListJSONBody
+
+// UpdateNameListJSONRequestBody defines body for UpdateNameList for application/json ContentType.
+type UpdateNameListJSONRequestBody = NameListWrite
 
 // UpdateNetworkSettingsJSONRequestBody defines body for UpdateNetworkSettings for application/json ContentType.
 type UpdateNetworkSettingsJSONRequestBody = NetworkSettingsUpdate
@@ -20965,24 +21394,18 @@ type ServerInterface interface {
 	// GetAboutLicense The full AGPL-3.0-or-later text (section 13).
 	// (GET /about/license)
 	GetAboutLicense(w http.ResponseWriter, r *http.Request)
-	// ListAliasLists Every list of other names, with what its last read did. Administrator only.
-	// (GET /alias-lists)
-	ListAliasLists(w http.ResponseWriter, r *http.Request)
-	// AddAliasList Add a list of other names and read it in the background. Administrator only.
-	// (POST /alias-lists)
-	AddAliasList(w http.ResponseWriter, r *http.Request)
-	// ExportAliases The other names the library stored itself, as a list file. Administrator only.
-	// (GET /alias-lists/export)
-	ExportAliases(w http.ResponseWriter, r *http.Request, params ExportAliasesParams)
-	// DeleteAliasList Remove a list and only the names it brought.
-	// (DELETE /alias-lists/{id})
-	DeleteAliasList(w http.ResponseWriter, r *http.Request, id int64)
-	// UpdateAliasList Change a list; one turned off loses its names at once.
-	// (PUT /alias-lists/{id})
-	UpdateAliasList(w http.ResponseWriter, r *http.Request, id int64)
-	// RefreshAliasList Read a list now.
-	// (POST /alias-lists/{id}/refresh)
-	RefreshAliasList(w http.ResponseWriter, r *http.Request, id int64)
+	// ListAliasEntries The names of every alias list as one, a page at a time. Administrator only.
+	// (GET /alias-entries)
+	ListAliasEntries(w http.ResponseWriter, r *http.Request, params ListAliasEntriesParams)
+	// AddAliasEntry Type a name in. Administrator only.
+	// (POST /alias-entries)
+	AddAliasEntry(w http.ResponseWriter, r *http.Request)
+	// DeleteAliasEntry Remove a name typed here.
+	// (DELETE /alias-entries/{id})
+	DeleteAliasEntry(w http.ResponseWriter, r *http.Request, id int64)
+	// UpdateAliasEntry Change a name typed here.
+	// (PUT /alias-entries/{id})
+	UpdateAliasEntry(w http.ResponseWriter, r *http.Request, id int64)
 	// DiscoverArrServices Look for *Arr apps, SABnzbd and qBittorrent on their usual addresses. Administrator only.
 	// (POST /arr/discover)
 	DiscoverArrServices(w http.ResponseWriter, r *http.Request)
@@ -21064,6 +21487,18 @@ type ServerInterface interface {
 	// GetTransportKey The key the browser seals secrets with before sending them.
 	// (GET /auth/transport-key)
 	GetTransportKey(w http.ResponseWriter, r *http.Request)
+	// ListBlockEntries The entries of every block list that is on, as one. Administrator only.
+	// (GET /block-entries)
+	ListBlockEntries(w http.ResponseWriter, r *http.Request, params ListBlockEntriesParams)
+	// AddBlockEntry Type a blocked name in, or switch a listed one off. Administrator only.
+	// (POST /block-entries)
+	AddBlockEntry(w http.ResponseWriter, r *http.Request)
+	// DeleteBlockEntry Remove an entry typed here.
+	// (DELETE /block-entries/{id})
+	DeleteBlockEntry(w http.ResponseWriter, r *http.Request, id int64)
+	// UpdateBlockEntry Change an entry typed here.
+	// (PUT /block-entries/{id})
+	UpdateBlockEntry(w http.ResponseWriter, r *http.Request, id int64)
 	// ListBlockedContent Every blocked-by-hash entry (ADR-53 part 2).
 	// (GET /blocked)
 	ListBlockedContent(w http.ResponseWriter, r *http.Request, params ListBlockedContentParams)
@@ -21112,6 +21547,9 @@ type ServerInterface interface {
 	// ListOnThisDay What the caller's libraries hold that was released on this day of an earlier year.
 	// (GET /calendar/on-this-day)
 	ListOnThisDay(w http.ResponseWriter, r *http.Request, params ListOnThisDayParams)
+	// ListWeekReleases What the library's source lists as on sale in a week, held or not.
+	// (GET /calendar/releases)
+	ListWeekReleases(w http.ResponseWriter, r *http.Request, params ListWeekReleasesParams)
 	// ListCategories Every category the caller may read (ADR-27).
 	// (GET /categories)
 	ListCategories(w http.ResponseWriter, r *http.Request)
@@ -21922,7 +22360,7 @@ type ServerInterface interface {
 	// ListTVProviders The TV metadata providers, what each adds and whether it has the key it needs. Asks nothing of the providers.
 	// (GET /metadata/tv/providers)
 	ListTVProviders(w http.ResponseWriter, r *http.Request)
-	// TestTVProvider Ask one TV metadata provider one cheap question and report what came back. Administrator only.
+	// TestTVProvider Ask one metadata provider (a series source, or gcd) one cheap question and report what came back. Administrator only.
 	// (POST /metadata/tv/providers/{id}/test)
 	TestTVProvider(w http.ResponseWriter, r *http.Request, id string)
 	// ListMoveJobs Every move job (ADR-51), newest first.
@@ -21940,6 +22378,27 @@ type ServerInterface interface {
 	// ResumeMoveJob Continue a paused move job. Administrator only.
 	// (POST /moves/{id}/resume)
 	ResumeMoveJob(w http.ResponseWriter, r *http.Request, id int64)
+	// ListNameLists Every alias or block list, with what its last read did. Administrator only.
+	// (GET /name-lists)
+	ListNameLists(w http.ResponseWriter, r *http.Request, params ListNameListsParams)
+	// AddNameList Add a list and read it in the background. Administrator only.
+	// (POST /name-lists)
+	AddNameList(w http.ResponseWriter, r *http.Request)
+	// ExportNameList The entries typed here as a list file; for aliases the names the library stored itself come with them. Administrator only.
+	// (GET /name-lists/export)
+	ExportNameList(w http.ResponseWriter, r *http.Request, params ExportNameListParams)
+	// ImportNameList Add a pasted list to the entries typed here. Administrator only.
+	// (POST /name-lists/import)
+	ImportNameList(w http.ResponseWriter, r *http.Request)
+	// DeleteNameList Remove a list and only the entries it brought.
+	// (DELETE /name-lists/{id})
+	DeleteNameList(w http.ResponseWriter, r *http.Request, id int64)
+	// UpdateNameList Change a list; one turned off counts for nothing at once.
+	// (PUT /name-lists/{id})
+	UpdateNameList(w http.ResponseWriter, r *http.Request, id int64)
+	// RefreshNameList Read a list now.
+	// (POST /name-lists/{id}/refresh)
+	RefreshNameList(w http.ResponseWriter, r *http.Request, id int64)
 	// GetNetworkSettings Port resolution, egress proxy and IP allowlist (ADR-58). Administrator only.
 	// (GET /network)
 	GetNetworkSettings(w http.ResponseWriter, r *http.Request)
@@ -22992,39 +23451,27 @@ func (_ Unimplemented) GetAboutLicense(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// ListAliasLists Every list of other names, with what its last read did. Administrator only.
-// (GET /alias-lists)
-func (_ Unimplemented) ListAliasLists(w http.ResponseWriter, r *http.Request) {
+// ListAliasEntries The names of every alias list as one, a page at a time. Administrator only.
+// (GET /alias-entries)
+func (_ Unimplemented) ListAliasEntries(w http.ResponseWriter, r *http.Request, params ListAliasEntriesParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// AddAliasList Add a list of other names and read it in the background. Administrator only.
-// (POST /alias-lists)
-func (_ Unimplemented) AddAliasList(w http.ResponseWriter, r *http.Request) {
+// AddAliasEntry Type a name in. Administrator only.
+// (POST /alias-entries)
+func (_ Unimplemented) AddAliasEntry(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// ExportAliases The other names the library stored itself, as a list file. Administrator only.
-// (GET /alias-lists/export)
-func (_ Unimplemented) ExportAliases(w http.ResponseWriter, r *http.Request, params ExportAliasesParams) {
+// DeleteAliasEntry Remove a name typed here.
+// (DELETE /alias-entries/{id})
+func (_ Unimplemented) DeleteAliasEntry(w http.ResponseWriter, r *http.Request, id int64) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// DeleteAliasList Remove a list and only the names it brought.
-// (DELETE /alias-lists/{id})
-func (_ Unimplemented) DeleteAliasList(w http.ResponseWriter, r *http.Request, id int64) {
-	w.WriteHeader(http.StatusNotImplemented)
-}
-
-// UpdateAliasList Change a list; one turned off loses its names at once.
-// (PUT /alias-lists/{id})
-func (_ Unimplemented) UpdateAliasList(w http.ResponseWriter, r *http.Request, id int64) {
-	w.WriteHeader(http.StatusNotImplemented)
-}
-
-// RefreshAliasList Read a list now.
-// (POST /alias-lists/{id}/refresh)
-func (_ Unimplemented) RefreshAliasList(w http.ResponseWriter, r *http.Request, id int64) {
+// UpdateAliasEntry Change a name typed here.
+// (PUT /alias-entries/{id})
+func (_ Unimplemented) UpdateAliasEntry(w http.ResponseWriter, r *http.Request, id int64) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -23190,6 +23637,30 @@ func (_ Unimplemented) GetTransportKey(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// ListBlockEntries The entries of every block list that is on, as one. Administrator only.
+// (GET /block-entries)
+func (_ Unimplemented) ListBlockEntries(w http.ResponseWriter, r *http.Request, params ListBlockEntriesParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// AddBlockEntry Type a blocked name in, or switch a listed one off. Administrator only.
+// (POST /block-entries)
+func (_ Unimplemented) AddBlockEntry(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeleteBlockEntry Remove an entry typed here.
+// (DELETE /block-entries/{id})
+func (_ Unimplemented) DeleteBlockEntry(w http.ResponseWriter, r *http.Request, id int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateBlockEntry Change an entry typed here.
+// (PUT /block-entries/{id})
+func (_ Unimplemented) UpdateBlockEntry(w http.ResponseWriter, r *http.Request, id int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // ListBlockedContent Every blocked-by-hash entry (ADR-53 part 2).
 // (GET /blocked)
 func (_ Unimplemented) ListBlockedContent(w http.ResponseWriter, r *http.Request, params ListBlockedContentParams) {
@@ -23283,6 +23754,12 @@ func (_ Unimplemented) GetCalendarFeedICS(w http.ResponseWriter, r *http.Request
 // ListOnThisDay What the caller's libraries hold that was released on this day of an earlier year.
 // (GET /calendar/on-this-day)
 func (_ Unimplemented) ListOnThisDay(w http.ResponseWriter, r *http.Request, params ListOnThisDayParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListWeekReleases What the library's source lists as on sale in a week, held or not.
+// (GET /calendar/releases)
+func (_ Unimplemented) ListWeekReleases(w http.ResponseWriter, r *http.Request, params ListWeekReleasesParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -24906,7 +25383,7 @@ func (_ Unimplemented) ListTVProviders(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// TestTVProvider Ask one TV metadata provider one cheap question and report what came back. Administrator only.
+// TestTVProvider Ask one metadata provider (a series source, or gcd) one cheap question and report what came back. Administrator only.
 // (POST /metadata/tv/providers/{id}/test)
 func (_ Unimplemented) TestTVProvider(w http.ResponseWriter, r *http.Request, id string) {
 	w.WriteHeader(http.StatusNotImplemented)
@@ -24939,6 +25416,48 @@ func (_ Unimplemented) PauseMoveJob(w http.ResponseWriter, r *http.Request, id i
 // ResumeMoveJob Continue a paused move job. Administrator only.
 // (POST /moves/{id}/resume)
 func (_ Unimplemented) ResumeMoveJob(w http.ResponseWriter, r *http.Request, id int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListNameLists Every alias or block list, with what its last read did. Administrator only.
+// (GET /name-lists)
+func (_ Unimplemented) ListNameLists(w http.ResponseWriter, r *http.Request, params ListNameListsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// AddNameList Add a list and read it in the background. Administrator only.
+// (POST /name-lists)
+func (_ Unimplemented) AddNameList(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ExportNameList The entries typed here as a list file; for aliases the names the library stored itself come with them. Administrator only.
+// (GET /name-lists/export)
+func (_ Unimplemented) ExportNameList(w http.ResponseWriter, r *http.Request, params ExportNameListParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ImportNameList Add a pasted list to the entries typed here. Administrator only.
+// (POST /name-lists/import)
+func (_ Unimplemented) ImportNameList(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeleteNameList Remove a list and only the entries it brought.
+// (DELETE /name-lists/{id})
+func (_ Unimplemented) DeleteNameList(w http.ResponseWriter, r *http.Request, id int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateNameList Change a list; one turned off counts for nothing at once.
+// (PUT /name-lists/{id})
+func (_ Unimplemented) UpdateNameList(w http.ResponseWriter, r *http.Request, id int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RefreshNameList Read a list now.
+// (POST /name-lists/{id}/refresh)
+func (_ Unimplemented) RefreshNameList(w http.ResponseWriter, r *http.Request, id int64) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -27051,58 +27570,43 @@ func (siw *ServerInterfaceWrapper) GetAboutLicense(w http.ResponseWriter, r *htt
 	handler.ServeHTTP(w, r)
 }
 
-// ListAliasLists operation middleware
-func (siw *ServerInterfaceWrapper) ListAliasLists(w http.ResponseWriter, r *http.Request) {
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListAliasLists(w, r)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// AddAliasList operation middleware
-func (siw *ServerInterfaceWrapper) AddAliasList(w http.ResponseWriter, r *http.Request) {
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.AddAliasList(w, r)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// ExportAliases operation middleware
-func (siw *ServerInterfaceWrapper) ExportAliases(w http.ResponseWriter, r *http.Request) {
+// ListAliasEntries operation middleware
+func (siw *ServerInterfaceWrapper) ListAliasEntries(w http.ResponseWriter, r *http.Request) {
 
 	var err error
 	_ = err
 
 	// Parameter object where we will unmarshal all parameters from the context
-	var params ExportAliasesParams
+	var params ListAliasEntriesParams
 
-	// ------------- Optional query parameter "format" -------------
+	// ------------- Optional query parameter "q" -------------
 
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "format", r.URL.Query(), &params.Format, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "q", r.URL.Query(), &params.Q, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
 	if err != nil {
 		var requiredError *runtime.RequiredParameterError
 		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "format"})
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "q"})
 		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "format", Err: err})
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "q", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
 		}
 		return
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ExportAliases(w, r, params)
+		siw.Handler.ListAliasEntries(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -27112,8 +27616,22 @@ func (siw *ServerInterfaceWrapper) ExportAliases(w http.ResponseWriter, r *http.
 	handler.ServeHTTP(w, r)
 }
 
-// DeleteAliasList operation middleware
-func (siw *ServerInterfaceWrapper) DeleteAliasList(w http.ResponseWriter, r *http.Request) {
+// AddAliasEntry operation middleware
+func (siw *ServerInterfaceWrapper) AddAliasEntry(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AddAliasEntry(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteAliasEntry operation middleware
+func (siw *ServerInterfaceWrapper) DeleteAliasEntry(w http.ResponseWriter, r *http.Request) {
 
 	var err error
 	_ = err
@@ -27128,7 +27646,7 @@ func (siw *ServerInterfaceWrapper) DeleteAliasList(w http.ResponseWriter, r *htt
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.DeleteAliasList(w, r, id)
+		siw.Handler.DeleteAliasEntry(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -27138,8 +27656,8 @@ func (siw *ServerInterfaceWrapper) DeleteAliasList(w http.ResponseWriter, r *htt
 	handler.ServeHTTP(w, r)
 }
 
-// UpdateAliasList operation middleware
-func (siw *ServerInterfaceWrapper) UpdateAliasList(w http.ResponseWriter, r *http.Request) {
+// UpdateAliasEntry operation middleware
+func (siw *ServerInterfaceWrapper) UpdateAliasEntry(w http.ResponseWriter, r *http.Request) {
 
 	var err error
 	_ = err
@@ -27154,33 +27672,7 @@ func (siw *ServerInterfaceWrapper) UpdateAliasList(w http.ResponseWriter, r *htt
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.UpdateAliasList(w, r, id)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// RefreshAliasList operation middleware
-func (siw *ServerInterfaceWrapper) RefreshAliasList(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "id" -------------
-	var id int64
-
-	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.RefreshAliasList(w, r, id)
+		siw.Handler.UpdateAliasEntry(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -27844,6 +28336,105 @@ func (siw *ServerInterfaceWrapper) GetTransportKey(w http.ResponseWriter, r *htt
 	handler.ServeHTTP(w, r)
 }
 
+// ListBlockEntries operation middleware
+func (siw *ServerInterfaceWrapper) ListBlockEntries(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListBlockEntriesParams
+
+	// ------------- Optional query parameter "q" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "q", r.URL.Query(), &params.Q, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "q"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "q", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListBlockEntries(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AddBlockEntry operation middleware
+func (siw *ServerInterfaceWrapper) AddBlockEntry(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AddBlockEntry(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteBlockEntry operation middleware
+func (siw *ServerInterfaceWrapper) DeleteBlockEntry(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteBlockEntry(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateBlockEntry operation middleware
+func (siw *ServerInterfaceWrapper) UpdateBlockEntry(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateBlockEntry(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListBlockedContent operation middleware
 func (siw *ServerInterfaceWrapper) ListBlockedContent(w http.ResponseWriter, r *http.Request) {
 
@@ -28288,6 +28879,52 @@ func (siw *ServerInterfaceWrapper) ListOnThisDay(w http.ResponseWriter, r *http.
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListOnThisDay(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListWeekReleases operation middleware
+func (siw *ServerInterfaceWrapper) ListWeekReleases(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListWeekReleasesParams
+
+	// ------------- Required query parameter "category_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "category_id", r.URL.Query(), &params.CategoryId, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "category_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "category_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Required query parameter "date" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "date", r.URL.Query(), &params.Date, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "date"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "date", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListWeekReleases(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -36247,6 +36884,191 @@ func (siw *ServerInterfaceWrapper) ResumeMoveJob(w http.ResponseWriter, r *http.
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ResumeMoveJob(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListNameLists operation middleware
+func (siw *ServerInterfaceWrapper) ListNameLists(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListNameListsParams
+
+	// ------------- Required query parameter "purpose" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "purpose", r.URL.Query(), &params.Purpose, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "purpose"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "purpose", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListNameLists(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AddNameList operation middleware
+func (siw *ServerInterfaceWrapper) AddNameList(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AddNameList(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ExportNameList operation middleware
+func (siw *ServerInterfaceWrapper) ExportNameList(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ExportNameListParams
+
+	// ------------- Required query parameter "purpose" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "purpose", r.URL.Query(), &params.Purpose, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "purpose"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "purpose", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "format" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "format", r.URL.Query(), &params.Format, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "format"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "format", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ExportNameList(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ImportNameList operation middleware
+func (siw *ServerInterfaceWrapper) ImportNameList(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ImportNameList(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteNameList operation middleware
+func (siw *ServerInterfaceWrapper) DeleteNameList(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteNameList(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateNameList operation middleware
+func (siw *ServerInterfaceWrapper) UpdateNameList(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateNameList(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RefreshNameList operation middleware
+func (siw *ServerInterfaceWrapper) RefreshNameList(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RefreshNameList(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -46314,6 +47136,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Get(options.BaseURL+"/calendar/on-this-day", wrapper.ListOnThisDay)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/calendar/releases", wrapper.ListWeekReleases)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/calendar/dates", wrapper.ListCalendarDates)
 	})
 	r.Group(func(r chi.Router) {
@@ -46974,22 +47799,49 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Post(options.BaseURL+"/learned-rules/{id}/answer", wrapper.AnswerLearnedRule)
 	})
 	r.Group(func(r chi.Router) {
-		r.Get(options.BaseURL+"/alias-lists", wrapper.ListAliasLists)
+		r.Get(options.BaseURL+"/name-lists", wrapper.ListNameLists)
 	})
 	r.Group(func(r chi.Router) {
-		r.Post(options.BaseURL+"/alias-lists", wrapper.AddAliasList)
+		r.Post(options.BaseURL+"/name-lists", wrapper.AddNameList)
 	})
 	r.Group(func(r chi.Router) {
-		r.Get(options.BaseURL+"/alias-lists/export", wrapper.ExportAliases)
+		r.Get(options.BaseURL+"/name-lists/export", wrapper.ExportNameList)
 	})
 	r.Group(func(r chi.Router) {
-		r.Delete(options.BaseURL+"/alias-lists/{id}", wrapper.DeleteAliasList)
+		r.Post(options.BaseURL+"/name-lists/import", wrapper.ImportNameList)
 	})
 	r.Group(func(r chi.Router) {
-		r.Put(options.BaseURL+"/alias-lists/{id}", wrapper.UpdateAliasList)
+		r.Delete(options.BaseURL+"/name-lists/{id}", wrapper.DeleteNameList)
 	})
 	r.Group(func(r chi.Router) {
-		r.Post(options.BaseURL+"/alias-lists/{id}/refresh", wrapper.RefreshAliasList)
+		r.Put(options.BaseURL+"/name-lists/{id}", wrapper.UpdateNameList)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/name-lists/{id}/refresh", wrapper.RefreshNameList)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/alias-entries", wrapper.ListAliasEntries)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/alias-entries", wrapper.AddAliasEntry)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/alias-entries/{id}", wrapper.DeleteAliasEntry)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/alias-entries/{id}", wrapper.UpdateAliasEntry)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/block-entries", wrapper.ListBlockEntries)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/block-entries", wrapper.AddBlockEntry)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/block-entries/{id}", wrapper.DeleteBlockEntry)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/block-entries/{id}", wrapper.UpdateBlockEntry)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/webhooks", wrapper.ListWebhooks)

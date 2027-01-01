@@ -67,6 +67,8 @@ type FollowOption struct {
 	Many    bool
 	Choices []Choice
 	Default []string
+	// Subject limits the option to follows of a "person" or an "organisation"; empty is both.
+	Subject string
 }
 
 // ProgramExtensions are files that run: in a release of pictures, sound or video they are never what was asked for.
@@ -133,6 +135,8 @@ type Descriptor struct {
 	DuplicatesByName bool
 	// NamesAnime says anime are held as works of this type, so an anime title dump names them.
 	NamesAnime bool `json:"-"`
+	// WeeklyReleases says the type's source lists each week's releases (WeeklyReleasing).
+	WeeklyReleases bool
 	// VideoFiles says the type's files are video, so the perceptual-hash similarity report applies to its libraries.
 	VideoFiles bool
 	// RetagsReleases says a work's files can be moved to another release of it.
@@ -1113,4 +1117,29 @@ const IdentifyRetryKey = "identify_retry"
 // module, a definition naming a type without it is refused.
 type RecordConsuming interface {
 	ConsumesRecords() bool
+}
+
+// WeeklyReleasing is the capability of a media type whose source lists what comes out in a week, held or not.
+type WeeklyReleasing interface {
+	// ReleasesOfWeek lists the ISO week's releases for the library; ErrSourceBusy when the source may not be asked now.
+	ReleasesOfWeek(ctx context.Context, categoryID int64, year, week int) (ReleaseWeek, error)
+}
+
+// ErrSourceBusy reports a source that may not be asked again yet.
+var ErrSourceBusy = Refusal("media: the source may not be asked again yet")
+
+// ReleaseWeek is a week's releases and where they come from.
+type ReleaseWeek struct {
+	Source string
+	Items  []ReleasedItem
+}
+
+// ReleasedItem is one release: what to add it by, and what the library already has of it.
+type ReleasedItem struct {
+	// Publisher groups the list; empty where the source states none.
+	Publisher, Title, Number, Date, CoverURL string
+	Kind, Provider, ExternalID               string
+	// WorkID is the library's work of that id; SameName says it holds a work of the title under another id.
+	WorkID   int64
+	SameName bool
 }

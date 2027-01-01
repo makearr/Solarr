@@ -10,6 +10,8 @@ import (
 // TVProviderProbe is one TV metadata provider: how it is listed, what key state it is in and one cheap question to ask it.
 type TVProviderProbe struct {
 	Info apiserver.TVProviderInfo
+	// Hidden keeps a provider that is only tested out of the list.
+	Hidden bool
 	// Keyed answers the key state live, since a key saved in the interface applies at once; nil keeps Info.Key.
 	Keyed func() string
 	Ping  func(ctx context.Context) error
@@ -22,6 +24,9 @@ type TVProviders struct{ Probes []TVProviderProbe }
 func (p TVProviders) List() []apiserver.TVProviderInfo {
 	listed := make([]apiserver.TVProviderInfo, 0, len(p.Probes))
 	for _, probe := range p.Probes {
+		if probe.Hidden {
+			continue
+		}
 		info := probe.Info
 		if probe.Keyed != nil {
 			info.Key = probe.Keyed()

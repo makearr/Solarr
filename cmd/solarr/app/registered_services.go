@@ -291,6 +291,12 @@ func (p *process) tvProviders() workcatalog.TVProviders {
 				Adds: "Scene numbering: searches ask for the numbers releases carry (S02E05 where TheTVDB says S01E25) and either is accepted."},
 			Ping: func(ctx context.Context) error { return p.xemShared.Ping(ctx) },
 		},
+		{
+			// Asked from the provider's own settings row; not one of the TV sources the list names.
+			Info:   apiserver.TVProviderInfo{ID: "gcd", Name: "Grand Comics Database", Key: "not_needed"},
+			Hidden: true,
+			Ping:   func(ctx context.Context) error { return p.gcdClient().Ping(ctx) },
+		},
 	}}
 }
 

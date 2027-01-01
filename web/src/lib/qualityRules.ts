@@ -35,6 +35,8 @@ export interface AudioRules {
   languages: LanguagePreferences;
   /** Release groups that rank above an otherwise equal release, as in a video profile. */
   preferredGroups: string[];
+  /** What the block lists refuse that this profile takes anyway: entries, their names or whole categories. */
+  accept: string[];
   /** What a free download adds to the score, as typed; empty keeps the server default. */
   freeleech: string;
 }
@@ -45,7 +47,7 @@ type Document = {
   scoring?: ScoringRule[];
   freeleech_score?: number;
   quality_profile?: string;
-  require?: { reject_codecs?: string[]; [key: string]: unknown };
+  require?: { reject_codecs?: string[]; accept?: string[]; [key: string]: unknown };
   compare?: string[];
   tiers?: Record<string, string[][]>;
   targets?: Record<string, Target[]>;
@@ -124,6 +126,13 @@ function range(target: Target | undefined, unit = ""): Range | null {
   return { min: strip(target.min), ideal: strip(target.ideal), max: strip(target.max) };
 }
 
+const parseAccept = (doc: Document): string[] => (doc.require as { accept?: string[] } | undefined)?.accept ?? [];
+
+function writeAccept(require: { [key: string]: unknown }, accept: string[]) {
+  if (accept.length > 0) require.accept = accept;
+  else delete require.accept;
+}
+
 export function parseAudioRules(json: string): AudioRules {
   const doc = JSON.parse(json || "{}") as Document;
   return {
@@ -143,6 +152,7 @@ export function parseAudioRules(json: string): AudioRules {
     languages: parseLanguages(doc),
     preferredGroups: parseGroups(doc),
     freeleech: doc.freeleech_score === undefined ? "" : String(doc.freeleech_score),
+    accept: parseAccept(doc),
   };
 }
 
@@ -197,6 +207,7 @@ export function buildAudioRules(json: string, name: string, rules: AudioRules): 
   const require = { ...(doc.require ?? {}) };
   if (rules.rejectCodecs.length > 0) require.reject_codecs = rules.rejectCodecs;
   else delete require.reject_codecs;
+  writeAccept(require, rules.accept);
   setOrDrop(doc, "require", require);
 
   // Owned entries keep their place; new ones go before the score, which always comes last.
@@ -262,8 +273,8 @@ export interface VideoRules {
   audioCodecs: string[][];
   audioChannels: string[][];
   rejectCodecs: string[];
-  /** Sources refused by default (camera copies, whole discs) that this profile takes anyway. */
-  allowSources: string[];
+  /** What the block lists refuse that this profile takes anyway: entries, their names or whole categories. */
+  accept: string[];
   /** The lowest and highest resolution accepted; empty means no limit on that side. */
   minResolution: string;
   maxResolution: string;
@@ -358,7 +369,7 @@ export function parseVideoRules(json: string): VideoRules {
     audioCodecs: doc.tiers?.audio_codec ?? [],
     audioChannels: doc.tiers?.audio_channels ?? [],
     rejectCodecs: doc.require?.reject_codecs ?? [],
-    allowSources: (doc.require as { allow_sources?: string[] } | undefined)?.allow_sources ?? [],
+    accept: parseAccept(doc),
     minResolution: doc.require?.resolution?.min ?? "",
     maxResolution: doc.require?.resolution?.max ?? "",
     audioLanguages: doc.require?.audio_language?.any_of ?? [],
@@ -405,8 +416,7 @@ export function buildVideoRules(json: string, name: string, rules: VideoRules): 
   else if (!sized) delete require.size;
   if (rules.rejectCodecs.length > 0) require.reject_codecs = rules.rejectCodecs;
   else delete require.reject_codecs;
-  if (rules.allowSources.length > 0) require.allow_sources = rules.allowSources;
-  else delete require.allow_sources;
+  writeAccept(require, rules.accept);
   if (rules.minResolution && rules.maxResolution) require.resolution = { min: rules.minResolution, max: rules.maxResolution };
   else delete require.resolution;
   if (rules.audioLanguages.length > 0) require.audio_language = { any_of: rules.audioLanguages };

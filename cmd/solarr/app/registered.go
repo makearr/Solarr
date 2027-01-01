@@ -920,7 +920,7 @@ func (p *process) bookRecords(key string) book.RecordProvider {
 func (p *process) gcdClient() gcd.Client {
 	// comics.org answers a title search in up to a minute.
 	config := httpx.ClientConfig{Timeout: 120 * time.Second}
-	return gcd.New(p.providerClient(settings.ComicSourceGCD, nil, config), p.providerClient(providerGCDRanked, nil, config), p.outbound().gcdBudget)
+	return gcd.New(p.providerClient(settings.ComicSourceGCD, nil, config), p.providerClient(providerGCDRanked, nil, config), p.outbound().gcdBudget, p.providerKey(settings.ComicSourceGCD))
 }
 
 // comicService is the comic service over the six providers, each on its own bucket and pace.
@@ -998,7 +998,11 @@ func (p *process) comicResolver() comic.Resolver {
 }
 
 // sharedSearches are the provider answers kept between imports and scans.
-type sharedSearches struct{ comic *comic.SearchMemo }
+type sharedSearches struct {
+	comic *comic.SearchMemo
+	// weeks is the one list of each week's new comics.
+	weeks *comic.Weekly
+}
 
 // comicSearches is the one search memo of the comic type, so imports and scans share what a silent source said.
 func (p *process) comicSearches() *comic.SearchMemo {
@@ -1015,6 +1019,16 @@ func (p *process) comicCatalog() comic.Catalog {
 	return comic.Catalog{Service: p.comicService(), Categories: settingsview.Categories{Cache: p.cache}, DefaultProfileID: p.defaultQualityProfileID}
 }
 
+// comicWeekly is the one week list of the process, so a library's page and a follow share its requests.
+func (p *process) comicWeekly() *comic.Weekly {
+	p.resolverLocksMu.Lock()
+	defer p.resolverLocksMu.Unlock()
+	if p.searches.weeks == nil {
+		p.searches.weeks = &comic.Weekly{Source: p.gcdClient(), Clock: clock.NewSystem(), Logger: p.logger}
+	}
+	return p.searches.weeks
+}
+
 // comicModule wires the comic type: the add and refresh over the providers and the jobs that keep its metadata current.
 func (p *process) comicModule() comic.Module {
 	service := p.comicService()
@@ -1027,17 +1041,14 @@ func (p *process) comicModule() comic.Module {
 		KindOf: service.KindOf, OptionOf: service.OptionOf, Rehash: p.rehashFile, KeepOld: p.recycleRewritten,
 		RootsOf: p.rootFoldersOf,
 	}
-	var follow *comic.Following
+	follow := &comic.Following{People: library.NewPeople(p.library), Catalog: catalog, Organisations: library.NewOrganisations(p.library), Weekly: p.comicWeekly()}
 	creators, vineOK := service.ComicVine.(comic.CreatorSource)
 	metronCreators, metronOK := service.Metron.(comic.MetronCreators)
-	if vineOK || metronOK {
-		follow = &comic.Following{People: library.NewPeople(p.library), Catalog: catalog}
-		if vineOK {
-			follow.Source = creators
-		}
-		if metronOK {
-			follow.Metron = metronCreators
-		}
+	if vineOK {
+		follow.Source = creators
+	}
+	if metronOK {
+		follow.Metron = metronCreators
 	}
 	comicCovers := comic.NewCoverJob(comic.CoverJobConfig{
 		Artworks: library.NewArtworks(p.library), Pictures: library.NewWorks(p.library), Roots: settingsview.Roots{Cache: p.cache},
@@ -1047,6 +1058,7 @@ func (p *process) comicModule() comic.Module {
 		Identifying: p.comicMatcher(),
 		Feeds:       mangafeeds.Feeds{Charts: p.aniListClient(), Kind: comic.AddKindSeries, Provider: comic.ProviderAniListManga, Clock: clock.NewSystem()},
 		Follow:      follow,
+		Weekly:      p.comicWeekly(),
 		Covers:      comicCovers,
 		ReaderFiles: readerFiles,
 		Rename:      &comic.RenameConfig{Reader: library.NewSeriesReader(p.library), Clock: clock.NewSystem()},

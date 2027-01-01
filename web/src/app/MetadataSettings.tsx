@@ -305,7 +305,7 @@ function ProviderRow({
           {KEY_SIGNUP[provider.key] ? (
             <GenericKeyForm provider={provider} />
           ) : (
-            <ProviderDetails providerKey={provider.key} settings={settings} onPatch={onPatch} patching={patching} />
+            <ProviderDetails providerKey={provider.key} settings={settings} stored={provider.key_stored} onPatch={onPatch} patching={patching} />
           )}
         </div>
       )}
@@ -381,17 +381,20 @@ function PaceForm({ provider }: { provider: Provider }) {
 function ProviderDetails({
   providerKey,
   settings,
+  stored,
   onPatch,
   patching,
 }: {
   providerKey: string;
   settings: Settings;
+  stored: boolean;
   onPatch: (change: Partial<Settings>) => void;
   patching: boolean;
 }) {
   const tmdb = useKeySaver("tmdb");
   const tvdb = useKeySaver("tvdb");
   const audiodb = useKeySaver("theaudiodb");
+  const gcd = useKeySaver("gcd");
   const acoustid = useKeySaver("acoustid");
   const acoustidUser = useAcoustidUserKeySaver();
   const failed = <p className="text-xs text-danger">{t("metadataSettings.thatKeyCouldNot")}</p>;
@@ -454,6 +457,16 @@ function ProviderDetails({
             </a> })}
           </ApiKeyForm>
           {acoustidUser.isError && failed}
+        </>
+      );
+    case "gcd":
+      return (
+        <>
+          <ApiKeyForm key={`gcd-${String(stored)}`} label={t("metadataSettings.gcdAccount")} unset={t("metadataSettings.gcdNoAccount")} stored={stored} onSave={(key) => gcd.mutate(key)} busy={gcd.isPending}>
+            {tr("metadataSettings.gcdHelp", { link: <a href="https://www.comics.org/accounts/register/" target="_blank" rel="noreferrer" className="text-accent underline underline-offset-2">comics.org</a> })}
+          </ApiKeyForm>
+          {gcd.isError && failed}
+          <ProviderTest providerKey={providerKey} />
         </>
       );
     case "skyhook":

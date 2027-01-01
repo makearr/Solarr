@@ -25,6 +25,8 @@ const (
 	// KeyComicVineAPIKey is the owner's ComicVine key; KeyMetronAccount is the Metron "user:password" pair, sealed as one value.
 	KeyComicVineAPIKey = "metadata.comicvine.api_key"
 	KeyMetronAccount   = "metadata.metron.account"
+	// KeyGCDAccount is an optional comics.org "user:password" pair, sealed as one value.
+	KeyGCDAccount = "metadata.gcd.account"
 	// KeyLastFMAPIKey and KeyDiscogsToken are the owner's own; KeySpotifyClient is "client id:client secret", sealed as one value.
 	KeyLastFMAPIKey  = "metadata.lastfm.api_key"
 	KeyDiscogsToken  = "metadata.discogs.token"
@@ -39,7 +41,7 @@ var providerKeySettings = map[string]string{
 	MovieSourceMDBList: KeyMDBListAPIKey, MovieSourceOMDb: KeyOMDbAPIKey, MovieSourceFanart: KeyFanartAPIKey,
 	BookSourceGoogleBooks: KeyGoogleBooksAPIKey, BookSourceHardcover: KeyHardcoverAPIKey,
 	AdultSourceStashDB: KeyStashDBAPIKey, AdultSourceThePornDB: KeyThePornDBAPIKey, AdultSourceFansDB: KeyFansDBAPIKey,
-	ComicSourceComicVine: KeyComicVineAPIKey, ComicSourceMetron: KeyMetronAccount,
+	ComicSourceComicVine: KeyComicVineAPIKey, ComicSourceMetron: KeyMetronAccount, ComicSourceGCD: KeyGCDAccount,
 	SourceLastFM: KeyLastFMAPIKey, SourceDiscogs: KeyDiscogsToken, SourceSpotify: KeySpotifyClient,
 	TVSourceMAL: KeyMALClientID, TVSourceAniDB: KeyAniDBClient,
 	TVSourceTMDB: KeyTMDBAPIKey, TVSourceTVDB: KeyTVDBAPIKey, SourceTheAudioDB: KeyTheAudioDBAPIKey, SourceAcoustID: KeyAcoustIDAPIKey,

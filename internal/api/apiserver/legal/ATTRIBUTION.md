@@ -30,7 +30,7 @@ later is unreliable, and AGPL-3.0 §5 requires that modified files carry promine
 Ported are patterns, word lists and test shapes; the program around them is Solarr's own, and the tests use invented names.
 
 - **Pre-release and whole-disc sources**: Radarr `src/NzbDrone.Core/Parser/QualityParser.cs` at `7060903` (GPL-3.0),
-  `SourceRegex` (cam, telesync, telecine, workprint, screener, regional, DVD-R) and `BRDISKRegex`, into
+  `SourceRegex` (cam, telesync, telecine, workprint, screener, regional, DVD-R) and `BRDISKRegex` (narrowed: a codec alone makes no disc), into
   `internal/identify/parsetv/prerelease.go`. Changed: words that are also title words count only behind the year or the
   resolution, and HD DVD alone no longer marks a disc.
 - - Bazarr, `custom_libs/subliminal/score.py` at 5406d98 (GPL-3.0): the equivalent release groups; the source families and edition penalty follow its scoring, rewritten.
@@ -260,7 +260,7 @@ When code is incorporated, record it as:
   commit 9d855a6, `comicarr/app/search/_release_title.py`.
 - Taken: which imprint belongs to which publisher, and the short and long forms of publisher names.
 - Changed: written as rows of Solarr's alias list format; an imprint given to two publishers is left out.
-- Files: `internal/service/aliaslist/default.csv`.
+- Files: `internal/service/namelist/default.csv`.
 
 Everything else in that file (other titles of films, series and comics, artist and label names, pen names) is from
 Wikidata (CC0-1.0).

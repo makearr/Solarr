@@ -144,6 +144,9 @@ func standsInEdition(setting bool, part library.SeriesEpisode) bool {
 // Owned implements works.Spec: a search fills gaps; upgrades are the cutoff check's.
 func (comicSpec) Owned(wanted) map[int]score.Facts { return nil }
 
+// Names implements works.Spec.
+func (comicSpec) Names(w wanted) []string { return append([]string{w.title}, w.aliases...) }
+
 // Queries implements works.Spec: the title with the number as releases print it, never a number alone; the bare title
 // last, for packs.
 func (comicSpec) Queries(w wanted) [][]judge.Query {

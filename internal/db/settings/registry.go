@@ -821,6 +821,12 @@ func NewDefaultRegistry() *Registry {
 		Default:  "",
 	})
 	registry.MustRegister(SettingDef{
+		Key: KeyGCDAccount, Kind: KindString, Tier: TierNormal,
+		Name:     "comics.org account",
+		HelpText: "Optional. Your comics.org account as user:password: many more requests than the 30 an hour an address gets without one.",
+		Default:  "",
+	})
+	registry.MustRegister(SettingDef{
 		Key: KeyLastFMAPIKey, Kind: KindString, Tier: TierNormal,
 		Name:     "Last.fm key",
 		HelpText: "Your own API key from last.fm/api (free): how many people listen to an album, and similar artists.",

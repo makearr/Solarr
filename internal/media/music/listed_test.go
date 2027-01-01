@@ -41,3 +41,30 @@ func TestAListedArtistAndAlbumNameAreSearchedAndCompared(t *testing.T) {
 		t.Errorf("found = %+v", found)
 	}
 }
+
+// oneLibrarys is a list limited to one library.
+type oneLibrarys struct{ listedNames }
+
+func (l oneLibrarys) StandingFor(ctx context.Context, mediaType string, categoryID int64, entity, name string) []library.Standing {
+	if categoryID != 7 {
+		return nil
+	}
+	return l.listedNames.StandingFor(ctx, mediaType, categoryID, entity, name)
+}
+
+func TestAListLimitedToTheIdentifiedLibraryIsRead(t *testing.T) {
+	lists := oneLibrarys{listedNames{"person:" + library.AliasKey("The Wardens"): {{Name: "Lantern Wardens"}}}}
+	for categoryID, want := range map[int64]int{7: 2, 8: 1} {
+		asked := 0
+		search := func(context.Context, string, string) ([]musicbrainz.ReleaseGroupMatch, error) {
+			asked++
+			return nil, nil
+		}
+		if _, err := music.SearchListed(musicbrainz.ForLibrary(t.Context(), categoryID), lists, "The Wardens", "Harbour Nights", search); err != nil {
+			t.Fatal(err)
+		}
+		if asked != want {
+			t.Errorf("library %d: %d searches, want %d", categoryID, asked, want)
+		}
+	}
+}

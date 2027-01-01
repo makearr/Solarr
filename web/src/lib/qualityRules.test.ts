@@ -43,7 +43,7 @@ describe("quality rules", () => {
       buildAudioRules("", "AAC 256", {
         codecs: [["aac"]], extensions: [], containers: [["mp4"]], channels: [], rejectCodecs: [],
         bitrates: [{ codec: "aac", min: "224", ideal: "256", max: "320" }], sampleRate: null, bitDepth: null,
-        languages: { audio: [], lyrics: [], subtitle: [] }, preferredGroups: [], freeleech: "",
+        languages: { audio: [], lyrics: [], subtitle: [] }, preferredGroups: [], freeleech: "", accept: [],
       }),
     );
     expect(doc.compare).toEqual(["audio_codec", "container", "bitrate_distance", "score"]);

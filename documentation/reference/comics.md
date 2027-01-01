@@ -45,6 +45,11 @@ A scan reads each archive (cbz, cbr, cb7, cbt, pdf) once: page count, median pag
    by its name without "Comics", "Publishing", "Entertainment", "Press" or "Media", by a short form or imprint the alias
    lists know, or by ComicInfo's `Imprint`),
    two series of one title and no year to tell them apart are not guessed between.
+   A publisher or imprint the file names (ComicInfo, a bracket, or else a folder above it such as `Publisher/Series (2019)/`)
+   narrows several series of the title to that publisher's first. It only narrows: a word no candidate carries excludes nothing.
+
+A file of a known series whose issue cannot be told waits in Review with that series as the suggestion: a "v01" of a
+series numbered by issue may collect several, so it is not placed by itself.
 
 Anything below the threshold waits in Review with the candidates. A series added by a scan is unmonitored: its files, not
 the provider's whole back catalogue, are what you asked to keep; a file's issue becomes wanted once it has one.
@@ -138,6 +143,30 @@ is kept in memory: after a restart the first refusal closes version 2 again.
 
 GCD gives issues only to a series no other source listed; ComicVine's and Metron's lists win. Variant covers are left
 out. Partial dates GCD writes with zeros ("1963-03-00") are kept as the part of the date it knows.
+
+An account is optional (Settings > Metadata, `user:password`, sealed like other provider keys). It is sent as HTTP Basic
+authentication to both APIs; comics.org's limits for one are 4000 requests a day on version 1 and 2000 on version 2, and
+Solarr keeps to 1900 of the latter, 100 of them for your searches. A refused account (401, 403) is set aside for an hour,
+or until it is changed, and Solarr asks without it meanwhile.
+
+## Following a publisher
+
+A follow on a publisher's page adds the series whose issue 1 the weekly releases (below) list under the publisher, by
+any of the names it goes by, since a week before the follow; "include the back catalogue" reads the last 8 weeks
+instead, which is as far back as a follow looks. The week ahead is read too. The imprints are those the alias lists give
+(kind `imprint`), shown on the publisher's page and left out per follow with the Imprints option. It needs no key; how
+soon a series is seen depends on comics.org's volunteers.
+
+## Weekly releases
+
+Calendar > Pull list lists what comics.org has as on sale in the ISO week shown, by publisher (the indicia publisher
+without its legal ending, else the cover mark), one line per series and number, variants left out. Add takes the series
+from comics.org by its id; a series of the same name held under another source's id is said so.
+
+The source is the keyless `v2/issues/?on_sale_iso_week=` of comics.org (CC BY-SA 4.0), one request for every 200 issues,
+kept 12 hours. It is volunteer-indexed: on 2027-01-01 the week three weeks back listed 122 issues and the coming week 2.
+No other keyless source with dated issues and clear terms was found (PreviewsWorld's list is gone; Walksoftly is a
+private server of the Mylar project).
 
 ## Following a creator
 

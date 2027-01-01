@@ -39,8 +39,10 @@ type Evidence struct {
 	Series, Publisher string
 	// Imprint is ComicInfo's, and house is what Publisher and Imprint are also known as.
 	Imprint string
-	house   house
-	Year    int
+	// Named are the folder and bracket words that may be the publisher, read only where the file names none.
+	Named []string
+	house house
+	Year  int
 	// Localized is the series' name in another language, as the file's metadata says it.
 	Localized string
 	// SeriesWithYear is the series name read with its year-like last word, when Year came from that word.
@@ -100,6 +102,9 @@ func EvidenceOf(info *comicinfo.Info, claims ...parsecomic.Claim) Evidence {
 		}
 		if ev.Language == "" {
 			ev.Language = claim.Language
+		}
+		if claim.Group != "" {
+			ev.Named = append(ev.Named, claim.Group)
 		}
 	}
 	return ev
@@ -370,6 +375,7 @@ func pick(found []Candidate, ev Evidence, preferred []string) (Candidate, float6
 	if widened, found := pickBeyondForeignYear(found, same, ev, preferred); found {
 		return widened, widenedConfidence(widened, ev), true
 	}
+	same = byPublisher(same, ev)
 	same = edition.Narrow(same, func(c Candidate) string { return c.Language }, ev.Language, preferred)
 	same = edition.ExactSpelling(same, func(c Candidate) string { return c.Title }, ev.Series)
 	best := same[0]
@@ -427,6 +433,7 @@ func pickByIssue(found []Candidate, ev Evidence, preferred []string) (Candidate,
 			runs = append(runs, candidate)
 		}
 	}
+	runs = byPublisher(runs, ev)
 	if len(runs) == 0 || severalRuns(runs) {
 		return Candidate{}, false
 	}
@@ -467,7 +474,7 @@ func pickOnlyRun(found []Candidate, ev Evidence, preferred []string) (Candidate,
 			titled = append(titled, candidate)
 		}
 	}
-	titled = edition.ExactSpelling(titled, func(c Candidate) string { return c.Title }, ev.Series)
+	titled = edition.ExactSpelling(byPublisher(titled, ev), func(c Candidate) string { return c.Title }, ev.Series)
 	if len(titled) == 0 || severalRuns(titled) {
 		return Candidate{}, 0, false
 	}

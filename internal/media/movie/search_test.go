@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -19,6 +20,8 @@ import (
 	"github.com/makearr/Solarr/internal/db/statistics/statisticstest"
 	"github.com/makearr/Solarr/internal/db/store"
 	"github.com/makearr/Solarr/internal/db/store/storetest"
+	"github.com/makearr/Solarr/internal/identify/listfile"
+	"github.com/makearr/Solarr/internal/identify/model"
 	"github.com/makearr/Solarr/internal/media/movie"
 	"github.com/makearr/Solarr/internal/media/works"
 	"github.com/makearr/Solarr/internal/platform/clock"
@@ -262,5 +265,54 @@ func TestSearchReadsAMistypedTitleOnlyWhenNothingElseIsEligibleAndTheLibraryAllo
 	}
 	if got := ask(mistyped); len(got) != 0 {
 		t.Errorf("with the fuzzy search off: %v", got)
+	}
+}
+
+func TestSearchRefusesAListedNameAndTakesWhatTheProfileAccepts(t *testing.T) {
+	cache := settingsCache(t)
+	lists, err := cache.NameLists(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, list := range lists {
+		if list.Purpose == settings.PurposeBlock && list.Kind == settings.NameListOwn {
+			for _, word := range []string{"zzbad", "example"} {
+				if _, err := cache.SaveBlockEntry(t.Context(), list.ID, 0, listfile.Block{Value: word}); err != nil {
+					t.Fatal(err)
+				}
+			}
+		}
+	}
+	service, opened := newService(t, fakeTMDB{configured: true, movie: theExample()}, nil)
+	added, err := service.Add(t.Context(), movie.AddRequest{IDs: movie.IDs{TMDB: 603}, CategoryID: 5, ProfileID: movieProfile(t, cache, "Movie HD 1080p"), Monitor: movie.MonitorMovieOnly})
+	if err != nil {
+		t.Fatal(err)
+	}
+	pinProfile(t, opened, added.WorkID, movieProfile(t, cache, "Movie HD 1080p"))
+	fake := &fakeIndexer{byFunction: map[string][]indexer.RawItem{"movie": {
+		{Title: "The.Example.Film.1999.1080p.BluRay.x264-GRP", GUID: "clean", Link: "https://example.test/1", SizeBytes: 9e9},
+		{Title: "The.Example.Film.1999.ZZBAD.1080p.BluRay.x264-GRP", GUID: "listed", Link: "https://example.test/2", SizeBytes: 9e9},
+	}}}
+	search := movie.Search{
+		Reader: library.NewSeriesReader(opened),
+		Deps:   works.Deps{Desired: library.NewDesired(opened), Candidates: statistics.NewCandidates(statisticstest.Open(t)), Settings: cache, Clock: atAddNow()},
+	}
+	result, err := search.SearchItem(t.Context(), added.ItemID, []judge.Conn{{ID: 1, Name: "test", Impl: "newznab", Client: fake}}, addNow)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]string{}
+	for _, decision := range result.Decisions {
+		got[decision.ReleaseCandidate.GUID] = decision.Decision.Outcome
+		var refusals []model.Rejection
+		if err := json.Unmarshal([]byte(decision.Decision.RejectionsJSON), &refusals); err != nil {
+			t.Fatal(err)
+		}
+		for _, refusal := range refusals {
+			got[decision.ReleaseCandidate.GUID] += " " + refusal.Rule + ":" + refusal.Got
+		}
+	}
+	if want := map[string]string{"clean": "ACCEPT", "listed": "REJECT blocked:zzbad"}; !maps.Equal(got, want) {
+		t.Errorf("decisions %v, want %v", got, want)
 	}
 }

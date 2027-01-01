@@ -5,8 +5,10 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/makearr/Solarr/internal/db/store"
@@ -34,9 +36,16 @@ type ListAlias struct {
 	PartRef               string
 	Alias, Language, Kind string
 	Confidence            float64
-	// Builtin marks a row of the list shipped with Solarr.
-	Builtin bool
+	// Rank is whose word counts when two lists disagree; the zero value is an added list's.
+	Rank int
 }
+
+// The ranks of a list's rows.
+const (
+	RankShipped = -1
+	RankListed  = 0
+	RankOwn     = 1
+)
 
 // ListAliases are the rows of the user's alias lists and the title dumps.
 type ListAliases struct{ store *store.Store }
@@ -57,7 +66,7 @@ func (l ListAliases) Replace(ctx context.Context, listID, categoryID int64, entr
 				if err := queries.AddListAlias(ctx, librarydb.AddListAliasParams{
 					ListID: listID, CategoryID: categoryID, MediaType: entry.MediaType, Entity: entry.Entity, Name: entry.Name, NameKey: name,
 					Provider: entry.Provider, ExternalID: entry.ExternalID, PartRef: entry.PartRef, Alias: entry.Alias,
-					AliasKey: AliasKey(entry.Alias), Language: entry.Language, Kind: entry.Kind, Confidence: entry.Confidence, Builtin: boolToInt(entry.Builtin),
+					AliasKey: AliasKey(entry.Alias), Language: entry.Language, Kind: entry.Kind, Confidence: entry.Confidence, Rank: int64(entry.Rank),
 				}); err != nil {
 					return err
 				}
@@ -434,4 +443,111 @@ func (l ListAliases) StandingFor(ctx context.Context, mediaType string, category
 		out[i] = Standing{Name: row.Name, Provider: row.Provider, ExternalID: row.ExternalID}
 	}
 	return out
+}
+
+// MergedAlias is one name of one thing with every list that brings it.
+type MergedAlias struct {
+	ListAlias
+	ListIDs []int64
+	// OwnID is the row of the entries typed here, 0 when only other lists bring it.
+	OwnID int64
+	// Key and FirstID are where the next page starts behind it.
+	Key     string
+	FirstID int64
+}
+
+// Merged reads a page of every list's names as one, by alias; search is a part of the alias or of the name.
+func (l ListAliases) Merged(ctx context.Context, search, afterKey string, afterID int64, page int) ([]MergedAlias, error) {
+	rows, err := librarydb.New(l.store.Read()).ListMergedAliases(ctx, librarydb.ListMergedAliasesParams{
+		AfterKey: afterKey, AfterID: afterID, Search: AliasKey(search), Page: int64(page),
+	})
+	if err != nil {
+		return nil, fmt.Errorf("library: merged aliases: %w", err)
+	}
+	out := make([]MergedAlias, len(rows))
+	for i, row := range rows {
+		out[i] = MergedAlias{Key: row.AliasKey, FirstID: row.FirstID, OwnID: row.OwnID, ListAlias: ListAlias{
+			MediaType: row.MediaType, Entity: row.Entity, Name: row.Name, Provider: row.Provider, ExternalID: row.ExternalID,
+			PartRef: row.PartRef, Alias: row.Alias, Language: row.Language, Kind: row.Kind,
+		}}
+		for _, text := range strings.Split(row.ListIds, ",") {
+			if id, err := strconv.ParseInt(text, 10, 64); err == nil {
+				out[i].ListIDs = append(out[i].ListIDs, id)
+			}
+		}
+	}
+	return out, nil
+}
+
+// SaveOwn adds an entry to the list typed here (id 0) or changes one; adding one that is there already changes it.
+func (l ListAliases) SaveOwn(ctx context.Context, listID, id int64, entries ...ListAlias) error {
+	for chunk := range slices.Chunk(entries, listAliasChunk) {
+		err := l.store.Write(ctx, store.PrioInteractive, func(ctx context.Context, tx *sql.Tx) error {
+			queries := librarydb.New(tx)
+			for _, entry := range chunk {
+				row := id
+				name, alias := AliasKey(entry.Name), AliasKey(entry.Alias)
+				if row == 0 {
+					found, err := queries.FindListAlias(ctx, librarydb.FindListAliasParams{
+						ListID: listID, AliasKey: alias, MediaType: entry.MediaType, Entity: entry.Entity, NameKey: name,
+						Provider: entry.Provider, ExternalID: entry.ExternalID, PartRef: entry.PartRef,
+					})
+					if err != nil && !errors.Is(err, sql.ErrNoRows) {
+						return err
+					}
+					row = found
+				}
+				if row == 0 {
+					if err := queries.AddListAlias(ctx, librarydb.AddListAliasParams{
+						ListID: listID, MediaType: entry.MediaType, Entity: entry.Entity, Name: entry.Name, NameKey: name,
+						Provider: entry.Provider, ExternalID: entry.ExternalID, PartRef: entry.PartRef, Alias: entry.Alias, AliasKey: alias,
+						Language: entry.Language, Kind: entry.Kind, Confidence: entry.Confidence, Rank: RankOwn,
+					}); err != nil {
+						return err
+					}
+					continue
+				}
+				changed, err := queries.UpdateListAlias(ctx, librarydb.UpdateListAliasParams{
+					MediaType: entry.MediaType, Entity: entry.Entity, Name: entry.Name, NameKey: name, Provider: entry.Provider,
+					ExternalID: entry.ExternalID, PartRef: entry.PartRef, Alias: entry.Alias, AliasKey: alias, Language: entry.Language,
+					Kind: entry.Kind, Confidence: entry.Confidence, ID: row, ListID: listID,
+				})
+				if err != nil {
+					return err
+				}
+				if changed == 0 {
+					return sql.ErrNoRows
+				}
+			}
+			return nil
+		})
+		if err != nil {
+			return fmt.Errorf("library: own aliases: %w", err)
+		}
+	}
+	return nil
+}
+
+// DeleteOwn removes one entry typed here.
+func (l ListAliases) DeleteOwn(ctx context.Context, listID, id int64) error {
+	err := l.store.Write(ctx, store.PrioInteractive, func(ctx context.Context, tx *sql.Tx) error {
+		removed, err := librarydb.New(tx).DeleteListAlias(ctx, librarydb.DeleteListAliasParams{ID: id, ListID: listID})
+		if err == nil && removed == 0 {
+			return sql.ErrNoRows
+		}
+		return err
+	})
+	if err != nil {
+		return fmt.Errorf("library: remove own alias %d: %w", id, err)
+	}
+	return nil
+}
+
+// Count is how many names a list holds.
+func (l ListAliases) Count(ctx context.Context, listID int64) (int64, error) {
+	count, err := librarydb.New(l.store.Read()).CountListAliases(ctx, listID)
+	if err != nil {
+		return 0, fmt.Errorf("library: count aliases of list %d: %w", listID, err)
+	}
+	return count, nil
 }

@@ -25,7 +25,7 @@ func TestAListedTitleReachesAFilmByIDAndByNameButNeverANamesake(t *testing.T) {
 				t.Fatal(err)
 			}
 			entry := func(name, provider, id, alias string) library.ListAlias {
-				return library.ListAlias{MediaType: mediaType, Entity: "work", Name: name, Provider: provider, ExternalID: id, Alias: alias, Kind: "alias", Confidence: 1, Builtin: true}
+				return library.ListAlias{MediaType: mediaType, Entity: "work", Name: name, Provider: provider, ExternalID: id, Alias: alias, Kind: "alias", Confidence: 1, Rank: library.RankShipped}
 			}
 			if err := library.NewListAliases(opened).Replace(t.Context(), 1, 0, []library.ListAlias{
 				entry("", "tmdb", "2", "By Its Id"),
@@ -73,7 +73,7 @@ func TestAListedArtistNameFindsTheArtistAndAnAuthorsDoesNot(t *testing.T) {
 		t.Fatal(err)
 	}
 	entry := func(mediaType, alias string) library.ListAlias {
-		return library.ListAlias{MediaType: mediaType, Entity: "person", Name: "The Lantern Keepers", Provider: "musicbrainz", ExternalID: "a-1", Alias: alias, Kind: "alias", Confidence: 1, Builtin: true}
+		return library.ListAlias{MediaType: mediaType, Entity: "person", Name: "The Lantern Keepers", Provider: "musicbrainz", ExternalID: "a-1", Alias: alias, Kind: "alias", Confidence: 1, Rank: library.RankShipped}
 	}
 	if err := library.NewListAliases(opened).Replace(t.Context(), 1, 0, []library.ListAlias{entry("music", "TLK"), entry("book", "Nora Vale")}); err != nil {
 		t.Fatal(err)
@@ -111,7 +111,7 @@ func TestAListedLabelNameFindsTheLabel(t *testing.T) {
 	}
 	known := set("Northlight Records", "label-1")
 	if err := library.NewListAliases(opened).Replace(t.Context(), 1, 0, []library.ListAlias{
-		{MediaType: "music", Entity: "label", Name: "Northlight Records", Alias: "Northlight", Kind: "alias", Confidence: 1, Builtin: true},
+		{MediaType: "music", Entity: "label", Name: "Northlight Records", Alias: "Northlight", Kind: "alias", Confidence: 1, Rank: library.RankShipped},
 	}); err != nil {
 		t.Fatal(err)
 	}

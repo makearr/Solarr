@@ -14,6 +14,7 @@ import (
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/identify/comicinfo"
+	"github.com/makearr/Solarr/internal/identify/model"
 	"github.com/makearr/Solarr/internal/identify/parsecomic"
 	"github.com/makearr/Solarr/internal/identify/releasename"
 	"github.com/makearr/Solarr/internal/importing/batch"
@@ -199,9 +200,13 @@ func (c Consumer) Observe(ctx context.Context, root settings.RootFolder, categor
 			}
 			c.recordFacts(ctx, group, placed, now.Unix())
 		}
+		candidates := match.Candidates
+		if series > 0 && len(candidates) == 0 && len(leftover) > 0 {
+			candidates = c.config.Service.suggested(ctx, categoryID, series)
+		}
 		for _, file := range leftover {
 			queued = append(queued, library.QueueEntry{
-				MediaObjectID: file.registered.MediaObjectID, RootFolderID: root.ID, RelPath: file.File.RelPath, Candidates: match.Candidates, At: now.Unix(),
+				MediaObjectID: file.registered.MediaObjectID, RootFolderID: root.ID, RelPath: file.File.RelPath, Candidates: candidates, At: now.Unix(),
 			})
 		}
 	}
@@ -343,7 +348,25 @@ func evidenceOfNames(rel string, facts Facts) Evidence {
 	if folder := path.Dir(rel); ev.Series == "" && namesASeries(path.Base(folder)) && (path.Dir(folder) != "." || !releasename.FolderSaysNothing(folder)) {
 		ev.Series = path.Base(path.Dir(rel))
 	}
+	ev.Named = namedBy(rel, ev.Series, claimsOfPath(rel, facts))
 	return ev
+}
+
+// namedBy is every bracket word read as a group and every folder above the file, but the series' own name.
+func namedBy(rel, series string, claims []parsecomic.Claim) []string {
+	var named []string
+	for _, claim := range claims {
+		if claim.Group != "" {
+			named = append(named, claim.Group)
+		}
+	}
+	for folder := path.Dir(rel); folder != "." && folder != "/"; folder = path.Dir(folder) {
+		name := path.Base(folder)
+		if !sameSeriesTitle(name, series) && !sameSeriesTitle(parsecomic.Parse(name).Series, series) {
+			named = append(named, name)
+		}
+	}
+	return named
 }
 
 // embedded is the file's own metadata: MetronInfo, which carries ids, before ComicInfo.
@@ -451,4 +474,23 @@ func (c Consumer) withoutSwitched(ctx context.Context, now time.Time, rootFolder
 		return nil, err
 	}
 	return slices.DeleteFunc(slices.Clone(group), func(file observedFile) bool { return held[file.registered.MediaObjectID] }), nil
+}
+
+// suggested shows a file whose issue could not be told the series it is of, for a person to place it on.
+func (s Service) suggested(ctx context.Context, categoryID, workID int64) []model.Identification {
+	detail, err := s.Reader.GetOf(ctx, MediaType, categoryID, workID, s.Clock.Now())
+	if err != nil {
+		s.warn("suggestion", strconv.FormatInt(workID, 10), err)
+		return nil
+	}
+	for _, provider := range seriesProviders {
+		if id := detail.IDs[provider]; id != "" {
+			return []model.Identification{{
+				Strategy: "parse", ExternalID: &model.ExternalID{Provider: provider, ExternalID: id, Confidence: unverifiedConfidence},
+				Precedence: model.PrecedenceSearched, Confidence: unverifiedConfidence,
+				Evidence: []model.MatchEvidence{{Kind: "parse", Detail: detail.Summary.Title}},
+			}}
+		}
+	}
+	return nil
 }

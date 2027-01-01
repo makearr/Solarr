@@ -218,7 +218,8 @@ func (p *process) providerClient(provider string, guard *httpx.Guard, config htt
 		config.Meter = p.timings
 	}
 	config.RejectedKeyOpens = !strings.HasPrefix(provider, providerIndexerPrefix) && !strings.HasPrefix(provider, providerDownloaderPrefix) &&
-		!strings.HasPrefix(provider, providerArrPrefix) && !strings.HasPrefix(provider, providerMediaServerPrefix) && provider != providerProwlarr && provider != providerWhisparr
+		!strings.HasPrefix(provider, providerArrPrefix) && !strings.HasPrefix(provider, providerMediaServerPrefix) && provider != providerProwlarr && provider != providerWhisparr &&
+		provider != settings.ComicSourceGCD && provider != providerGCDRanked
 	_, metadata := settings.MetadataProviderByKey(provider)
 	config.RetryTransient = metadata && provider != providerWhisparr
 	if config.UserAgent == "" && config.LiveUserAgent == nil {

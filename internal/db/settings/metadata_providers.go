@@ -248,7 +248,7 @@ var MetadataProviders = []MetadataProvider{
 	{Key: ComicSourceMetron, Label: "Metron (account as user:password)", Carries: []string{"series and their type", "issues", "page counts", "age ratings", "credits", "reprints", "ComicVine and GCD ids"}, NeedsKey: true,
 		PerMinute: 20, MaxPerMinute: 30, Published: "about 30 a minute and a daily cap"},
 	{Key: ComicSourceGCD, Label: "Grand Comics Database (comics.org, CC BY-SA 4.0)", Carries: []string{"series", "issues", "publishers", "bibliographic detail"},
-		PerMinute: 30, Published: "none published; asked at 30 a minute"},
+		PerMinute: 30, Published: "30 requests an hour without an account on the newer API, 2000 a day with one"},
 	{Key: ComicSourceMangaUpdates, Label: "MangaUpdates", Carries: []string{"titles and associated names", "type", "status and volumes", "publishers", "genres", "authors"},
 		PerMinute: 30, Published: "none published; asked at 30 a minute"},
 	{Key: ComicSourceMangaDex, Label: "MangaDex", Carries: []string{"titles", "content rating", "volumes and their chapters", "covers", "ids on AniList and MangaUpdates"},

@@ -67,6 +67,8 @@ type Module struct {
 	Rename *RenameConfig
 	// Follow adds a followed creator's series to a library; nil leaves creators unfollowable.
 	Follow *Following
+	// Weekly lists each week's new issues; nil leaves comics without a release list.
+	Weekly *Weekly
 	// Covers takes a series' cover from the first page of its first issue; nil leaves those covers uncroppable.
 	Covers *CoverJob
 }
@@ -92,7 +94,10 @@ func (m Module) RemakeEmbeddedPicture(ctx context.Context, workID int64) error {
 	return m.Covers.Remake(ctx, workID)
 }
 
-var _ media.Following = Module{}
+var (
+	_ media.Following       = Module{}
+	_ media.WeeklyReleasing = Module{}
+)
 
 // FollowCandidates implements media.Following.
 func (m Module) FollowCandidates(ctx context.Context, follow media.Follow) ([]media.FollowCandidate, error) {
@@ -249,6 +254,8 @@ func (Module) Descriptor() media.Descriptor {
 		},
 		Facets:         facets(),
 		MonitorOptions: monitorChoices,
+		FollowOptions:  followOptions,
+		WeeklyReleases: true,
 		WorkImage:      media.ImagePoster,
 		WantedGrain:    media.WantedParts,
 		AddKinds:       []media.Choice{{Key: AddKindSeries, Label: "Series"}},

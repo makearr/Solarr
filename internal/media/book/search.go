@@ -136,6 +136,11 @@ func (bookSpec) Owned(w wanted) map[int]score.Facts {
 	return works.OwnedOf(w.owned)
 }
 
+// Names implements works.Spec.
+func (bookSpec) Names(w wanted) []string {
+	return slices.Concat([]string{w.title}, w.aliases, w.authors, w.pennames)
+}
+
 // Queries implements works.Spec: Newznab's book search by author and title, then the text releases use.
 func (bookSpec) Queries(w wanted) [][]judge.Query {
 	var tiers [][]judge.Query

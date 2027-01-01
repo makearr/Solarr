@@ -282,6 +282,34 @@ paths:
         "400": { $ref: "#/components/responses/Problem" }
         "401": { $ref: "#/components/responses/Problem" }
 
+  /calendar/releases:
+    get:
+      operationId: listWeekReleases
+      tags: [library]
+      summary: What the library's source lists as on sale in a week, held or not.
+      parameters:
+        - name: category_id
+          in: query
+          required: true
+          schema: { type: integer, format: int64 }
+        - name: date
+          in: query
+          required: true
+          description: Any day of the ISO week asked for, as 2027-01-06.
+          schema: { type: string }
+      responses:
+        "200":
+          description: The week's releases by publisher.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ReleaseWeek" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "429": { $ref: "#/components/responses/Problem" }
+        "502": { $ref: "#/components/responses/Problem" }
+
   /calendar/dates:
     get:
       operationId: listCalendarDates
@@ -3607,7 +3635,7 @@ paths:
     post:
       operationId: testTVProvider
       tags: [settings]
-      summary: Ask one TV metadata provider one cheap question and report what came back. Administrator only.
+      summary: Ask one metadata provider (a series source, or gcd) one cheap question and report what came back. Administrator only.
       parameters:
         - name: id
           in: path
@@ -4917,11 +4945,16 @@ paths:
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
 
-  /alias-lists:
+  /name-lists:
     get:
-      operationId: listAliasLists
+      operationId: listNameLists
       tags: [settings]
-      summary: Every list of other names, with what its last read did. Administrator only.
+      summary: Every alias or block list, with what its last read did. Administrator only.
+      parameters:
+        - name: purpose
+          in: query
+          required: true
+          schema: { type: string, enum: [alias, block] }
       responses:
         "200":
           description: The lists, by name.
@@ -4929,34 +4962,38 @@ paths:
             application/json:
               schema:
                 type: array
-                items: { $ref: "#/components/schemas/AliasList" }
+                items: { $ref: "#/components/schemas/NameList" }
         "401": { $ref: "#/components/responses/Problem" }
         "403": { $ref: "#/components/responses/Problem" }
     post:
-      operationId: addAliasList
+      operationId: addNameList
       tags: [settings]
-      summary: Add a list of other names and read it in the background. Administrator only.
+      summary: Add a list and read it in the background. Administrator only.
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: "#/components/schemas/AliasListWrite" }
+            schema: { $ref: "#/components/schemas/NameListWrite" }
       responses:
         "201":
           description: Added.
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/AliasList" }
+              schema: { $ref: "#/components/schemas/NameList" }
         "400": { $ref: "#/components/responses/Problem" }
         "401": { $ref: "#/components/responses/Problem" }
         "403": { $ref: "#/components/responses/Problem" }
 
-  /alias-lists/export:
+  /name-lists/export:
     get:
-      operationId: exportAliases
+      operationId: exportNameList
       tags: [settings]
-      summary: The other names the library stored itself, as a list file. Administrator only.
+      summary: The entries typed here as a list file; for aliases the names the library stored itself come with them. Administrator only.
       parameters:
+        - name: purpose
+          in: query
+          required: true
+          schema: { type: string, enum: [alias, block] }
         - name: format
           in: query
           schema: { type: string, enum: [json, csv], default: json }
@@ -4969,53 +5006,216 @@ paths:
         "401": { $ref: "#/components/responses/Problem" }
         "403": { $ref: "#/components/responses/Problem" }
 
-  /alias-lists/{id}:
+  /name-lists/import:
+    post:
+      operationId: importNameList
+      tags: [settings]
+      summary: Add a pasted list to the entries typed here. Administrator only.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [purpose, format, text]
+              properties:
+                purpose: { type: string, enum: [alias, block] }
+                format: { type: string, enum: [json, csv] }
+                text: { type: string }
+      responses:
+        "200":
+          description: What was taken.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NameListImport" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+
+  /name-lists/{id}:
     parameters:
       - name: id
         in: path
         required: true
         schema: { type: integer, format: int64 }
     put:
-      operationId: updateAliasList
+      operationId: updateNameList
       tags: [settings]
-      summary: Change a list; one turned off loses its names at once.
+      summary: Change a list; one turned off counts for nothing at once.
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: "#/components/schemas/AliasListWrite" }
+            schema: { $ref: "#/components/schemas/NameListWrite" }
       responses:
         "200":
           description: Updated.
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/AliasList" }
+              schema: { $ref: "#/components/schemas/NameList" }
         "400": { $ref: "#/components/responses/Problem" }
         "401": { $ref: "#/components/responses/Problem" }
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
     delete:
-      operationId: deleteAliasList
+      operationId: deleteNameList
       tags: [settings]
-      summary: Remove a list and only the names it brought.
+      summary: Remove a list and only the entries it brought.
       responses:
         "204": { description: Removed. }
         "401": { $ref: "#/components/responses/Problem" }
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
 
-  /alias-lists/{id}/refresh:
+  /name-lists/{id}/refresh:
     parameters:
       - name: id
         in: path
         required: true
         schema: { type: integer, format: int64 }
     post:
-      operationId: refreshAliasList
+      operationId: refreshNameList
       tags: [settings]
       summary: Read a list now.
       responses:
         "202": { description: The read is queued. }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
+  /alias-entries:
+    get:
+      operationId: listAliasEntries
+      tags: [settings]
+      summary: The names of every alias list as one, a page at a time. Administrator only.
+      parameters:
+        - name: q
+          in: query
+          schema: { type: string }
+        - name: cursor
+          in: query
+          schema: { type: string }
+      responses:
+        "200":
+          description: A page, by alias.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [entries]
+                properties:
+                  entries:
+                    type: array
+                    items: { $ref: "#/components/schemas/AliasEntry" }
+                  next_cursor: { type: string }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+    post:
+      operationId: addAliasEntry
+      tags: [settings]
+      summary: Type a name in. Administrator only.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AliasEntryWrite" }
+      responses:
+        "204": { description: Kept. }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+
+  /alias-entries/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: integer, format: int64 }
+    put:
+      operationId: updateAliasEntry
+      tags: [settings]
+      summary: Change a name typed here.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AliasEntryWrite" }
+      responses:
+        "204": { description: Kept. }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+    delete:
+      operationId: deleteAliasEntry
+      tags: [settings]
+      summary: Remove a name typed here.
+      responses:
+        "204": { description: Removed. }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
+  /block-entries:
+    get:
+      operationId: listBlockEntries
+      tags: [settings]
+      summary: The entries of every block list that is on, as one. Administrator only.
+      parameters:
+        - name: q
+          in: query
+          schema: { type: string }
+      responses:
+        "200":
+          description: The merged entries, by category and value.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/BlockEntry" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+    post:
+      operationId: addBlockEntry
+      tags: [settings]
+      summary: Type a blocked name in, or switch a listed one off. Administrator only.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/BlockEntryWrite" }
+      responses:
+        "204": { description: Kept. }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+
+  /block-entries/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: integer, format: int64 }
+    put:
+      operationId: updateBlockEntry
+      tags: [settings]
+      summary: Change an entry typed here.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/BlockEntryWrite" }
+      responses:
+        "204": { description: Kept. }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+    delete:
+      operationId: deleteBlockEntry
+      tags: [settings]
+      summary: Remove an entry typed here.
+      responses:
+        "204": { description: Removed. }
         "401": { $ref: "#/components/responses/Problem" }
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
@@ -17971,9 +18171,35 @@ components:
         key: { type: string }
         label: { type: string }
 
+    ReleaseWeek:
+      type: object
+      required: [from, to, source, items]
+      properties:
+        from: { type: string }
+        to: { type: string }
+        source: { type: string }
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/ReleasedItem" }
+
+    ReleasedItem:
+      type: object
+      required: [publisher, title, number, date, cover_url, kind, provider, external_id, same_name]
+      properties:
+        publisher: { type: string, description: Empty where the source states none. }
+        title: { type: string }
+        number: { type: string }
+        date: { type: string }
+        cover_url: { type: string }
+        kind: { type: string, description: With provider and external_id, what adding it takes. }
+        provider: { type: string }
+        external_id: { type: string }
+        work_id: { type: integer, format: int64, description: The library's work of that id. }
+        same_name: { type: boolean, description: The library holds a work of this title under another id. }
+
     MediaTypeInfo:
       type: object
-      required: [key, label, genre_tree, ratings, work, part, group, lead_people, organisation, roles, follow_options, facets, monitor_options, search_terms, work_image, wanted_grain, add_kinds, commits_held_imports, pairs_held_imports, duplicates_by_name, video_files, retags_releases, adopts_video_works, file_settings, scan_monitor, searches_library, cover_sources, release_filters, part_coverage, previewable_settings]
+      required: [key, label, genre_tree, ratings, work, part, group, lead_people, organisation, roles, follow_options, facets, monitor_options, search_terms, work_image, wanted_grain, add_kinds, commits_held_imports, pairs_held_imports, duplicates_by_name, video_files, weekly_releases, retags_releases, adopts_video_works, file_settings, scan_monitor, searches_library, cover_sources, release_filters, part_coverage, previewable_settings]
       properties:
         key: { $ref: "#/components/schemas/MediaType" }
         label: { type: string, description: Also the default name of a library of this type. }
@@ -18046,6 +18272,7 @@ components:
           format: double
           description: The least confidence "Commit anyway" places a held unit's best guess at; below it the unit is named with Identify as. 0 takes any.
         duplicates_by_name: { type: boolean, description: "A duplicate is one recording under any work, matched by artist, title and length (music); otherwise two files covering one part." }
+        weekly_releases: { type: boolean, description: "The type's source lists each week's releases (/calendar/releases)." }
         video_files: { type: boolean, description: "The type's files are video, so the similar-videos report applies to its libraries." }
         retags_releases: { type: boolean, description: "An album's files can be moved to another release's numbering and details." }
         adopts_video_works: { type: boolean, description: "A library of the type takes a work of another video type moved into it: the work leaves its type, its files are identified again there, and the move job can move it back." }
@@ -19779,16 +20006,17 @@ components:
         created_at: { type: string, format: date-time }
         applied: { type: integer, format: int64, description: How many matches it changed. }
         applied_at: { type: string, format: date-time }
-    AliasList:
+    NameList:
       type: object
-      required: [id, name, kind, location, format, category_id, enabled, refresh_hours, entries, skipped, problems]
+      required: [id, name, purpose, kind, location, format, category_id, enabled, refresh_hours, entries, skipped, problems]
       properties:
         id: { type: integer, format: int64 }
         name: { type: string }
-        kind: { type: string, enum: [url, file, anidb, imdb, default] }
+        purpose: { type: string, enum: [alias, block] }
+        kind: { type: string, enum: [url, file, anidb, imdb, default, own] }
         location: { type: string }
         format: { type: string, enum: [json, csv] }
-        category_id: { type: integer, format: int64, description: The library the names apply to; 0 is every library. }
+        category_id: { type: integer, format: int64, description: The library the names of an alias list apply to; 0 is every library. }
         enabled: { type: boolean }
         refresh_hours: { type: integer, format: int64 }
         checked_at: { type: string, format: date-time }
@@ -19798,24 +20026,90 @@ components:
         failure: { type: string }
         problems:
           type: array
-          items: { $ref: "#/components/schemas/AliasListProblem" }
-    AliasListProblem:
+          items: { $ref: "#/components/schemas/NameListProblem" }
+    NameListProblem:
       type: object
       required: [line, code]
       properties:
         line: { type: integer }
         code: { type: string }
-    AliasListWrite:
+    NameListWrite:
       type: object
       required: [name, kind]
       properties:
         name: { type: string }
-        kind: { type: string, enum: [url, file, anidb, imdb, default] }
+        purpose: { type: string, enum: [alias, block], default: alias }
+        kind: { type: string, enum: [url, file, anidb, imdb, default, own] }
         location: { type: string }
         format: { type: string, enum: [json, csv] }
         category_id: { type: integer, format: int64 }
         enabled: { type: boolean, description: "Left out, true for an address or a file and false for a published dump, whose licence a person accepts first." }
         refresh_hours: { type: integer, format: int64 }
+    NameListImport:
+      type: object
+      required: [entries, skipped, problems]
+      properties:
+        entries: { type: integer, format: int64 }
+        skipped: { type: integer, format: int64 }
+        failure: { type: string }
+        problems:
+          type: array
+          items: { $ref: "#/components/schemas/NameListProblem" }
+    AliasEntry:
+      type: object
+      required: [type, entity, name, provider, external_id, part, alias, language, kind, lists, own_id]
+      properties:
+        type: { type: string }
+        entity: { type: string }
+        name: { type: string }
+        provider: { type: string }
+        external_id: { type: string }
+        part: { type: string }
+        alias: { type: string }
+        language: { type: string }
+        kind: { type: string }
+        lists: { type: array, items: { type: string }, description: The lists that bring it. }
+        own_id: { type: integer, format: int64, description: The entry typed here; 0 when only other lists bring it. }
+    AliasEntryWrite:
+      type: object
+      required: [type, alias]
+      properties:
+        type: { type: string }
+        entity: { type: string }
+        name: { type: string }
+        provider: { type: string }
+        external_id: { type: string }
+        part: { type: string }
+        alias: { type: string }
+        language: { type: string }
+        kind: { type: string }
+    BlockEntry:
+      type: object
+      required: [type, match, value, name, category, note, source, licence, allow, lists, own_id, "off"]
+      properties:
+        type: { type: string, description: The media type; empty is every one. }
+        match: { type: string, enum: [source, word, group, pattern] }
+        value: { type: string }
+        name: { type: string }
+        category: { type: string, enum: [source, fake, group, version, junk] }
+        note: { type: string }
+        source: { type: string }
+        licence: { type: string }
+        allow: { type: boolean }
+        lists: { type: array, items: { type: string } }
+        own_id: { type: integer, format: int64 }
+        "off": { type: boolean, description: An entry typed here switches it off. }
+    BlockEntryWrite:
+      type: object
+      required: [match, value]
+      properties:
+        type: { type: string }
+        match: { type: string, enum: [source, word, group, pattern] }
+        value: { type: string }
+        name: { type: string }
+        category: { type: string, enum: [source, fake, group, version, junk] }
+        note: { type: string }
+        allow: { type: boolean }
     Webhook:
       type: object
       required: [id, name, enabled, preset, address_hint, has_secret, events, category_ids, include_paths, include_adult, last_error, pending]
@@ -20205,7 +20499,7 @@ components:
       type: object
       required: [id, ok, message, tested_at]
       properties:
-        id: { type: string, enum: [skyhook, tvmaze, tmdb, anilist, tvdb, dnb] }
+        id: { type: string, enum: [skyhook, tvmaze, tmdb, anilist, tvdb, gcd, dnb] }
         ok: { type: boolean }
         message: { type: string }
         tested_at: { type: string, format: date-time }
@@ -21023,6 +21317,7 @@ components:
       type: object
       required: [key, label, many, choices, default]
       properties:
+        subject: { type: string, enum: [person, organisation], description: Only follows of this kind of subject have the option; absent is both. }
         key: { type: string }
         label: { type: string }
         many: { type: boolean, description: Takes a list of choices; otherwise exactly one. }
@@ -21152,6 +21447,10 @@ components:
         country: { type: string }
         logo_url: { type: string }
         monitored: { type: boolean }
+        imprints:
+          type: array
+          items: { type: string }
+          description: A publisher's imprints, as the alias lists name them.
         ids:
           type: object
           additionalProperties: { type: string }

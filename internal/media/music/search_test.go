@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -24,6 +25,8 @@ import (
 	"github.com/makearr/Solarr/internal/db/store"
 	"github.com/makearr/Solarr/internal/db/store/gen/librarydb"
 	"github.com/makearr/Solarr/internal/db/store/storetest"
+	"github.com/makearr/Solarr/internal/identify/listfile"
+	"github.com/makearr/Solarr/internal/identify/model"
 	"github.com/makearr/Solarr/internal/jobs"
 	"github.com/makearr/Solarr/internal/media/music"
 	"github.com/makearr/Solarr/internal/platform/clock"
@@ -1255,4 +1258,50 @@ func mustCategory(t *testing.T, env *searchTestEnv, id int64) settings.Category 
 		t.Fatalf("category %d missing", id)
 	}
 	return category
+}
+
+// blockWord types an entry into the own block list, as the settings page does.
+func blockWord(t *testing.T, cache *settings.Cache, word string) {
+	t.Helper()
+	lists, err := cache.NameLists(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, list := range lists {
+		if list.Purpose == settings.PurposeBlock && list.Kind == settings.NameListOwn {
+			if _, err := cache.SaveBlockEntry(t.Context(), list.ID, 0, listfile.Block{Value: word}); err != nil {
+				t.Fatal(err)
+			}
+			return
+		}
+	}
+	t.Fatal("no own block list")
+}
+
+func TestSearchItem_ABlockedWordIsRefusedUnlessTheTitleSaysIt(t *testing.T) {
+	env := newSearchTestEnv(t)
+	item := env.createSearchableWork(t, "Nosi Zada", "Devokavur", 2001, alwaysAcceptRules)
+	blockWord(t, env.settings, "zzbad")
+	blockWord(t, env.settings, "devokavur")
+	searcher := &fakeIndexerSearcher{responses: func(indexer.SearchRequest) ([]indexer.RawItem, error) {
+		return []indexer.RawItem{rawItem("clean", "Nosi Zada-Devokavur-2001-FLAC-GROUP"), rawItem("listed", "Nosi Zada-Devokavur-2001-ZZBAD-FLAC-GROUP")}, nil
+	}}
+	result, err := env.search().SearchItem(t.Context(), item.ID, []music.IndexerConn{{ID: 1, Impl: "newznab", Client: searcher}}, env.clock.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]string{}
+	for _, decision := range result.Decisions {
+		got[decision.ReleaseCandidate.GUID] = decision.Decision.Outcome
+		var refusals []model.Rejection
+		if err := json.Unmarshal([]byte(decision.Decision.RejectionsJSON), &refusals); err != nil {
+			t.Fatal(err)
+		}
+		for _, refusal := range refusals {
+			got[decision.ReleaseCandidate.GUID] += " " + refusal.Rule + ":" + refusal.Got + ":" + refusal.Wanted
+		}
+	}
+	if want := map[string]string{"clean": "ACCEPT", "listed": "REJECT blocked:zzbad:Own entries"}; !maps.Equal(got, want) {
+		t.Errorf("decisions %v, want %v", got, want)
+	}
 }

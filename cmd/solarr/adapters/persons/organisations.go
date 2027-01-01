@@ -19,6 +19,8 @@ type Organisations struct {
 	Now           func() int64
 	Organisations library.Organisations
 	Works         library.Works
+	// Imprints lists a publisher's imprints; nil shows none.
+	Imprints func(ctx context.Context, publisher string) ([]string, error)
 }
 
 // ListOrganisations maps one page of the one organisations list.
@@ -75,6 +77,15 @@ func (a Organisations) GetOrganisation(ctx context.Context, id int64, visible []
 	}
 	settingsview.SetString(&view.Country, profile.Country)
 	settingsview.SetString(&view.LogoUrl, profile.LogoURL)
+	if profile.Kind == "publisher" && a.Imprints != nil {
+		imprints, err := a.Imprints(ctx, profile.Name)
+		if err != nil {
+			return gen.OrganisationDetail{}, err
+		}
+		if len(imprints) > 0 {
+			view.Imprints = &imprints
+		}
+	}
 	return view, nil
 }
 

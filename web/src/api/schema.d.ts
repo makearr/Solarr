@@ -260,6 +260,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/calendar/releases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What the library's source lists as on sale in a week, held or not. */
+        get: operations["listWeekReleases"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/calendar/dates": {
         parameters: {
             query?: never;
@@ -2784,7 +2801,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Ask one TV metadata provider one cheap question and report what came back. Administrator only. */
+        /** Ask one metadata provider (a series source, or gcd) one cheap question and report what came back. Administrator only. */
         post: operations["testTVProvider"];
         delete?: never;
         options?: never;
@@ -3617,33 +3634,33 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/alias-lists": {
+    "/name-lists": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** Every list of other names, with what its last read did. Administrator only. */
-        get: operations["listAliasLists"];
+        /** Every alias or block list, with what its last read did. Administrator only. */
+        get: operations["listNameLists"];
         put?: never;
-        /** Add a list of other names and read it in the background. Administrator only. */
-        post: operations["addAliasList"];
+        /** Add a list and read it in the background. Administrator only. */
+        post: operations["addNameList"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/alias-lists/export": {
+    "/name-lists/export": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** The other names the library stored itself, as a list file. Administrator only. */
-        get: operations["exportAliases"];
+        /** The entries typed here as a list file; for aliases the names the library stored itself come with them. Administrator only. */
+        get: operations["exportNameList"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3652,7 +3669,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/alias-lists/{id}": {
+    "/name-lists/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add a pasted list to the entries typed here. Administrator only. */
+        post: operations["importNameList"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/name-lists/{id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -3662,17 +3696,17 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Change a list; one turned off loses its names at once. */
-        put: operations["updateAliasList"];
+        /** Change a list; one turned off counts for nothing at once. */
+        put: operations["updateNameList"];
         post?: never;
-        /** Remove a list and only the names it brought. */
-        delete: operations["deleteAliasList"];
+        /** Remove a list and only the entries it brought. */
+        delete: operations["deleteNameList"];
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/alias-lists/{id}/refresh": {
+    "/name-lists/{id}/refresh": {
         parameters: {
             query?: never;
             header?: never;
@@ -3684,8 +3718,84 @@ export interface paths {
         get?: never;
         put?: never;
         /** Read a list now. */
-        post: operations["refreshAliasList"];
+        post: operations["refreshNameList"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/alias-entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The names of every alias list as one, a page at a time. Administrator only. */
+        get: operations["listAliasEntries"];
+        put?: never;
+        /** Type a name in. Administrator only. */
+        post: operations["addAliasEntry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/alias-entries/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Change a name typed here. */
+        put: operations["updateAliasEntry"];
+        post?: never;
+        /** Remove a name typed here. */
+        delete: operations["deleteAliasEntry"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/block-entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The entries of every block list that is on, as one. Administrator only. */
+        get: operations["listBlockEntries"];
+        put?: never;
+        /** Type a blocked name in, or switch a listed one off. Administrator only. */
+        post: operations["addBlockEntry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/block-entries/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Change an entry typed here. */
+        put: operations["updateBlockEntry"];
+        post?: never;
+        /** Remove an entry typed here. */
+        delete: operations["deleteBlockEntry"];
         options?: never;
         head?: never;
         patch?: never;
@@ -13175,6 +13285,31 @@ export interface components {
             key: string;
             label: string;
         };
+        ReleaseWeek: {
+            from: string;
+            to: string;
+            source: string;
+            items: components["schemas"]["ReleasedItem"][];
+        };
+        ReleasedItem: {
+            /** @description Empty where the source states none. */
+            publisher: string;
+            title: string;
+            number: string;
+            date: string;
+            cover_url: string;
+            /** @description With provider and external_id */
+            kind: string;
+            provider: string;
+            external_id: string;
+            /**
+             * Format: int64
+             * @description The library's work of that id.
+             */
+            work_id?: number;
+            /** @description The library holds a work of this title under another id. */
+            same_name: boolean;
+        };
         MediaTypeInfo: {
             key: components["schemas"]["MediaType"];
             /** @description Also the default name of a library of this type. */
@@ -13244,6 +13379,8 @@ export interface components {
             commit_guess_floor?: number;
             /** @description A duplicate is one recording under any work, matched by artist, title and length (music); otherwise two files covering one part. */
             duplicates_by_name: boolean;
+            /** @description The type's source lists each week's releases (/calendar/releases). */
+            weekly_releases: boolean;
             /** @description The type's files are video, so the similar-videos report applies to its libraries. */
             video_files: boolean;
             /** @description An album's files can be moved to another release's numbering and details. */
@@ -14920,18 +15057,20 @@ export interface components {
             /** Format: date-time */
             applied_at?: string;
         };
-        AliasList: {
+        NameList: {
             /** Format: int64 */
             id: number;
             name: string;
             /** @enum {string} */
-            kind: "url" | "file" | "anidb" | "imdb" | "default";
+            purpose: "alias" | "block";
+            /** @enum {string} */
+            kind: "url" | "file" | "anidb" | "imdb" | "default" | "own";
             location: string;
             /** @enum {string} */
             format: "json" | "csv";
             /**
              * Format: int64
-             * @description The library the names apply to; 0 is every library.
+             * @description The library the names of an alias list apply to; 0 is every library.
              */
             category_id: number;
             enabled: boolean;
@@ -14946,16 +15085,21 @@ export interface components {
             /** Format: int64 */
             skipped: number;
             failure?: string;
-            problems: components["schemas"]["AliasListProblem"][];
+            problems: components["schemas"]["NameListProblem"][];
         };
-        AliasListProblem: {
+        NameListProblem: {
             line: number;
             code: string;
         };
-        AliasListWrite: {
+        NameListWrite: {
             name: string;
+            /**
+             * @default alias
+             * @enum {string}
+             */
+            purpose: "alias" | "block";
             /** @enum {string} */
-            kind: "url" | "file" | "anidb" | "imdb" | "default";
+            kind: "url" | "file" | "anidb" | "imdb" | "default" | "own";
             location?: string;
             /** @enum {string} */
             format?: "json" | "csv";
@@ -14965,6 +15109,73 @@ export interface components {
             enabled?: boolean;
             /** Format: int64 */
             refresh_hours?: number;
+        };
+        NameListImport: {
+            /** Format: int64 */
+            entries: number;
+            /** Format: int64 */
+            skipped: number;
+            failure?: string;
+            problems: components["schemas"]["NameListProblem"][];
+        };
+        AliasEntry: {
+            type: string;
+            entity: string;
+            name: string;
+            provider: string;
+            external_id: string;
+            part: string;
+            alias: string;
+            language: string;
+            kind: string;
+            /** @description The lists that bring it. */
+            lists: string[];
+            /**
+             * Format: int64
+             * @description The entry typed here; 0 when only other lists bring it.
+             */
+            own_id: number;
+        };
+        AliasEntryWrite: {
+            type: string;
+            entity?: string;
+            name?: string;
+            provider?: string;
+            external_id?: string;
+            part?: string;
+            alias: string;
+            language?: string;
+            kind?: string;
+        };
+        BlockEntry: {
+            /** @description The media type; empty is every one. */
+            type: string;
+            /** @enum {string} */
+            match: "source" | "word" | "group" | "pattern";
+            value: string;
+            name: string;
+            /** @enum {string} */
+            category: "source" | "fake" | "group" | "version" | "junk";
+            note: string;
+            source: string;
+            licence: string;
+            allow: boolean;
+            lists: string[];
+            /** Format: int64 */
+            own_id: number;
+            /** @description An entry typed here switches it off. */
+            off: boolean;
+        };
+        BlockEntryWrite: {
+            type?: string;
+            /** @enum {string} */
+            match: "source" | "word" | "group" | "pattern";
+            value: string;
+            name?: string;
+            /** @enum {string} */
+            category?: "source" | "fake" | "group" | "version" | "junk";
+            note?: string;
+            allow?: boolean;
         };
         Webhook: {
             /** Format: int64 */
@@ -15357,7 +15568,7 @@ export interface components {
         };
         TVProviderTest: {
             /** @enum {string} */
-            id: "skyhook" | "tvmaze" | "tmdb" | "anilist" | "tvdb" | "dnb";
+            id: "skyhook" | "tvmaze" | "tmdb" | "anilist" | "tvdb" | "gcd" | "dnb";
             ok: boolean;
             message: string;
             /** Format: date-time */
@@ -16146,6 +16357,11 @@ export interface components {
             editable?: boolean;
         };
         FollowOption: {
+            /**
+             * @description Only follows of this kind of subject have the option; absent is both.
+             * @enum {string}
+             */
+            subject?: "person" | "organisation";
             key: string;
             label: string;
             /** @description Takes a list of choices; otherwise exactly one. */
@@ -16266,6 +16482,8 @@ export interface components {
             country?: string;
             logo_url?: string;
             monitored: boolean;
+            /** @description A publisher's imprints, as the alias lists name them. */
+            imprints?: string[];
             ids: {
                 [key: string]: string;
             };
@@ -20099,6 +20317,36 @@ export interface operations {
             };
             400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];
+        };
+    };
+    listWeekReleases: {
+        parameters: {
+            query: {
+                category_id: number;
+                /** @description Any day of the ISO week asked for, as 2027-01-06. */
+                date: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The week's releases by publisher. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReleaseWeek"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            429: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
         };
     };
     listCalendarDates: {
@@ -25966,9 +26214,11 @@ export interface operations {
             404: components["responses"]["Problem"];
         };
     };
-    listAliasLists: {
+    listNameLists: {
         parameters: {
-            query?: never;
+            query: {
+                purpose: "alias" | "block";
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -25981,14 +26231,14 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AliasList"][];
+                    "application/json": components["schemas"]["NameList"][];
                 };
             };
             401: components["responses"]["Problem"];
             403: components["responses"]["Problem"];
         };
     };
-    addAliasList: {
+    addNameList: {
         parameters: {
             query?: never;
             header?: never;
@@ -25997,7 +26247,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["AliasListWrite"];
+                "application/json": components["schemas"]["NameListWrite"];
             };
         };
         responses: {
@@ -26007,7 +26257,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AliasList"];
+                    "application/json": components["schemas"]["NameList"];
                 };
             };
             400: components["responses"]["Problem"];
@@ -26015,9 +26265,10 @@ export interface operations {
             403: components["responses"]["Problem"];
         };
     };
-    exportAliases: {
+    exportNameList: {
         parameters: {
-            query?: {
+            query: {
+                purpose: "alias" | "block";
                 format?: "json" | "csv";
             };
             header?: never;
@@ -26039,7 +26290,39 @@ export interface operations {
             403: components["responses"]["Problem"];
         };
     };
-    updateAliasList: {
+    importNameList: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    purpose: "alias" | "block";
+                    /** @enum {string} */
+                    format: "json" | "csv";
+                    text: string;
+                };
+            };
+        };
+        responses: {
+            /** @description What was taken. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NameListImport"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    updateNameList: {
         parameters: {
             query?: never;
             header?: never;
@@ -26050,7 +26333,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["AliasListWrite"];
+                "application/json": components["schemas"]["NameListWrite"];
             };
         };
         responses: {
@@ -26060,7 +26343,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AliasList"];
+                    "application/json": components["schemas"]["NameList"];
                 };
             };
             400: components["responses"]["Problem"];
@@ -26069,7 +26352,7 @@ export interface operations {
             404: components["responses"]["Problem"];
         };
     };
-    deleteAliasList: {
+    deleteNameList: {
         parameters: {
             query?: never;
             header?: never;
@@ -26092,7 +26375,7 @@ export interface operations {
             404: components["responses"]["Problem"];
         };
     };
-    refreshAliasList: {
+    refreshNameList: {
         parameters: {
             query?: never;
             header?: never;
@@ -26105,6 +26388,210 @@ export interface operations {
         responses: {
             /** @description The read is queued. */
             202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    listAliasEntries: {
+        parameters: {
+            query?: {
+                q?: string;
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page, by alias. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        entries: components["schemas"]["AliasEntry"][];
+                        next_cursor?: string;
+                    };
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    addAliasEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AliasEntryWrite"];
+            };
+        };
+        responses: {
+            /** @description Kept. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    updateAliasEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AliasEntryWrite"];
+            };
+        };
+        responses: {
+            /** @description Kept. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    deleteAliasEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    listBlockEntries: {
+        parameters: {
+            query?: {
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The merged entries, by category and value. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlockEntry"][];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    addBlockEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BlockEntryWrite"];
+            };
+        };
+        responses: {
+            /** @description Kept. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    updateBlockEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BlockEntryWrite"];
+            };
+        };
+        responses: {
+            /** @description Kept. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    deleteBlockEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed. */
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };

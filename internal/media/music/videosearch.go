@@ -108,6 +108,11 @@ func (v videoSpec) Wanted(ctx context.Context, item librarydb.DesiredItem, _ int
 // Owned implements works.Spec.
 func (videoSpec) Owned(w videoWanted) map[int]score.Facts { return works.OwnedOf(w.owned) }
 
+// Names implements works.Spec.
+func (videoSpec) Names(w videoWanted) []string {
+	return append([]string{w.artist, w.title}, w.aliases...)
+}
+
 // Queries implements works.Spec: the artist and the title, with the year first when it is known, then the aliases.
 func (videoSpec) Queries(w videoWanted) [][]judge.Query {
 	artist := releasefacts.CleanQuery(w.artist)

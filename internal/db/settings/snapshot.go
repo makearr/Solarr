@@ -5,6 +5,7 @@ import (
 	"slices"
 	"sync"
 
+	"github.com/makearr/Solarr/internal/identify/blockrules"
 	"github.com/makearr/Solarr/internal/identify/score"
 )
 
@@ -18,6 +19,10 @@ type Snapshot struct {
 	qualityProfiles   []QualityProfile
 	languageProfiles  []LanguageProfile
 	exclusionPatterns []ExclusionPattern
+	// blockEntries are the entries of every block list that is on; blockRules is them compiled, on first use.
+	blockEntries []blockrules.Entry
+	blockOnce    sync.Once
+	blockRules   *blockrules.Set
 	// policy is instance-wide settings by key, read through typed accessors.
 	policy map[string]string
 	// proxyCredentials is the egress proxy's "user:password", opened; set when the snapshot is built.
@@ -374,6 +379,12 @@ func (s *Snapshot) LibraryCategories(categoryID int64) []Category {
 type parsedProfile struct {
 	rules score.Profile
 	err   error
+}
+
+// BlockRules are the block lists as one set, compiled once per snapshot so a change applies to the next judgement.
+func (s *Snapshot) BlockRules() *blockrules.Set {
+	s.blockOnce.Do(func() { s.blockRules = blockrules.Compile(s.blockEntries) })
+	return s.blockRules
 }
 
 // ParsedQualityProfile is the profile's rules parsed once per snapshot, so a settings change drops it with the

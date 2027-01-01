@@ -98,11 +98,11 @@ describe("the settings menu", () => {
   test.each([
     ["normal", ["Media: Libraries, Subtitles, Tags", "Finding: Searching, Discover", "Playback and files: Player", "Application: General, Appearance, Users"]],
     ["advanced", [
-      "Media: Libraries, Learned, Alias lists, Subtitles, Tags", "Finding: Searching, Discover, Rules, Import lists", "Playback and files: Player, Transcoding",
+      "Media: Libraries, Learned, Alias lists, Block lists, Subtitles, Tags", "Finding: Searching, Discover, Rules, Import lists", "Playback and files: Player, Transcoding",
       "Application: General, Appearance, Users, Network, Provider definitions",
     ]],
     ["expert", [
-      "Media: Libraries, Quality, Metadata, Learned, Alias lists, Subtitles, Tags", "Finding: Searching, Discover, Rules, Import lists, Unwanted files",
+      "Media: Libraries, Quality, Metadata, Learned, Alias lists, Block lists, Subtitles, Tags", "Finding: Searching, Discover, Rules, Import lists, Unwanted files",
       "Playback and files: Player, Transcoding, Cache, Disk", "Application: General, Appearance, Users, Network, Provider definitions, Database",
     ]],
   ] as const)("an administrator at the %s level", (tier, expected) => {
