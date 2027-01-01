@@ -293,6 +293,11 @@ func TestImporter_ScreenPathTakesAOneWordStudioOnlyWhereAReleasePutsOne(t *testi
 		"identified by its own library":  {"Harbour - Night Class.mp4", true, ""},
 		"identified, folder and phrase":  {"Harbour/Invented Pictures.mp4", true, ""},
 		"several words anywhere":         {"The Invented Pictures Story.mp4", false, phrase},
+		"several words in a film":        {"The Invented Pictures Story (2001).mkv", false, ""},
+		"several words in an episode":    {"The Team - 1x03 - Invented Pictures.mkv", false, ""},
+		"several words, dated release":   {"Invented Pictures.20.05.14.Night.Class.mp4", false, phrase},
+		"several words, long date":       {"Night Class at Invented Pictures 2020.05.14.mp4", false, phrase},
+		"several words before a dash":    {"Invented Pictures - Night Class (2019).mp4", false, phrase},
 		"identified, marked all the way": {"Night Class XXX.mp4", true, "its name is marked XXX"},
 	} {
 		if got := importer.ScreenPath(t.Context(), tc.path, tc.identified); got != tc.want {

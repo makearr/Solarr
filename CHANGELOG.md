@@ -4,6 +4,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- A film or episode whose title happens to hold a studio's name is no longer suggested for the adult library.
 - A video whose file and folder names say nothing is identified by the title stored inside it.
 - Subtitle scoring treats web download and web rip (and Blu-ray encodes) alike, knows sister release groups, marks down another cut and distrusts a hash match of another source.
 - A name TheXEM gives one season of a series ("Title Sequel - 03") is read as that season's episodes, from the next refresh on.

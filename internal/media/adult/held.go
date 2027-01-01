@@ -3,6 +3,7 @@ package adult
 import (
 	"context"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -70,8 +71,10 @@ func (c *heldCache) claim(ctx context.Context, directory, file string, identifie
 	defer c.mu.Unlock()
 	studio := c.wordStudio(directory, file)
 	key := " " + NameKey(directory+" "+file) + " "
+	// A film's year or an episode's number says the words are a title's, as several ordinary words often are.
+	titled := filmOrEpisode.MatchString(directory + "/" + file)
 	for _, phrase := range c.phrases {
-		if studio == "" && strings.Contains(key, phrase) {
+		if studio == "" && strings.Contains(key, phrase) && (!titled || atReleasePosition(directory, file, strings.TrimSpace(phrase))) {
 			studio = strings.TrimSpace(phrase)
 		}
 	}
@@ -79,6 +82,21 @@ func (c *heldCache) claim(ctx context.Context, directory, file string, identifie
 		return ""
 	}
 	return "it names the studio " + studio + ", held in the adult library"
+}
+
+// filmOrEpisode is a year that starts no date, or an episode's number.
+var filmOrEpisode = regexp.MustCompile(`(?i)(?:^|[^0-9])(?:19|20)\d\d(?:$|[^0-9._ -]|[._ -]+(?:$|\D|\d{3}))|(?:^|[^a-z0-9])(?:s\d{1,2}e\d{1,3}|\d{1,2}x\d{2})(?:[^0-9]|$)`)
+
+// atReleasePosition says a folder is named the studio, or a folder or file name carries it where a release puts one.
+func atReleasePosition(directory, file, studio string) bool {
+	folders := strings.Split(directory, "/")
+	if slices.ContainsFunc(folders, func(folder string) bool { return NameKey(folder) == studio }) {
+		return true
+	}
+	return slices.ContainsFunc(append(folders, file), func(name string) bool {
+		found := releaseStudio.FindStringSubmatch(name)
+		return found != nil && NameKey(found[1]+found[2]) == studio
+	})
 }
 
 // wordStudio is the one-word studio a folder is named exactly, or a folder or file name carries where a release puts one:
