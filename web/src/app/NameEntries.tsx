@@ -136,7 +136,7 @@ function BlockedNames({ search, changed, adding, added }: NamesProps) {
           key={editing === "new" ? "new" : editing.own_ids[0]}
           entry={editing === "new" ? undefined : editing}
           busy={save.isPending}
-          onSave={(body) => save.mutate({ id: editing === "new" ? 0 : editing.own_ids[0], bodies: [body] })}
+          onSave={(body) => save.mutate({ id: editing === "new" ? 0 : (editing.own_ids[0] ?? 0), bodies: [body] })}
           onCancel={close}
         />
       )}
@@ -269,7 +269,7 @@ function AliasNames({ search, changed, adding, added }: NamesProps) {
           key={editing === "new" ? "new" : editing.own_ids[0]}
           entry={editing === "new" ? undefined : editing}
           busy={save.isPending}
-          onSave={(body) => save.mutate({ id: editing === "new" ? 0 : editing.own_ids[0], body })}
+          onSave={(body) => save.mutate({ id: editing === "new" ? 0 : (editing.own_ids[0] ?? 0), body })}
           onCancel={close}
         />
       )}
