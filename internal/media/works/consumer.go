@@ -17,6 +17,7 @@ import (
 	"github.com/makearr/Solarr/internal/importing/inspect"
 	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/internal/platform/fsx"
+	"github.com/makearr/Solarr/internal/platform/httpx"
 	"github.com/makearr/Solarr/internal/scanning/scan"
 )
 
@@ -40,6 +41,8 @@ type scanMatch struct {
 	Claim    *batch.PartClaim
 	Passes   []library.AttemptPass
 	Retry    bool
+	// RetryAt is when the source that stayed silent may be asked again, zero when it did not say.
+	RetryAt time.Time
 }
 
 // fileKind is what a round does with one file.
@@ -452,7 +455,7 @@ func (c Consumer) recordRound(
 	queue := func(i int) {
 		queued = append(queued, library.QueueEntry{
 			MediaObjectID: registered[i].MediaObjectID, RootFolderID: root.ID, RelPath: readable[i].File.RelPath,
-			Candidates: matches[i].Candidates, At: now.Unix(), ProviderUnavailable: matches[i].Retry,
+			Candidates: matches[i].Candidates, At: now.Unix(), ProviderUnavailable: matches[i].Retry, RetryAt: unix(matches[i].RetryAt),
 		})
 	}
 	for i, kind := range kinds {
@@ -825,6 +828,7 @@ func (c Consumer) match(ctx context.Context, root settings.RootFolder, categoryI
 		request.Units[index].Directory = commonDirectory(request.Units[index].Media)
 	}
 	lead := LeadRule(c.config.Profiles, categoryID, nil, batch.MatchRequest{})
+	ctx, heard := batch.Listen(ctx)
 	unitMatches := c.ensureUnits(ctx, request, batch.WeighOtherTypes(ctx, c.config.OtherTypes, lead.On, request, c.config.Matcher.MatchUnits(ctx, request)))
 	matches := make([]scanMatch, len(readable))
 	for i, observed := range readable {
@@ -863,9 +867,21 @@ func (c Consumer) match(ctx context.Context, root settings.RootFolder, categoryI
 		default:
 			match.WorkID, match.Parts, match.Candidates, match.Ignored = unit.WorkID, file.Parts, file.Candidates, file.Ignored
 		}
+		// A source that stayed silent gave the file no real try: it waits and is asked about again.
+		if silence, silent := heard.Silent(request.Units[unitOf[i]]); silent {
+			match.Retry, match.RetryAt = true, silence.Until
+		}
 		matches[i] = match
 	}
 	return matches
+}
+
+// unix is at in seconds, 0 for no time.
+func unix(at time.Time) int64 {
+	if at.IsZero() {
+		return 0
+	}
+	return at.Unix()
 }
 
 // ensureUnits is EnsureMatched with the consumer's own adder and log.
@@ -881,6 +897,7 @@ func EnsureMatched(ctx context.Context, adder batch.WorkAdder, matcher batch.Mat
 		return matches
 	}
 	added := map[model.ExternalID]int64{}
+	silenced := map[model.ExternalID]httpx.Silence{}
 	for index, match := range matches {
 		if match.WorkID != 0 || match.External == nil || match.External.Local() {
 			continue
@@ -889,7 +906,11 @@ func EnsureMatched(ctx context.Context, adder batch.WorkAdder, matcher batch.Mat
 		workID, seen := added[key]
 		if !seen {
 			var err error
-			workID, _, err = adder.EnsureWork(ctx, request.CategoryID, *match.External, "")
+			listening, silences := httpx.Listen(ctx)
+			workID, _, err = adder.EnsureWork(listening, request.CategoryID, *match.External, "")
+			if silence, silent := silences.Longest(); silent && (err != nil || workID == 0) {
+				silenced[key] = silence
+			}
 			if err != nil || workID == 0 {
 				if logger != nil {
 					logger.Warn(mediaType+" scan: could not add the work a folder is", slog.String("external_id", match.External.ExternalID), slog.Any("error", err))
@@ -899,6 +920,9 @@ func EnsureMatched(ctx context.Context, adder batch.WorkAdder, matcher batch.Mat
 			added[key] = workID
 		}
 		if workID == 0 {
+			if silence, silent := silenced[key]; silent {
+				httpx.Tell(batch.Listening(ctx, request.Units[index]), silence)
+			}
 			matches[index].External = nil
 			continue
 		}

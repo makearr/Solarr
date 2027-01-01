@@ -183,3 +183,13 @@ was made, monitored; a back-catalogue follow adds every one (at most 5 a run, 25
 ## Image decoding
 
 Inner comic images are decoded by Go (`image/jpeg`, `image/png`, `image/gif`, `golang.org/x/image/webp`); formats Go lacks (AVIF, JPEG XL) go through the image's ffmpeg, which is already shipped. ImageMagick is deliberately not in the image: it would add roughly 50 MB for nothing ffmpeg and the Go decoders do not cover.
+
+## comics.org's limits
+
+Without an account comics.org answers 30 requests an hour per address for each version of its API, counted apart;
+with one 4000 a day of version 1 and 2000 of version 2. Solarr keeps its own count per version, leaves a person's
+searches the last of each, and keeps answers for 12 hours, so a second file or a rescan asks nothing again. A new
+series costs a search, its series record and one request for every 100 issues.
+
+While neither may be asked, a scanned file waits (no try is counted) and is identified again when the time comics.org
+named has passed; a series whose issues could not all be listed is not added by a scan. Status shows the wait.

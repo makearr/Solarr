@@ -18,6 +18,7 @@ import (
 	"github.com/makearr/Solarr/internal/media"
 	"github.com/makearr/Solarr/internal/metadata/gcd"
 	"github.com/makearr/Solarr/internal/platform/clock"
+	"github.com/makearr/Solarr/internal/platform/httpx"
 	"github.com/makearr/Solarr/internal/platform/parallel"
 )
 
@@ -442,7 +443,16 @@ func (s Service) Add(ctx context.Context, request AddRequest) (AddResult, error)
 	if !monitor.Valid() {
 		return AddResult{}, fmt.Errorf("comic: unknown monitor option %q", monitor)
 	}
-	series, err := s.Fetch(ctx, request.CategoryID, request.IDs, request.Hint)
+	listening, silences := httpx.Listen(ctx)
+	series, err := s.Fetch(listening, request.CategoryID, request.IDs, request.Hint)
+	silence, silent := silences.Longest()
+	if silent {
+		httpx.Tell(ctx, silence)
+		// Nobody waits at a screen for a scan, so it keeps no half a series: its files wait and are asked about again.
+		if err == nil && series.Partial && httpx.PriorityFrom(ctx) > httpx.PriorityUser {
+			return AddResult{}, fmt.Errorf("comic: %w: %s did not list every issue of %q", media.ErrSourceUnavailable, silence.Source, series.Title)
+		}
+	}
 	if errors.Is(err, ErrNoSource) && request.Fallback != nil {
 		series, err = *request.Fallback, nil
 	}
@@ -462,6 +472,12 @@ func (s Service) Add(ctx context.Context, request AddRequest) (AddResult, error)
 	}
 	if monitor == MonitorFuture {
 		if err := s.awaitNewParts(ctx, stored.WorkID); err != nil {
+			return AddResult{}, err
+		}
+	}
+	// A series a person added with half its issues is read again with the next sweeps, not in a month.
+	if series.Partial {
+		if err := s.Series.MarkRefreshAttempt(ctx, now.Add(RetryPartialAfter-settledRefresh), stored.WorkID); err != nil {
 			return AddResult{}, err
 		}
 	}
@@ -532,6 +548,9 @@ func (s Service) Refresh(ctx context.Context, categoryID, workID int64) (Series,
 		if holdsID(provider, failed) {
 			return Series{}, fmt.Errorf("comic %d: refresh skipped, %s did not answer: %w", workID, failed, media.ErrSourceUnavailable)
 		}
+	}
+	if series.Partial {
+		return Series{}, fmt.Errorf("comic %d: refresh skipped, not every issue could be read: %w", workID, media.ErrSourceUnavailable)
 	}
 	monitored, err := s.monitoredNow(ctx, workID)
 	if err != nil {

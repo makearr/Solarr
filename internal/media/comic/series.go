@@ -77,6 +77,8 @@ type Series struct {
 	Sources []string
 	// Failed are the providers that hold the series' id and did not answer.
 	Failed []string
+	// Partial says a source's list of parts could not be read to its end.
+	Partial bool
 }
 
 // Credit is one person's role on a series; Order ranks the lead first.

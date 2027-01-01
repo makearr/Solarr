@@ -187,6 +187,43 @@ func (q *Queries) ListManuallyIdentified(ctx context.Context, mediaObjectIds str
 	return items, nil
 }
 
+const listSourceWaiting = `-- name: ListSourceWaiting :many
+SELECT root_folder_id, rel_path, next_try_at FROM identification_queue
+WHERE tries = 0 AND next_try_at > 0
+ORDER BY next_try_at, media_object_id
+LIMIT 2000
+`
+
+type ListSourceWaitingRow struct {
+	RootFolderID int64
+	RelPath      string
+	NextTryAt    int64
+}
+
+// The queued files waiting for a source that named a time, soonest first.
+func (q *Queries) ListSourceWaiting(ctx context.Context) ([]ListSourceWaitingRow, error) {
+	rows, err := q.db.QueryContext(ctx, listSourceWaiting)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListSourceWaitingRow{}
+	for rows.Next() {
+		var i ListSourceWaitingRow
+		if err := rows.Scan(&i.RootFolderID, &i.RelPath, &i.NextTryAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listUnidentified = `-- name: ListUnidentified :many
 SELECT media_object_id, root_folder_id, rel_path, candidates_json, first_seen_at, last_seen_at, tries, next_try_at, tried_size
 FROM identification_queue
@@ -394,7 +431,7 @@ const upsertUnidentifiedAfterOutage = `-- name: UpsertUnidentifiedAfterOutage :e
 INSERT INTO identification_queue (media_object_id, root_folder_id, rel_path, candidates_json,
                                    first_seen_at, last_seen_at, tries, next_try_at, tried_size)
 SELECT ?1, ?2, ?3,
-       ?4, ?5, ?6, 0, 0,
+       ?4, ?5, ?6, 0, ?7,
        COALESCE((SELECT size_bytes FROM media_object WHERE id = ?1), 0)
 WHERE NOT EXISTS (SELECT 1 FROM not_media nm WHERE nm.media_object_id = ?1)
   AND NOT EXISTS (SELECT 1 FROM work_file wf WHERE wf.media_object_id = ?1
@@ -403,7 +440,8 @@ WHERE NOT EXISTS (SELECT 1 FROM not_media nm WHERE nm.media_object_id = ?1)
 ON CONFLICT (media_object_id) DO UPDATE SET
   root_folder_id = excluded.root_folder_id, rel_path = excluded.rel_path,
   candidates_json = excluded.candidates_json, last_seen_at = excluded.last_seen_at,
-  next_try_at = 0, tried_size = excluded.tried_size
+  tries = CASE WHEN excluded.next_try_at > 0 THEN 0 ELSE identification_queue.tries END,
+  next_try_at = excluded.next_try_at, tried_size = excluded.tried_size
 `
 
 type UpsertUnidentifiedAfterOutageParams struct {
@@ -413,9 +451,11 @@ type UpsertUnidentifiedAfterOutageParams struct {
 	CandidatesJson string
 	FirstSeenAt    int64
 	LastSeenAt     int64
+	NextTryAt      int64
 }
 
-// The same record when a provider outage cut the attempt short: no try is counted and the file stays due.
+// The same record when a provider outage cut the attempt short: no try is counted and the file is due again when the
+// source said, which with no try marks it as waiting for that source.
 func (q *Queries) UpsertUnidentifiedAfterOutage(ctx context.Context, arg UpsertUnidentifiedAfterOutageParams) error {
 	_, err := q.db.ExecContext(ctx, upsertUnidentifiedAfterOutage,
 		arg.MediaObjectID,
@@ -424,6 +464,7 @@ func (q *Queries) UpsertUnidentifiedAfterOutage(ctx context.Context, arg UpsertU
 		arg.CandidatesJson,
 		arg.FirstSeenAt,
 		arg.LastSeenAt,
+		arg.NextTryAt,
 	)
 	return err
 }

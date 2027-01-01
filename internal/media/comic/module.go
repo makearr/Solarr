@@ -39,6 +39,8 @@ const (
 
 // Module is the comic media type as the media registry sees it; a zero value declares the type, the wiring brings its services.
 type Module struct {
+	// Waiting answers how the libraries stand with comics.org; nil leaves the health check out.
+	Waiting func() SourceWait
 	// Identifying is the type's IDENTIFY, the match its import and its library scan share.
 	media.Identifying
 	// Feeds are the recommendation feeds (Discover); nil leaves comics without them.

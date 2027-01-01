@@ -589,7 +589,7 @@ func (a SystemHealth) mediaChecks(snapshot *settings.Snapshot) []apiserver.Healt
 		}
 		libraries := len(snapshot.CategoryIDsOf(string(descriptor.Key)))
 		for _, check := range module.HealthChecks(libraries) {
-			checks = append(checks, apiserver.HealthCheck{ID: check.ID, Severity: check.Severity, Message: check.Message, Link: check.Link})
+			checks = append(checks, apiserver.HealthCheck{ID: check.ID, Severity: check.Severity, Message: check.Message, Link: check.Link, Until: check.Until})
 		}
 	}
 	return checks

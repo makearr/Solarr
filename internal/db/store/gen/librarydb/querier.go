@@ -1451,6 +1451,8 @@ type Querier interface {
 	ListSharedWorks(ctx context.Context, arg ListSharedWorksParams) ([]ListSharedWorksRow, error)
 	// Held units whose match a source did not answer, for the retry sweep; a person's decision leaves QUEUE.
 	ListSilentUnits(ctx context.Context, arg ListSilentUnitsParams) ([]ListSilentUnitsRow, error)
+	// The queued files waiting for a source that named a time, soonest first.
+	ListSourceWaiting(ctx context.Context) ([]ListSourceWaitingRow, error)
 	// Files whose probe predates what the probe now reads of every file (below_version), read once more, and those that kept
 	// a three-letter language before languages_version turned them into two letters.
 	ListStaleProbes(ctx context.Context, arg ListStaleProbesParams) ([]ListStaleProbesRow, error)
@@ -2269,7 +2271,8 @@ type Querier interface {
 	// unverified album (only local ids, D6) does not count: its files still await identification.
 	// Seen again with the same answer for the same bytes, the next automatic try moves out: a day, doubling, up to 30 days.
 	UpsertUnidentified(ctx context.Context, arg UpsertUnidentifiedParams) error
-	// The same record when a provider outage cut the attempt short: no try is counted and the file stays due.
+	// The same record when a provider outage cut the attempt short: no try is counted and the file is due again when the
+	// source said, which with no try marks it as waiting for that source.
 	UpsertUnidentifiedAfterOutage(ctx context.Context, arg UpsertUnidentifiedAfterOutageParams) error
 	// Series (TV works) refresh: provider data written without disturbing what a person set.
 	// A refresh never changes monitoring: monitored is left out of the update.

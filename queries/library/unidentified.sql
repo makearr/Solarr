@@ -28,11 +28,12 @@ ON CONFLICT (media_object_id) DO UPDATE SET
   tried_size = excluded.tried_size;
 
 -- name: UpsertUnidentifiedAfterOutage :exec
--- The same record when a provider outage cut the attempt short: no try is counted and the file stays due.
+-- The same record when a provider outage cut the attempt short: no try is counted and the file is due again when the
+-- source said, which with no try marks it as waiting for that source.
 INSERT INTO identification_queue (media_object_id, root_folder_id, rel_path, candidates_json,
                                    first_seen_at, last_seen_at, tries, next_try_at, tried_size)
 SELECT sqlc.arg(media_object_id), sqlc.arg(root_folder_id), sqlc.arg(rel_path),
-       sqlc.arg(candidates_json), sqlc.arg(first_seen_at), sqlc.arg(last_seen_at), 0, 0,
+       sqlc.arg(candidates_json), sqlc.arg(first_seen_at), sqlc.arg(last_seen_at), 0, sqlc.arg(next_try_at),
        COALESCE((SELECT size_bytes FROM media_object WHERE id = sqlc.arg(media_object_id)), 0)
 WHERE NOT EXISTS (SELECT 1 FROM not_media nm WHERE nm.media_object_id = sqlc.arg(media_object_id))
   AND NOT EXISTS (SELECT 1 FROM work_file wf WHERE wf.media_object_id = sqlc.arg(media_object_id)
@@ -41,7 +42,8 @@ WHERE NOT EXISTS (SELECT 1 FROM not_media nm WHERE nm.media_object_id = sqlc.arg
 ON CONFLICT (media_object_id) DO UPDATE SET
   root_folder_id = excluded.root_folder_id, rel_path = excluded.rel_path,
   candidates_json = excluded.candidates_json, last_seen_at = excluded.last_seen_at,
-  next_try_at = 0, tried_size = excluded.tried_size;
+  tries = CASE WHEN excluded.next_try_at > 0 THEN 0 ELSE identification_queue.tries END,
+  next_try_at = excluded.next_try_at, tried_size = excluded.tried_size;
 
 -- A file that resolves on a later sweep leaves the queue entirely -- there is no
 -- "resolved" state to keep around.
@@ -115,6 +117,13 @@ WHERE root_folder_id = sqlc.arg(root_folder_id) AND next_try_at <= sqlc.arg(due_
                   WHERE f.media_object_id = identification_queue.media_object_id)
 ORDER BY first_seen_at, media_object_id
 LIMIT sqlc.arg(page_size);
+
+-- The queued files waiting for a source that named a time, soonest first.
+-- name: ListSourceWaiting :many
+SELECT root_folder_id, rel_path, next_try_at FROM identification_queue
+WHERE tries = 0 AND next_try_at > 0
+ORDER BY next_try_at, media_object_id
+LIMIT 2000;
 
 -- name: MarkNotMedia :exec
 INSERT INTO not_media (media_object_id, marked_at) VALUES (?, ?)

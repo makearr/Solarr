@@ -138,9 +138,13 @@ func TestVersion2SearchAndIssues(t *testing.T) {
 }
 
 // spend asks version 2 until it says no and counts the answers.
+// page is a page never asked before, which no kept answer covers.
+var page int
+
 func spend(ctx context.Context, c gcd.Client) (answered int) {
 	for range 40 {
-		if _, _, err := c.Issues(ctx, 500, 1); err != nil {
+		page++
+		if _, _, err := c.Issues(ctx, 500, page); err != nil {
 			return answered
 		}
 		answered++
@@ -169,7 +173,7 @@ func TestARefusalClosesVersion2AloneForAsLongAsItAsks(t *testing.T) {
 	c, web, fake := newClient()
 	web.throttled = true
 	ctx, _ := httpx.Listen(person(t.Context()))
-	if _, _, err := c.RankedSeries(ctx, "Night Harbor", 1); err == nil || errors.Is(err, gcd.ErrSpent) {
+	if _, _, err := c.RankedSeries(ctx, "Night Harbor", 1); !errors.Is(err, gcd.ErrSpent) {
 		t.Fatalf("err = %v; want the refusal", err)
 	}
 	web.throttled = false
@@ -203,8 +207,8 @@ func TestAWeeksReleasesAreReadWithTheirPublisherAndBrands(t *testing.T) {
 func TestAnAccountAsksPastTheAnonymousHourlyBudget(t *testing.T) {
 	client, web, _ := newClient("reader:secret")
 	web.password = "secret"
-	for range 40 {
-		if _, _, err := client.RankedSeries(person(t.Context()), "Night Harbor", 1); err != nil {
+	for n := range 40 {
+		if _, _, err := client.RankedSeries(person(t.Context()), "Night Harbor", n+1); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -221,8 +225,8 @@ func TestARefusedAccountFallsBackToAnonymousAndThePingSaysSo(t *testing.T) {
 	}
 	client, web, fake := newClient("reader:wrong")
 	web.password = "secret"
-	for range 2 {
-		if _, _, err := client.RankedSeries(person(t.Context()), "Night Harbor", 1); err != nil {
+	for n := range 2 {
+		if _, _, err := client.RankedSeries(person(t.Context()), "Night Harbor", n+1); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := client.Series(t.Context(), 500); err != nil {
@@ -235,7 +239,36 @@ func TestARefusedAccountFallsBackToAnonymousAndThePingSaysSo(t *testing.T) {
 	}
 	fake.Advance(2 * time.Hour)
 	web.password = "wrong"
-	if _, _, err := client.RankedSeries(person(t.Context()), "Night Harbor", 1); err != nil || web.asked[len(web.asked)-1] != "reader" {
+	if _, _, err := client.RankedSeries(person(t.Context()), "Night Harbor", 3); err != nil || web.asked[len(web.asked)-1] != "reader" {
 		t.Fatalf("not tried again: %v %q", err, web.asked)
+	}
+}
+
+func TestVersion1HasItsOwnBudgetAndSaysWhenItMayBeAskedAgain(t *testing.T) {
+	client, web, fake := newClient()
+	scan, heard := httpx.Listen(t.Context())
+	var err error
+	asked := 0
+	for ; err == nil; asked++ {
+		_, _, err = client.SearchSeries(scan, "Night Harbor", asked+1)
+	}
+	until := fake.Now().Add(time.Hour)
+	silence, silent := heard.Longest()
+	if asked != 19 || !silent || silence != (httpx.Silence{Source: gcd.SourceName, Until: until}) {
+		t.Fatalf("%d asked, silence %+v %v", asked, silence, silent)
+	}
+	// A person still has their share, and version 2 its own count.
+	if _, _, err := client.SearchSeries(person(t.Context()), "Night Harbor", 99); err != nil {
+		t.Errorf("a person's search: %v", err)
+	}
+	if _, _, err := client.RankedSeries(t.Context(), "Night Harbor", 1); err != nil {
+		t.Errorf("version 2: %v", err)
+	}
+	if _, paused := client.Paused(); paused {
+		t.Error("paused although version 2 may still be asked")
+	}
+	before := len(web.paths)
+	if _, _, err := client.SearchSeries(t.Context(), "Night Harbor", 1); err != nil || len(web.paths) != before {
+		t.Errorf("a kept answer asked again: %v", err)
 	}
 }

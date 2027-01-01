@@ -98,18 +98,21 @@ func (p *process) noteProviderRecovered(provider string) {
 	p.recovered[provider] = true
 }
 
-// outageRetryTask asks again about the files a provider outage left waiting, once it is back (live_test 7).
+// outageRetryTask asks again about the files a provider outage left waiting, once it is back (live_test 7) or the time
+// it named has passed.
 func (p *process) outageRetryTask() jobs.Task {
 	return jobs.Task{
-		Key: "identify_after_outage", Name: "Identify files a provider outage left waiting", DefaultCadence: outageRetryScheduleCron,
+		Key: "identify_after_outage", Name: "Identify files a silent provider left waiting", DefaultCadence: outageRetryScheduleCron,
 		Tier: string(settings.TierAdvanced), Category: jobs.CategoryLibrary, Enqueue: p.enqueueOutageRetry,
 	}
 }
 
 func (p *process) enqueueOutageRetry(ctx context.Context) (jobs.EnqueueResult, error) {
+	// A source that named a time is asked again when it has passed.
+	last, err := p.identifySourceDue(ctx)
 	mediaTypes := p.takeRecoveredMediaTypes(p.now())
-	if len(mediaTypes) == 0 {
-		return jobs.EnqueueResult{}, nil
+	if err != nil || len(mediaTypes) == 0 {
+		return last, err
 	}
 	// A provider that was down gave the waiting files no real try, so they are all due again.
 	return p.identifyWaiting(ctx, func(category settings.Category) bool { return slices.Contains(mediaTypes, category.MediaType) }, true)

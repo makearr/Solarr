@@ -976,6 +976,8 @@ type HealthCheck struct {
 	Severity string
 	Message  string
 	Link     string
+	// Until is when a check that clears itself is next tried; nil for one that waits for a person.
+	Until *time.Time
 }
 
 // Healthy is the capability of a media type that can say what its libraries lack: a provider key, a source that is down.

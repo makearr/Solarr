@@ -35,6 +35,8 @@ type QueueEntry struct {
 	At         int64
 	// ProviderUnavailable marks an attempt a provider outage cut short: it is no try and the file stays due.
 	ProviderUnavailable bool
+	// RetryAt is when the silent source may be asked again, 0 when it did not say.
+	RetryAt int64
 }
 
 // Candidate is the queue's narrower suggestion shape: WorkID is always nil (RunChain sets Best only past AmbiguityThreshold) and Evidence belongs to the full page (section 21.3).
@@ -137,7 +139,10 @@ func (u Unidentified) Record(ctx context.Context, entries []QueueEntry) error {
 			upsert := queries.UpsertUnidentified
 			if entry.ProviderUnavailable {
 				upsert = func(ctx context.Context, arg librarydb.UpsertUnidentifiedParams) error {
-					return queries.UpsertUnidentifiedAfterOutage(ctx, librarydb.UpsertUnidentifiedAfterOutageParams(arg))
+					return queries.UpsertUnidentifiedAfterOutage(ctx, librarydb.UpsertUnidentifiedAfterOutageParams{
+						MediaObjectID: arg.MediaObjectID, RootFolderID: arg.RootFolderID, RelPath: arg.RelPath, CandidatesJson: arg.CandidatesJson,
+						FirstSeenAt: arg.FirstSeenAt, LastSeenAt: arg.LastSeenAt, NextTryAt: entry.RetryAt,
+					})
 				}
 			}
 			if err := upsert(ctx, params); err != nil {
@@ -295,6 +300,25 @@ func (u Unidentified) List(ctx context.Context, rootFolderIDs []int64, after pag
 		}
 	}
 	return views, nil
+}
+
+// SourceWaiting is a queued file a source that named a time could not be asked about.
+type SourceWaiting struct {
+	RootFolderID, Until int64
+	RelPath             string
+}
+
+// SourceWaiting lists them, soonest first, at most 2000.
+func (u Unidentified) SourceWaiting(ctx context.Context) ([]SourceWaiting, error) {
+	rows, err := librarydb.New(u.store.Read()).ListSourceWaiting(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("library: files waiting for a source: %w", err)
+	}
+	waiting := make([]SourceWaiting, len(rows))
+	for i, row := range rows {
+		waiting[i] = SourceWaiting{RootFolderID: row.RootFolderID, RelPath: row.RelPath, Until: row.NextTryAt}
+	}
+	return waiting, nil
 }
 
 // ListDue returns one page of a root's queued files whose automatic retry is due at dueBy, oldest-queued first.

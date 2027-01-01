@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/makearr/Solarr/internal/platform/httpx"
 )
@@ -54,10 +55,10 @@ func (c Client) signedIn() string {
 }
 
 // fetch reads one address, as the account where one is named.
-func (c Client) fetch(ctx context.Context, doer Doer, address, account string, into any) error {
+func (c Client) fetch(ctx context.Context, doer Doer, address, account string) ([]byte, error) {
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, address, nil)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if account != "" {
 		user, password, _ := strings.Cut(account, ":")
@@ -65,14 +66,52 @@ func (c Client) fetch(ctx context.Context, doer Doer, address, account string, i
 	}
 	response, err := doer.Do(ctx, request)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	defer func() { _ = response.Body.Close() }()
-	body, err := httpx.ReadLimited(response.Body, maxResponseBytes)
-	if err != nil {
-		return err
+	return httpx.ReadLimited(response.Body, maxResponseBytes)
+}
+
+// ask reads one address of a version within its budget, a kept answer costing nothing; until is set when the budget
+// or comics.org holds the version back.
+func (c Client) ask(ctx context.Context, doer Doer, version int, address string, into any) (until time.Time, err error) {
+	if body, kept := c.budget.recall(address); kept {
+		return time.Time{}, json.Unmarshal(body, into)
 	}
-	return json.Unmarshal(body, into)
+	account := c.signedIn()
+	if until, ok := c.budget.take(ctx, version, account != ""); !ok {
+		return until, ErrSpent
+	}
+	body, err := c.fetch(ctx, doer, address, account)
+	if account != "" && refused(err) {
+		c.budget.turnAway(account)
+		if until, ok := c.budget.take(ctx, version, false); !ok {
+			return until, ErrSpent
+		}
+		body, err = c.fetch(ctx, doer, address, "")
+	}
+	if err != nil {
+		until, _ := c.budget.heed(version, err)
+		var paused *httpx.PausedError
+		if errors.As(err, &paused) {
+			until = paused.Until
+		}
+		return until, err
+	}
+	if err := json.Unmarshal(body, into); err != nil {
+		return time.Time{}, err
+	}
+	c.budget.keep(address, body)
+	return time.Time{}, nil
+}
+
+// Paused answers until when a scan may ask comics.org nothing, false while it may.
+func (c Client) Paused() (time.Time, bool) {
+	account := ""
+	if c.account != nil {
+		account = c.account()
+	}
+	return c.budget.Paused(account)
 }
 
 // refused says comics.org turned the account away.
@@ -130,6 +169,7 @@ type rankedSeriesJSON struct {
 	YearEnded  int    `json:"year_ended"`
 	IssueCount int    `json:"issue_count"`
 	Publisher  struct {
+		ID   int    `json:"id"`
 		Name string `json:"name"`
 	} `json:"publisher"`
 }
@@ -227,44 +267,34 @@ func (s seriesJSON) series() Series {
 	return out
 }
 
-// get reads one address of version 1.
+// get reads one address of version 1. Held back, it is silent until a time, which what listens to ctx is told.
 func (c Client) get(ctx context.Context, path string, query url.Values, into any) error {
 	query.Set("format", "json")
-	account, address := c.signedIn(), c.base+path+"?"+query.Encode()
-	err := c.fetch(ctx, c.http, address, account, into)
-	if account != "" && refused(err) {
-		c.budget.turnAway(account)
-		err = c.fetch(ctx, c.http, address, "", into)
+	until, err := c.ask(ctx, c.http, versionPlain, c.base+path+"?"+query.Encode(), into)
+	if err == nil {
+		return nil
 	}
-	if err != nil {
-		return httpx.ProviderError("gcd", err, ErrNotFound)
+	if !until.IsZero() {
+		err = &httpx.PausedError{Provider: SourceName, Until: until}
+		httpx.Heed(ctx, err)
+		return fmt.Errorf("gcd: %w", err)
 	}
-	return nil
+	return httpx.ProviderError(SourceName, err, ErrNotFound)
 }
 
-// getRanked reads one address of version 2 within the budget. Its failures are not the source's: version 1 answers
-// then, so they are kept from what collects the sources that stayed silent.
+// getRanked reads one address of version 2. Its failures are not the source's: version 1 answers then, so they are
+// kept from what collects the sources that stayed silent.
 func (c Client) getRanked(ctx context.Context, path string, query url.Values, into any) error {
-	account := c.signedIn()
-	if !c.budget.take(ctx, account != "") {
-		return ErrSpent
-	}
 	query.Set("format", "json")
 	quiet, _ := httpx.Listen(ctx)
-	address := c.base + path + "?" + query.Encode()
-	err := c.fetch(quiet, c.ranked, address, account, into)
-	if account != "" && refused(err) {
-		c.budget.turnAway(account)
-		if !c.budget.take(ctx, false) {
-			return ErrSpent
-		}
-		err = c.fetch(quiet, c.ranked, address, "", into)
+	until, err := c.ask(quiet, c.ranked, versionRanked, c.base+path+"?"+query.Encode(), into)
+	if err == nil {
+		return nil
 	}
-	if err != nil {
-		c.budget.heed(err)
-		return httpx.ProviderError("gcd", err, ErrNotFound)
+	if !until.IsZero() {
+		return &SpentError{Until: until}
 	}
-	return nil
+	return httpx.ProviderError(SourceName, err, ErrNotFound)
 }
 
 // ErrRefused means comics.org did not take the account.
@@ -276,11 +306,10 @@ func (c Client) Ping(ctx context.Context) error {
 	if c.account != nil {
 		account = c.account()
 	}
-	if !c.budget.take(ctx, account != "") {
+	if _, ok := c.budget.take(ctx, versionRanked, account != ""); !ok {
 		return ErrSpent
 	}
-	var found struct{}
-	err := c.fetch(ctx, c.ranked, c.base+"v2/publishers/?"+url.Values{"format": {"json"}, "page_size": {"1"}}.Encode(), account, &found)
+	_, err := c.fetch(ctx, c.ranked, c.base+"v2/publishers/?"+url.Values{"format": {"json"}, "page_size": {"1"}}.Encode(), account)
 	if account != "" && refused(err) {
 		c.budget.turnAway(account)
 		return ErrRefused
@@ -379,6 +408,7 @@ func (c Client) RankedSeries(ctx context.Context, name string, page int) (series
 		return nil, false, err
 	}
 	for _, s := range found.Results {
+		c.budget.learn(s.Publisher.ID, s.Publisher.Name)
 		series = append(series, s.series())
 	}
 	return series, found.Next != nil, nil
@@ -394,10 +424,14 @@ func (c Client) Series(ctx context.Context, id int) (Series, error) {
 		return Series{}, ErrNotFound
 	}
 	series := found.series()
-	var publisher publisherJSON
-	// A series without its publisher's name is still the series.
-	if publisherID := idOf(found.PublisherAt); publisherID > 0 && c.get(ctx, "publisher/"+strconv.Itoa(publisherID)+"/", url.Values{}, &publisher) == nil {
-		series.Publisher = publisher.Name
+	publisherID := idOf(found.PublisherAt)
+	if series.Publisher = c.budget.publisher(publisherID); series.Publisher == "" && publisherID > 0 {
+		var publisher publisherJSON
+		// A series without its publisher's name is still the series.
+		if c.get(ctx, publisherPath(publisherID), url.Values{}, &publisher) == nil {
+			series.Publisher = publisher.Name
+			c.budget.learn(publisherID, publisher.Name)
+		}
 	}
 	return series, nil
 }

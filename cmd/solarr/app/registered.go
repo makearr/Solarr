@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"path"
 	"slices"
 	"strconv"
 	"strings"
@@ -1029,6 +1030,37 @@ func (p *process) comicWeekly() *comic.Weekly {
 	return p.searches.weeks
 }
 
+// comicSourceWait is what the comic libraries wait for from comics.org, for the health check.
+func (p *process) comicSourceWait() comic.SourceWait {
+	now := p.now()
+	key := p.providerKey(settings.ComicSourceGCD)
+	wait := comic.SourceWait{Account: key != nil && key() != ""}
+	rows, err := library.NewUnidentified(p.library).SourceWaiting(context.Background())
+	if err != nil {
+		p.logger.Warn("files waiting for a source", slog.Any("error", err))
+		return wait
+	}
+	folders := map[string]bool{}
+	for _, row := range rows {
+		comics := func(id int64) bool {
+			category, found := p.cache.Snapshot().Category(id)
+			return found && category.MediaType == comic.MediaType
+		}
+		if !slices.ContainsFunc(p.cache.Snapshot().CategoriesForRootFolder(row.RootFolderID), comics) {
+			continue
+		}
+		folders[strconv.FormatInt(row.RootFolderID, 10)+"/"+path.Dir(row.RelPath)] = true
+		if until := time.Unix(row.Until, 0); until.After(now) && (wait.Next.IsZero() || until.Before(wait.Next)) {
+			wait.Next = until
+		}
+	}
+	wait.Series = len(folders)
+	if until, paused := p.gcdClient().Paused(); paused && wait.Next.IsZero() {
+		wait.Next = until
+	}
+	return wait
+}
+
 // comicModule wires the comic type: the add and refresh over the providers and the jobs that keep its metadata current.
 func (p *process) comicModule() comic.Module {
 	service := p.comicService()
@@ -1056,6 +1088,7 @@ func (p *process) comicModule() comic.Module {
 	})
 	return comic.Module{
 		Identifying: p.comicMatcher(),
+		Waiting:     p.comicSourceWait,
 		Feeds:       mangafeeds.Feeds{Charts: p.aniListClient(), Kind: comic.AddKindSeries, Provider: comic.ProviderAniListManga, Clock: clock.NewSystem()},
 		Follow:      follow,
 		Weekly:      p.comicWeekly(),

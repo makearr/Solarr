@@ -16,6 +16,8 @@ const (
 	// activeRefresh and settledRefresh: a running series daily, an ended one monthly.
 	activeRefresh  = 24 * time.Hour
 	settledRefresh = 30 * 24 * time.Hour
+	// RetryPartialAfter is when a series whose issues could not all be read is due again.
+	RetryPartialAfter = time.Hour
 	// refreshPerRun bounds one sweep so ComicVine's 200 requests an hour per resource are never exceeded: a series of
 	// many issues costs several requests, and the rest waits for the next run.
 	refreshPerRun = 20

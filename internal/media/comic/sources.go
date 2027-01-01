@@ -193,7 +193,7 @@ func (s Sources) askComicVine(ctx context.Context, series *Series, hint Hint) {
 		issues, more, err := s.ComicVine.Issues(ctx, id, page*comicvine.PageSize)
 		if err != nil {
 			s.warn(settings.ComicSourceComicVine, strconv.Itoa(id), err)
-			series.Failed = append(series.Failed, settings.ComicSourceComicVine)
+			series.Failed, series.Partial = append(series.Failed, settings.ComicSourceComicVine), true
 			return
 		}
 		for _, issue := range issues {
@@ -264,7 +264,7 @@ func (s Sources) askMetron(ctx context.Context, series *Series, hint Hint) {
 		issues, more, err := s.Metron.Issues(ctx, id, page)
 		if err != nil {
 			s.warn(settings.ComicSourceMetron, strconv.Itoa(id), err)
-			series.Failed = append(series.Failed, settings.ComicSourceMetron)
+			series.Failed, series.Partial = append(series.Failed, settings.ComicSourceMetron), true
 			return
 		}
 		for _, issue := range issues {
@@ -330,7 +330,9 @@ func (s Sources) askGCD(ctx context.Context, series *Series, hint Hint) {
 		series.Format = FormatTradePaperbck
 	}
 	if len(series.Parts) == 0 {
-		series.mergeParts(s.gcdIssues(ctx, held, hint.Held))
+		parts, complete := s.gcdIssues(ctx, held, hint.Held)
+		series.mergeParts(parts)
+		series.Partial = series.Partial || !complete
 	}
 }
 
@@ -411,19 +413,28 @@ func readGCDPages(ctx context.Context, name string, stop func(gcd.Series) bool,
 const (
 	// maxGCDIssuePages bounds the bulk pages read of one series per refresh, variants included.
 	maxGCDIssuePages = 20
-	// maxGCDSingleIssues bounds the issues read one request each per refresh; a later refresh reads the ones after them.
-	maxGCDSingleIssues = 60
+	// maxGCDSingleIssues bounds the issues read one request each when the bulk list may not be: comics.org allows 30 an
+	// hour, so more than a few wait for the bulk list.
+	maxGCDSingleIssues = 5
 )
 
-// gcdIssues reads a GCD series' issues, variants left out: in bulk while that may be asked, else one by one those the
-// library does not have yet.
-func (s Sources) gcdIssues(ctx context.Context, series gcd.Series, held map[string]bool) []Part {
-	var parts []Part
+// gcdIssues reads a GCD series' issues, variants left out: in bulk while that may be asked, else the few the library
+// does not have yet one by one. complete is false where some could not be asked for, which is told to who listens.
+func (s Sources) gcdIssues(ctx context.Context, series gcd.Series, held map[string]bool) (parts []Part, complete bool) {
 	for page := 1; page <= maxGCDIssuePages; page++ {
 		issues, more, err := s.GCD.Issues(ctx, series.ID, page)
 		if err != nil {
 			s.warnRanked(strconv.Itoa(series.ID), err)
-			return append(parts, s.gcdSingleIssues(ctx, series.Issues, held, parts)...)
+			singles, complete := s.gcdSingleIssues(ctx, series.Issues, held, parts)
+			var spent *gcd.SpentError
+			switch {
+			case complete:
+			case errors.As(err, &spent):
+				httpx.Tell(ctx, httpx.Silence{Source: gcd.SourceName, Until: spent.Until})
+			default:
+				httpx.Heed(ctx, err)
+			}
+			return append(parts, singles...), complete
 		}
 		for _, issue := range issues {
 			if part, listed := gcdPart(issue); listed {
@@ -434,11 +445,11 @@ func (s Sources) gcdIssues(ctx context.Context, series gcd.Series, held map[stri
 			break
 		}
 	}
-	return parts
+	return parts, true
 }
 
-// gcdSingleIssues reads the issues of refs whose number is neither held nor read already.
-func (s Sources) gcdSingleIssues(ctx context.Context, refs []gcd.IssueRef, held map[string]bool, read []Part) []Part {
+// gcdSingleIssues reads the issues of refs whose number is neither held nor read already, none where they are too many.
+func (s Sources) gcdSingleIssues(ctx context.Context, refs []gcd.IssueRef, held map[string]bool, read []Part) ([]Part, bool) {
 	known := maps.Clone(held)
 	if known == nil {
 		known = map[string]bool{}
@@ -446,30 +457,35 @@ func (s Sources) gcdSingleIssues(ctx context.Context, refs []gcd.IssueRef, held 
 	for _, part := range read {
 		known[part.Ref()] = true
 	}
-	var parts []Part
-	asked := 0
+	var missing []gcd.IssueRef
+	seen := map[string]bool{}
 	for _, ref := range refs {
-		if asked == maxGCDSingleIssues {
-			break
-		}
-		if ref.Number != "" && known[Part{Kind: partKind(ref.Number), Number: ref.Number}.Ref()] {
+		number := Part{Kind: partKind(ref.Number), Number: ref.Number}.Ref()
+		if ref.Number != "" && (known[number] || seen[number]) {
 			continue
 		}
-		asked++
+		seen[number] = true
+		missing = append(missing, ref)
+	}
+	if len(missing) > maxGCDSingleIssues {
+		return nil, false
+	}
+	var parts []Part
+	for _, ref := range missing {
 		issue, err := s.GCD.Issue(ctx, ref.ID)
 		if errors.Is(err, gcd.ErrNotFound) {
 			continue
 		}
 		if err != nil {
 			s.warn(settings.ComicSourceGCD, strconv.Itoa(ref.ID), err)
-			break
+			httpx.Heed(ctx, err)
+			return parts, false
 		}
 		if part, listed := gcdPart(issue); listed {
-			known[part.Ref()] = true
 			parts = append(parts, part)
 		}
 	}
-	return parts
+	return parts, true
 }
 
 // gcdPart is an issue as a part of its series; a variant or one without a number is none.

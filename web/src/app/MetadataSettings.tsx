@@ -1,3 +1,4 @@
+import { healthMessage } from "@/lib/healthMessage";
 import { tr } from "@/lib/i18nRich";
 import { t } from "@/lib/i18n";
 import { SubTabs } from "@/ui/SubTabs";
@@ -177,6 +178,13 @@ export function usePatchMetadataSettings(stored: Settings | undefined) {
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["metadata-settings"] }),
   });
+}
+
+/** Why comics.org is slow just now, and what helps. */
+function ComicsWaiting() {
+  const health = useQuery({ queryKey: ["system-health"], queryFn: () => ok(api.GET("/system/health")) });
+  const waiting = health.data?.find((check) => check.id === "comic_gcd_waiting");
+  return waiting ? <p className="text-xs text-warning">{healthMessage(waiting)}</p> : null;
 }
 
 function useKeySaver(provider: string) {
@@ -467,6 +475,7 @@ function ProviderDetails({
           </ApiKeyForm>
           {gcd.isError && failed}
           <ProviderTest providerKey={providerKey} />
+          <ComicsWaiting />
         </>
       );
     case "skyhook":

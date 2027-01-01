@@ -112,36 +112,29 @@ func TestIssuesWithoutBulkRequestsAreReadOneByOne(t *testing.T) {
 	var asked []int
 	source := Sources{GCD: singly{asked: &asked, bulk: [][]gcd.Issue{{{ID: 1, Number: "1"}}}}}
 	series := gcd.Series{ID: 7, Issues: []gcd.IssueRef{{ID: 11, Number: "1"}, {ID: 2, Number: "2"}, {ID: 3, Number: "3"}, {ID: 13, Number: "3"}, {ID: 98, Number: "5"}, {ID: 4}, {ID: 99, Number: "6"}, {ID: 7, Number: "7"}}}
-	got := source.gcdIssues(t.Context(), series, map[string]bool{"issue:2": true})
+	got, complete := source.gcdIssues(t.Context(), series, map[string]bool{"issue:2": true})
 	var numbers []string
 	for _, part := range got {
 		numbers = append(numbers, part.Number)
 	}
 	// 1 came in bulk, 2 is held, 13 is a variant of 3 and the source stops answering at 99.
-	if !slices.Equal(asked, []int{3, 98, 4, 99}) || !reflect.DeepEqual(numbers, []string{"1", "3", "4"}) {
+	if complete || !slices.Equal(asked, []int{3, 98, 4, 99}) || !reflect.DeepEqual(numbers, []string{"1", "3", "4"}) {
 		t.Errorf("asked %v, parts %q", asked, numbers)
 	}
 }
 
-func TestIssuesReadOneByOneAreBoundedAndALaterReadGoesOn(t *testing.T) {
+func TestMoreIssuesThanAFewWaitForTheBulkList(t *testing.T) {
 	var asked []int
 	series := gcd.Series{ID: 7}
-	held := map[string]bool{}
-	for id := range 100 {
-		series.Issues = append(series.Issues, gcd.IssueRef{ID: 100 + id, Number: "n" + string(rune('A'+id/26)) + string(rune('A'+id%26))})
+	for id := range maxGCDSingleIssues + 1 {
+		series.Issues = append(series.Issues, gcd.IssueRef{ID: 100 + id, Number: string(rune('1' + id))})
 	}
 	source := Sources{GCD: singly{asked: &asked}}
-	source.gcdIssues(t.Context(), series, held)
-	if len(asked) != maxGCDSingleIssues || asked[0] != 100 {
-		t.Fatalf("asked %d issues from %d", len(asked), asked[0])
+	if parts, complete := source.gcdIssues(t.Context(), series, nil); complete || len(parts) != 0 || len(asked) != 0 {
+		t.Fatalf("parts %v, complete %v, asked %v", parts, complete, asked)
 	}
-	for _, ref := range series.Issues[:maxGCDSingleIssues] {
-		held[Part{Kind: partKind(ref.Number), Number: ref.Number}.Ref()] = true
-	}
-	asked = nil
-	source.gcdIssues(t.Context(), series, held)
-	if len(asked) != 40 || asked[0] != 100+maxGCDSingleIssues {
-		t.Errorf("a later read asked %d issues, first %v", len(asked), asked)
+	if _, complete := source.gcdIssues(t.Context(), series, map[string]bool{"issue:1": true}); !complete || len(asked) != maxGCDSingleIssues {
+		t.Errorf("a few: complete %v, asked %v", complete, asked)
 	}
 }
 
