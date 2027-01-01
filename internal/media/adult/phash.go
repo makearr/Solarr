@@ -198,7 +198,7 @@ func phashIdentifications(hits []PhashHit, fileSec int) []model.Identification {
 		confidence := 0.8 - 0.05*float64(hit.Distance)
 		if hit.Distance > PhashLinks && fileSec > 0 && hit.Scene.DurationSec > 0 && !lengthAgrees(hit.Scene.DurationSec, fileSec) {
 			confidence -= lengthDoubt
-			evidence = append(evidence, model.MatchEvidence{Kind: EvidenceLength, Detail: strconv.Itoa(hit.Scene.DurationSec)})
+			evidence = append(evidence, model.MatchEvidence{Kind: model.EvidenceLength, Detail: strconv.Itoa(hit.Scene.DurationSec)})
 		}
 		out = append(out, model.Identification{
 			Strategy:   EvidencePhash,
@@ -213,9 +213,6 @@ func phashIdentifications(hits []PhashHit, fileSec int) []model.Identification {
 
 // EvidencePhash marks a Review candidate found by the file's phash; its detail is the distance in bits.
 const EvidencePhash = "phash"
-
-// EvidenceLength marks a phash candidate whose length differs from the file's; its detail is the scene's seconds.
-const EvidenceLength = "length"
 
 // lengthDoubt is what a differing length takes off a near phash hit.
 const lengthDoubt = 0.2

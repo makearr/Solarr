@@ -16929,6 +16929,8 @@ export interface components {
             studio?: string;
             /** @description The provider's image of the candidate (a poster or cover) */
             picture_url?: string;
+            /** @description A picture match of a scene whose length is not the file's. */
+            length_differs?: boolean;
             confidence: number;
         };
         UnidentifiedFile: {

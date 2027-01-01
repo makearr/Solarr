@@ -17222,6 +17222,9 @@ type UnidentifiedCandidate struct {
 	Date       *string `json:"date,omitempty"`
 	ExternalId *string `json:"external_id,omitempty"`
 
+	// LengthDiffers A picture match of a scene whose length is not the file's.
+	LengthDiffers *bool `json:"length_differs,omitempty"`
+
 	// PictureUrl The provider's image of the candidate (a poster or cover)
 	PictureUrl *string `json:"picture_url,omitempty"`
 
