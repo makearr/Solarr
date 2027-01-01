@@ -59,6 +59,12 @@ Metadata settings. BookBrainz (keyless, books only) is a fourth: works found by 
 annotation a contributor wrote; it has no lookup by id, so the stored work is found again among a title search's hits, and a title
 without an author chooses nothing. Coverage is thin. Not built: Amazon, Douban, Lubimyczytac and Google Scholar (HTML scraping).
 
+## Adding
+
+The add search asks the library's sources in order. A result that is about a book (a summary, study guide, analysis or
+companion, by its title or by a publisher of nothing else) goes below the books unless the query asks for one
+(`match.AboutBook`); none is dropped, and a source that has only such results does not hide the next.
+
 ## Files
 
 The scan (`consumer.go`) and import (`import.go`) read a book from its path (`internal/identify/parsebook`):

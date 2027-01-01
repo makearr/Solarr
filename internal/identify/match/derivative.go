@@ -56,3 +56,31 @@ func namesUnasked(source, found string, list []string) bool {
 		return strings.Contains(named, " "+word+" ") && !strings.Contains(asked, " "+word+" ")
 	})
 }
+
+// aboutTitles name a book made about another one, beyond what a release name must say to be refused.
+var aboutTitles = append([]string{"summary and analysis of", "analysis of", "key takeaways", "companion to", "guide to the novel"}, bookDerivatives...)
+
+// aboutActs publish nothing but summaries and guides.
+var aboutActs = []string{"sparknotes", "cliffsnotes", "supersummary", "instaread", "bookrags", "quickread", "blinkist", "getabstract"}
+
+// aboutPartRe is a part of a title that says the whole is a summary or companion ("Title: A Companion").
+var aboutPartRe = regexp.MustCompile(`(?i)^(?:summary|analysis)\s*[:\x{2013}\x{2014}]|(?:[:(\x{2013}\x{2014}]|\s-)\s*(?:an?\s+|the\s+)?(?:(?:unofficial|complete|essential)\s+)?(?:summary|analysis|companion)\b`)
+
+// AboutBook says a search result is about a book rather than the book: a summary, study guide, analysis or companion
+// the query did not ask for. It orders results, it refuses none.
+func AboutBook(query, title, credit string) bool {
+	if namesUnasked(query, bonusRe.ReplaceAllString(title, " "), aboutTitles) || namesUnasked(query, credit, aboutActs) {
+		return true
+	}
+	words := func(text string) string {
+		return " " + titlekey.Fold(strings.ReplaceAll(text, "_", " "), titlekey.Words) + " "
+	}
+	asked := words(query)
+	for _, said := range []string{"summary", "analysis", "companion"} {
+		if strings.Contains(asked, " "+said+" ") {
+			return false
+		}
+	}
+	// "Lantern Companion" for the query "Lantern"; "The Lady's Companion" is not one for "the lady".
+	return aboutPartRe.MatchString(title) || strings.HasSuffix(words(title), asked+"companion ")
+}

@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/makearr/Solarr/internal/db/library"
+	"github.com/makearr/Solarr/internal/identify/match"
 	"github.com/makearr/Solarr/internal/identify/parsebook"
 	"github.com/makearr/Solarr/internal/media"
 	"github.com/makearr/Solarr/internal/media/works"
@@ -53,12 +54,23 @@ func (s catalogSource) Lookup(ctx context.Context, lookup media.AddLookup) ([]me
 	// The first source that lists the words asked for answers; one with only other books does not hide the next.
 	wanted := foldTitle(title)
 	listed := func(hits []Candidate) bool {
-		return slices.ContainsFunc(hits, func(hit Candidate) bool { return strings.Contains(foldTitle(hit.Title), wanted) })
+		// A source that has only summaries of the book does not hide the next.
+		return slices.ContainsFunc(hits, func(hit Candidate) bool {
+			return strings.Contains(foldTitle(hit.Title), wanted) && !match.AboutBook(query, hit.Title, hit.Author)
+		})
 	}
 	found, err := s.service.SearchUntil(ctx, lookup.CategoryID, title, author, lookup.Limit, listed)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", media.ErrSourceUnavailable, err)
 	}
+	// Summaries, guides and companions go below the books; none is dropped.
+	about := func(hit Candidate) int {
+		if match.AboutBook(query, hit.Title, hit.Author) {
+			return 1
+		}
+		return 0
+	}
+	slices.SortStableFunc(found, func(a, b Candidate) int { return about(a) - about(b) })
 	format := s.service.Format
 	candidates := make([]media.AddCandidate, 0, len(found))
 	seen := map[[2]string]string{}
