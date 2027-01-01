@@ -4,6 +4,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- More audio languages are read from release names (FRA, GER-DE, JPN, KOR, a trailing VFF, Tamil, Telugu, Persian and others), and a list of subtitle languages no longer counts as audio.
 - More quality spellings are read: MBluRay, UHDBD, UHD2BD, UHDBDRip, "[Bluray1080p]", "Hybrid.WEB.DV", "WEB-DL 4k".
 - Many more release groups are read as Sonarr and Radarr read them (QxR, TAoE, YTS, YIFY, groups with accented names), and words such as "bit" or "Rip" are no longer taken for one.
 - Obfuscated release and file names (hashes, "abc.xyz") are no longer read as titles by the film, book and music readers, as the series reader already did; a film file named so takes its folder's name.

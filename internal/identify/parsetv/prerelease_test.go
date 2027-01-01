@@ -1,6 +1,9 @@
 package parsetv
 
-import "testing"
+import (
+	"slices"
+	"testing"
+)
 
 func TestPrereleaseSources(t *testing.T) {
 	for name, want := range map[string]string{
@@ -52,6 +55,22 @@ func TestQualitySpellings(t *testing.T) {
 		got := ParseClaims(name)
 		if got.Source != want.source || got.Resolution != want.lines {
 			t.Errorf("%q: %s %d, want %s %d", name, got.Source, got.Resolution, want.source, want.lines)
+		}
+	}
+}
+
+func TestLanguageCodesBehindTheTitle(t *testing.T) {
+	for name, want := range map[string][]string{
+		"Copper.Lantern.2019.FRA.1080p.WEB-GRP":            {"fr"},
+		"Copper.Lantern.2019.GER-DE.1080p.WEB-GRP":         {"de"},
+		"Copper.Lantern.2019.VOSTFR.VFF":                   {"fr"},
+		"Copper.Lantern.2019.Tamil.Telugu.1080p-GRP":       {"ta", "te"},
+		"Copper.Lantern.2019.JPN.KOR.1080p-GRP":            {"ja", "ko"},
+		"Copper.Lantern.2019.1080p.Eng.Fre.Ger.Ita.Subs-G": nil,
+		"The.Irish.Lantern.GER.Story.2019.1080p.WEB-GRP":   nil,
+	} {
+		if got := ParseLanguages(name); !slices.Equal(got, want) {
+			t.Errorf("%q: %v, want %v", name, got, want)
 		}
 	}
 }
