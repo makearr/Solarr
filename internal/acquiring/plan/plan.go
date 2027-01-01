@@ -28,7 +28,7 @@ type Item struct {
 	SearchCount    int64
 	// AfterFailure caps the backoff at maxBackoffAfterFailure.
 	AfterFailure bool
-	// ArrivedAt is when the album's newest file arrived and RecentImports how many downloads of it were imported
+	// ArrivedAt is when the item's oldest file arrived and RecentImports how many downloads of it were imported
 	// in the upgrade window: the hysteresis of section 9.2.
 	ArrivedAt, RecentImports int64
 	// RSSSeenAt is when an RSS feed first showed a release for the item (ADR-55: new to this library for 48 hours).
@@ -124,8 +124,8 @@ func Decide(item Item, policy Policy, now time.Time) Entry {
 	return entry
 }
 
-// decideUpgrade plans an album below its cutoff: after the file's minimum age, and not while the album has used
-// up its imports for the window.
+// decideUpgrade plans an album below its cutoff: once its oldest file has the minimum age (the judge holds what would
+// replace a younger one), and not while the album has used up its imports for the window.
 func decideUpgrade(item Item, entry Entry, policy Policy, now time.Time) Entry {
 	entry.Class = ClassUpgrade
 	if entry.QueuedSince == 0 {

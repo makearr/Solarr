@@ -35,7 +35,7 @@ type PlanInput struct {
 	QueuedSince                 int64
 	// AfterFailure is set once a download of the item failed.
 	AfterFailure bool
-	// ArrivedAt is when the work's newest file arrived; RecentImports the item's imports since the window began.
+	// ArrivedAt is when the item's oldest file arrived, the first that an upgrade may replace; RecentImports the item's imports since the window began.
 	ArrivedAt, RecentImports int64
 	// RSSSeenAt is when an RSS feed first showed a release decided for this item; zero when none did.
 	RSSSeenAt int64

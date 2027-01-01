@@ -4,6 +4,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- An upgrade is searched once the item's own oldest file is old enough; a new episode or track elsewhere in the same work no longer puts it off.
 - **Automatic searching pauses while every download client is full** (its "Downloads at once"), and says so; RSS and manual searches go on.
 - An adult file named "Series - Title" is recognised when the words before the dash are another name the sources give the studio.
 - A series' original name from TMDB is kept also when TMDB lists it under another title or year, so a search and a scan find it by that name.

@@ -1525,7 +1525,8 @@ SELECT di.id, di.category_id, di.media_ref, di.monitored, di.satisfaction_kind, 
        CAST(COALESCE(h.search_count, 0) AS INTEGER) AS search_count,
        CAST(COALESCE(h.queued_since, 0) AS INTEGER) AS queued_since,
        CAST(COALESCE(h.after_failure, 0) AS INTEGER) AS after_failure,
-       CAST(COALESCE((SELECT a.arrived_at FROM work_arrival a WHERE a.work_id = di.work_id), 0) AS INTEGER) AS arrived_at,
+       CAST(COALESCE((SELECT MIN(f.added_at) FROM desired_item_file f
+                      WHERE f.desired_item_id = di.id AND f.role = 'primary'), 0) AS INTEGER) AS arrived_at,
        CAST((SELECT COUNT(*) FROM acquisition aq WHERE aq.desired_item_id = di.id AND aq.state = 'IMPORTED'
              AND aq.updated_at >= COALESCE(json_extract(CAST(?2 AS TEXT), '$."' || di.category_id || '"'),
                                            ?3)) AS INTEGER) AS recent_imports,

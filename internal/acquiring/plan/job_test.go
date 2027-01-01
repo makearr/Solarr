@@ -2,6 +2,7 @@ package plan_test
 
 import (
 	"context"
+	"database/sql"
 	"fmt"
 	"log/slog"
 	"maps"
@@ -554,5 +555,37 @@ func TestHuntPausesWhileTheDownloadQueuesAreFull(t *testing.T) {
 	run(t, hunt)
 	if len(e.searched) != 3 {
 		t.Fatalf("searched %d in all, want the third once there is room: nothing was put off", len(e.searched))
+	}
+}
+
+// An upgrade waits for the item's own oldest file: neither a newer file beside it nor one elsewhere in the work delays it.
+func TestPlannerHoldsAnUpgradeOnlyUntilTheItemsOldestFileIsOldEnough(t *testing.T) {
+	e := newEnv(t)
+	id := e.upgradable(t, "Up")
+	now := e.clock.Now().Unix()
+	day := int64(24 * 60 * 60)
+	err := e.store.Write(t.Context(), store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
+		for _, statement := range []string{
+			fmt.Sprintf(`INSERT INTO media_object (id, size_bytes, quick_hash, first_seen_at) VALUES (1, 1, 'a', %[1]d), (2, 1, 'b', %[1]d), (3, 1, 'c', %[1]d)`, now),
+			fmt.Sprintf(`INSERT INTO desired_item_file (desired_item_id, media_object_id, role, media_ref, added_at) VALUES (%d, 1, 'primary', 'a', %d), (%d, 2, 'primary', 'b', %d), (%d, 3, 'original', 'a', 1)`, id, now-2*day, id, now, id),
+			fmt.Sprintf(`INSERT INTO work_arrival (work_id, arrived_at) SELECT work_id, %d FROM desired_item WHERE id = %d`, now, id),
+		} {
+			if _, err := tx.ExecContext(ctx, statement); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.planPass(t)
+	entry, found, err := library.NewHunt(e.store).Entry(t.Context(), id)
+	if err != nil || !found {
+		t.Fatalf("entry: %v, found %t", err, found)
+	}
+	// The pass states no minimum age, so the item is due from its oldest primary file on.
+	if entry.EligibleAfter != now-2*day {
+		t.Errorf("eligible after %d, want the oldest file's arrival %d (now %d)", entry.EligibleAfter, now-2*day, now)
 	}
 }
