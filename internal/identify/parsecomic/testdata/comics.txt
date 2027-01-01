@@ -166,3 +166,7 @@ Night Harbor Chapter 006 Game 005 - Red Nails.cbz => series=Night Harbor; ch=6; 
 Night.Harbor.2025.Retail.eBook-GRP => series=Night Harbor 2025 Retail eBook-GRP
 Night Harbor 2077 #01.cbz => series=Night Harbor 2077; issue=1; ext=cbz
 Night Harbor 2099 001.cbz => series=Night Harbor 2099; issue=1; ext=cbz
+Night Harbor 003 (French).cbz => series=Night Harbor; issue=3; lang=fr; ext=cbz
+Night Harbor 003 (2020) (Digital-FR).cbz => series=Night Harbor; year=2020; issue=3; source=digital; lang=fr; ext=cbz
+Night Harbor 003 [ES].cbz => series=Night Harbor; issue=3; lang=es; ext=cbz
+Night Harbor 003 (Digital-HD).cbz => series=Night Harbor; issue=3; source=digital; ext=cbz

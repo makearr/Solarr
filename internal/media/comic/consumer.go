@@ -355,7 +355,7 @@ func embedded(facts Facts) *comicinfo.Info {
 }
 
 func claimOfInfo(info comicinfo.Info) parsecomic.Claim {
-	claim := parsecomic.Claim{Series: info.Series, IssueNumber: info.Number, Publisher: info.Publisher}
+	claim := parsecomic.Claim{Series: info.Series, IssueNumber: info.Number, Publisher: info.Publisher, Format: parsecomic.FormatOf(info.Format)}
 	if info.Manga == "YesAndRightToLeft" || info.MangaFlag {
 		claim.Volume = info.Volume
 	}

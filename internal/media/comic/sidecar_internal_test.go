@@ -3,9 +3,12 @@ package comic
 import (
 	"io"
 	"path"
+	"slices"
 	"testing"
 
+	"github.com/makearr/Solarr/internal/acquiring/indexer"
 	"github.com/makearr/Solarr/internal/identify/comicinfo"
+	"github.com/makearr/Solarr/internal/identify/parsecomic"
 	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/internal/platform/fsx"
 )
@@ -57,5 +60,22 @@ func writeSidecar(t *testing.T, fsys *fsx.Mem, absolute, content string) {
 	}
 	if err := file.Close(); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestComicInfoFormatAndLocalizedNameAreRead(t *testing.T) {
+	info, err := comicinfo.ParseComicInfo([]byte("<ComicInfo><Series>Night Harbor</Series><LocalizedSeries>Nachthafen</LocalizedSeries><Number>1</Number><Format>Annual</Format></ComicInfo>"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if claim := claimOfInfo(info); claim.Format != "annual" {
+		t.Errorf("format = %q", claim.Format)
+	}
+	if ev := EvidenceOf(&info); ev.Localized != "Nachthafen" {
+		t.Errorf("localized = %q", ev.Localized)
+	}
+	facts := ReleaseFacts(parsecomic.Parse("Night Harbor 003 (French)"), indexer.RawItem{}, "")
+	if !slices.Equal(facts.File.AudioLanguages, []string{"fr"}) {
+		t.Errorf("languages = %v", facts.File.AudioLanguages)
 	}
 }

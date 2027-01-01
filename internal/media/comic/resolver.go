@@ -38,6 +38,8 @@ type Evidence struct {
 	// Series and Year are the series the evidence names; Publisher narrows a title shared by several.
 	Series, Publisher string
 	Year              int
+	// Localized is the series' name in another language, as the file's metadata says it.
+	Localized string
 	// SeriesWithYear is the series name read with its year-like last word, when Year came from that word.
 	SeriesWithYear string
 	// Language is the edition the file says it is in (ISO 639-1), from its ComicInfo or its names.
@@ -68,7 +70,7 @@ func EvidenceOf(info *comicinfo.Info, claims ...parsecomic.Claim) Evidence {
 			}
 		}
 		ev.Series, ev.Publisher, ev.Year = info.Series, info.Publisher, firstInt(info.Volume, info.Year)
-		ev.Language = info.Language
+		ev.Language, ev.Localized = info.Language, info.LocalizedSeries
 		if ev.Year < 1900 {
 			ev.Year = info.Year
 		}
@@ -267,6 +269,14 @@ func (r Resolver) Resolve(ctx context.Context, categoryID int64, ev Evidence) (w
 // inLibrary finds the held series whose title or alias is the evidence's, with a year that agrees; two held series of one
 // title and no year to tell them apart are not guessed between.
 func (r Resolver) inLibrary(ctx context.Context, categoryID int64, ev Evidence) (int64, bool) {
+	if ev.Localized != "" && !sameName(ev.Localized, ev.Series) {
+		other := ev
+		other.Series, other.Localized = ev.Localized, ""
+		if id, held := r.inLibrary(ctx, categoryID, other); held {
+			return id, true
+		}
+		ev.Localized = ""
+	}
 	if ev.SeriesWithYear != "" {
 		full := ev
 		full.Series, full.Year, full.SeriesWithYear = ev.SeriesWithYear, 0, ""

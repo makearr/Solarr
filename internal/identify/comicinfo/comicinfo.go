@@ -34,51 +34,55 @@ type Info struct {
 	Volume, Count, Year   int
 	Month, Day            int
 	// StoreDate is MetronInfo's in-store date as printed (YYYY-MM-DD); empty for ComicInfo.
-	StoreDate              string
-	Publisher, Imprint     string
-	Web, Notes, GTIN       string
-	Language               string
-	Manga                  string
-	AgeRating              string
-	PageCount              int
-	StoryArc, StoryArcNo   string
-	SeriesGroup, Summary   string
-	Genre                  string
-	Credits                map[string][]string
-	IDs                    []ID
-	RightToLeft, MangaFlag bool
+	StoreDate          string
+	Publisher, Imprint string
+	Web, Notes, GTIN   string
+	Language           string
+	// Format is "Annual", "TPB" and the like; LocalizedSeries the series' name in another language.
+	Format, LocalizedSeries string
+	Manga                   string
+	AgeRating               string
+	PageCount               int
+	StoryArc, StoryArcNo    string
+	SeriesGroup, Summary    string
+	Genre                   string
+	Credits                 map[string][]string
+	IDs                     []ID
+	RightToLeft, MangaFlag  bool
 }
 
 type comicInfoXML struct {
-	Series         string `xml:"Series"`
-	Number         string `xml:"Number"`
-	Title          string `xml:"Title"`
-	Volume         string `xml:"Volume"`
-	Count          string `xml:"Count"`
-	Year           string `xml:"Year"`
-	Month          string `xml:"Month"`
-	Day            string `xml:"Day"`
-	Publisher      string `xml:"Publisher"`
-	Imprint        string `xml:"Imprint"`
-	Web            string `xml:"Web"`
-	Notes          string `xml:"Notes"`
-	GTIN           string `xml:"GTIN"`
-	LanguageISO    string `xml:"LanguageISO"`
-	Manga          string `xml:"Manga"`
-	AgeRating      string `xml:"AgeRating"`
-	PageCount      string `xml:"PageCount"`
-	StoryArc       string `xml:"StoryArc"`
-	StoryArcNumber string `xml:"StoryArcNumber"`
-	SeriesGroup    string `xml:"SeriesGroup"`
-	Summary        string `xml:"Summary"`
-	Genre          string `xml:"Genre"`
-	Writer         string `xml:"Writer"`
-	Penciller      string `xml:"Penciller"`
-	Inker          string `xml:"Inker"`
-	Colorist       string `xml:"Colorist"`
-	Letterer       string `xml:"Letterer"`
-	CoverArtist    string `xml:"CoverArtist"`
-	Editor         string `xml:"Editor"`
+	Series          string `xml:"Series"`
+	Number          string `xml:"Number"`
+	Title           string `xml:"Title"`
+	Volume          string `xml:"Volume"`
+	Count           string `xml:"Count"`
+	Year            string `xml:"Year"`
+	Month           string `xml:"Month"`
+	Day             string `xml:"Day"`
+	Publisher       string `xml:"Publisher"`
+	Imprint         string `xml:"Imprint"`
+	Web             string `xml:"Web"`
+	Notes           string `xml:"Notes"`
+	GTIN            string `xml:"GTIN"`
+	LanguageISO     string `xml:"LanguageISO"`
+	Format          string `xml:"Format"`
+	LocalizedSeries string `xml:"LocalizedSeries"`
+	Manga           string `xml:"Manga"`
+	AgeRating       string `xml:"AgeRating"`
+	PageCount       string `xml:"PageCount"`
+	StoryArc        string `xml:"StoryArc"`
+	StoryArcNumber  string `xml:"StoryArcNumber"`
+	SeriesGroup     string `xml:"SeriesGroup"`
+	Summary         string `xml:"Summary"`
+	Genre           string `xml:"Genre"`
+	Writer          string `xml:"Writer"`
+	Penciller       string `xml:"Penciller"`
+	Inker           string `xml:"Inker"`
+	Colorist        string `xml:"Colorist"`
+	Letterer        string `xml:"Letterer"`
+	CoverArtist     string `xml:"CoverArtist"`
+	Editor          string `xml:"Editor"`
 }
 
 // maxXMLBytes bounds what one metadata file may hold.
@@ -110,6 +114,7 @@ func ParseComicInfo(data []byte) (Info, error) {
 		Publisher: strings.TrimSpace(x.Publisher), Imprint: strings.TrimSpace(x.Imprint), Web: strings.TrimSpace(x.Web),
 		Notes: strings.TrimSpace(x.Notes), GTIN: strings.TrimSpace(x.GTIN), Language: strings.ToLower(strings.TrimSpace(x.LanguageISO)),
 		Manga: strings.TrimSpace(x.Manga), AgeRating: strings.TrimSpace(x.AgeRating), PageCount: atoi(x.PageCount),
+		Format: strings.TrimSpace(x.Format), LocalizedSeries: strings.TrimSpace(x.LocalizedSeries),
 		StoryArc: strings.TrimSpace(x.StoryArc), StoryArcNo: strings.TrimSpace(x.StoryArcNumber), SeriesGroup: strings.TrimSpace(x.SeriesGroup),
 		Summary: strings.TrimSpace(x.Summary), Genre: strings.TrimSpace(x.Genre),
 	}

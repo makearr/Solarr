@@ -106,7 +106,7 @@ var markerWords = []struct {
 
 var publishers = map[string]string{"marvel": "Marvel", "dc": "DC", "image": "Image", "dark horse": "Dark Horse", "idw": "IDW", "boom": "Boom", "viz": "Viz", "kodansha": "Kodansha", "yen press": "Yen Press", "seven seas": "Seven Seas", "dynamite": "Dynamite", "oni press": "Oni Press"}
 
-var languages = map[string]string{"english": "en", "eng": "en", "en": "en", "japanese": "ja", "jp": "ja", "jpn": "ja", "french": "fr", "german": "de", "spanish": "es", "italian": "it", "korean": "ko", "chinese": "zh", "dutch": "nl"}
+var languages = map[string]string{"english": "en", "eng": "en", "en": "en", "fr": "fr", "de": "de", "es": "es", "it": "it", "pt": "pt", "japanese": "ja", "jp": "ja", "jpn": "ja", "french": "fr", "german": "de", "spanish": "es", "italian": "it", "korean": "ko", "chinese": "zh", "dutch": "nl"}
 
 // Parse reads a file name (with or without directories), a folder name or a release name.
 func Parse(name string) Claim {
@@ -223,6 +223,19 @@ func (c *Claim) takeAffixes(rest string, tailYear *int) string {
 	return rest
 }
 
+// FormatOf is the format a ComicInfo Format word names, "" for an ordinary issue.
+func FormatOf(word string) string {
+	switch low := strings.ToLower(strings.TrimSpace(word)); low {
+	case "annual", "special", "tpb", "hc", "gn", "omnibus":
+		return low
+	case "trade paperback":
+		return "tpb"
+	case "hardcover", "graphic novel", "one-shot", "one shot", "oneshot":
+		return formatKey(low)
+	}
+	return ""
+}
+
 // dotsToSpaces turns the dots of a dotted release name into spaces, keeping a decimal such as "1.5".
 func dotsToSpaces(s string) string {
 	var b strings.Builder
@@ -279,6 +292,10 @@ func (c *Claim) classify(inner string) bool {
 		c.PageSizeHint, _ = strconv.Atoi(pixelPattern.FindStringSubmatch(inner)[1])
 	case strings.HasPrefix(low, "digital"):
 		c.Source = "digital"
+		// "Digital-FR" says the language too.
+		if code := languages[strings.TrimPrefix(low, "digital-")]; code != "" {
+			c.Language = code
+		}
 	case low == "webrip" || low == "web-rip" || low == "web":
 		c.Source = "webrip"
 	case low == "scan" || low == "scans" || low == "scanned":

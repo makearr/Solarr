@@ -38,6 +38,8 @@ A scan reads each archive (cbz, cbr, cb7, cbt, pdf) once: page count, median pag
 1. a ComicVine, Metron, AniList, MyAnimeList or MangaDex series id in the file's own metadata (ids or addresses),
    else the ComicVine volume its folder names in `series.json`, `cvinfo` or a `[cv-123]` tag, where the series there
    is the one the file names;
+   a file's ComicInfo `Format` says annual, special or collected, and `LocalizedSeries` is a second name to find the
+   held series by;
 2. a held series whose title or alias is the name in the file, folder or parent folder, with a year that agrees (within one);
 3. a provider search; one series of that title is added at the 0.90 threshold (a year or publisher that agrees lifts it),
    two series of one title and no year to tell them apart are not guessed between.
@@ -91,7 +93,8 @@ A media type declares choice settings in its descriptor (`FileSettings` with opt
 
 ## Releases
 
-A release is wanted when it names the series (or an alias; a comic's year must agree within one, a manga volume's year is its own edition's) and a wanted part, alone or in a range. A title ending in Complete, Complete Series or Collection counts for every wanted part. A release whose size cannot be its parts (under 1 MiB a part, over 2 GiB for one) is rejected with the rule `implausible-size` and the sizes. Queue and history rows say what a release holds: `#12`, `#1-#6`, `v03`, `c120`, `Complete`.
+A language a release states (`(French)`, `(Digital-FR)`, `GERMAN` in a Usenet name) is judged by the library's language
+profile. A release is wanted when it names the series (or an alias; a comic's year must agree within one, a manga volume's year is its own edition's) and a wanted part, alone or in a range. A title ending in Complete, Complete Series or Collection counts for every wanted part. A release whose size cannot be its parts (under 1 MiB a part, over 2 GiB for one) is rejected with the rule `implausible-size` and the sizes. Queue and history rows say what a release holds: `#12`, `#1-#6`, `v03`, `c120`, `Complete`.
 
 Names are read (`internal/identify/parsecomic`) in the shapes releases and collections use: `Title.008.2025.HYBRID.COMIC.eBook-GRP`, a publisher or reading-order number in front (`Marvel-Title...`, `059 - Title 008`), `No 08`, a story title after a marked or zero-padded number (`Title 003 - Story`), `03 of 06`, ranges with any dash, cover dates (`(Mar 2012)`, `[1984-04-28]`), a run named by its year (`v2019`), `Tome 3` and `T3` as the volume, `Issue`, `Ep.` and `Chp.` words, the volume and chapter words of Japanese, Chinese, Korean, Russian and Thai, and names joined by `_` or `-`. A bare year-like word ending a name is the series' year up to 2039, and is also tried as part of the name where a held or listed series is called so.
 

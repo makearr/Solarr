@@ -12,6 +12,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 - A comic search for one word no source knows (`xmen`) is tried again as Wikidata writes it (`X-Men`).
 - A collected run whose issues are titled "Volume 1", "Book 2" takes files and releases numbered `v01`, `v02`; they matched no issue before.
 - A comics library organised by Mylar or Kapowarr is matched by id: the folder's `series.json`, `cvinfo` or `[cv-123]` tag, and AniList, MyAnimeList and MangaDex addresses in a file's ComicInfo.
+- ComicInfo `Format` (an annual's "Number 1" is no longer issue 1) and `LocalizedSeries` are used; a comic release saying "(French)" or "(Digital-FR)" is judged by the language profile.
 - A series whose name ends in a year-like number ("Title 2077") is no longer read as "Title" of that year, so its releases and files are found.
 - A multiplication sign in a title (`×`) matches the "x" releases write, for every media type.
 - The Import page's "Place all identified" also takes entries matched to something the library already holds, a Best match import offers "Commit all held" once every waiting entry has a library, a matched entry shows its file name under File and its linked title under Item, and files left behind are named without their folders (the full paths on hover).
