@@ -169,7 +169,7 @@ func (b bookSpec) Read(w wanted, raw indexer.RawItem, conn judge.Conn, _ time.Ti
 	if !w.isTheBook(raw.Title) || !b.search.Format.Claims(info) {
 		return works.Release{}, false
 	}
-	return w.refused(w.release(b.search.Format, info, raw, conn), raw), true
+	return w.judged(w.release(b.search.Format, info, raw, conn), info, raw), true
 }
 
 // release is what a release of the book claims to be; one whose title reads as more than the book's ranks behind.
@@ -186,6 +186,20 @@ func (w wanted) release(format Format, info parsebook.Info, raw indexer.RawItem,
 
 // unexplainedShare ranks a release whose title says more than the book's behind one that says just that.
 const unexplainedShare = 0.9
+
+// abridgedCost ranks an abridged reading behind any whole one of the same quality.
+const abridgedCost = -50
+
+// judged adds what only the decision can show: a refusal, or the mark against an abridged reading.
+func (w wanted) judged(release works.Release, info parsebook.Info, raw indexer.RawItem) works.Release {
+	release = w.refused(release, raw)
+	if release.Plausible == nil && info.Abridged && !strings.Contains(strings.ToLower(w.title), "abridged") {
+		release.Plausible = func(decision *model.Decision) {
+			decision.Components = append(decision.Components, model.ScoreComponent{Rule: "abridged", Label: "Abridged", Delta: abridgedCost})
+		}
+	}
+	return release
+}
 
 // leastAudiobookBitrate is far below what any speech encode uses: a release smaller than this is a sample or one part.
 const leastAudiobookBitrate = 12_000
@@ -236,7 +250,7 @@ func (b bookSpec) ReadFuzzy(w wanted, raw indexer.RawItem, conn judge.Conn, _ ti
 		return works.Release{}, "", false
 	}
 	release := w.release(b.search.Format, info, raw, conn)
-	return w.refused(release, raw), "same words written differently: " + name, true
+	return w.judged(release, info, raw), "same words written differently: " + name, true
 }
 
 // WiderNames implements works.FuzzySpec.
@@ -271,6 +285,9 @@ func ReleaseFacts(format Format, info parsebook.Info, raw indexer.RawItem, impl 
 	facts := score.Facts{
 		Release: score.ReleaseFacts{Title: raw.Title, ReleaseGroup: info.ReleaseGroup, Seeders: raw.Seeders, Leechers: raw.Peers, Protocol: judge.ProtocolFor(impl), DownloadVolumeFactor: raw.DownloadVolumeFactor, PeerBytesPerSec: raw.PeerBytesPerSec},
 		File:    score.FileFacts{ReleaseGroup: info.ReleaseGroup, ProperRepack: info.Version > 1, Revision: info.Version},
+	}
+	if info.Language != "" {
+		facts.File.AudioLanguages = []string{info.Language}
 	}
 	for _, claimed := range info.Formats {
 		if slices.Contains(format.Extensions, claimed) {

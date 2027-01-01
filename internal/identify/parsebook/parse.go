@@ -77,6 +77,9 @@ func Parse(name string) (Info, bool) {
 	info := Info{}
 	name = strings.TrimSpace(releasename.Plain(name))
 	info.Language = edition.FromName(name)
+	if info.Language == "" {
+		info.Language = languageOfScene(name)
+	}
 	if extension := strings.ToLower(strings.TrimPrefix(path.Ext(name), ".")); isFormat(extension) {
 		info.Formats = append(info.Formats, extension)
 		name = strings.TrimSuffix(name, path.Ext(name))

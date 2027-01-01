@@ -4,6 +4,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- A book or audiobook release saying its language (`-DE-`, "German") is judged by the language profile, and an abridged reading ranks behind a whole one.
 - An audiobook release far too small for the book's length (a sample or a single part) is listed as refused.
 - A book search also asks for a translated title and one pen name together with the author.
 - Video tracks and video discs of a release are no longer counted as missing tracks of the album.

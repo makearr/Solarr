@@ -1,6 +1,7 @@
 package book
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -52,6 +53,38 @@ func TestRead_RefusesAnAudiobookTooSmallForItsLength(t *testing.T) {
 		}
 		if got := decision.Outcome == model.OutcomeReject; got != want {
 			t.Errorf("size %d: refused %v, want %v", size, got, want)
+		}
+	}
+}
+
+func TestRead_MarksAnAbridgedReadingAndCarriesTheLanguage(t *testing.T) {
+	w := wanted{title: "Ember Roads", authors: []string{"Mara Quell"}}
+	read := func(name string) (float64, []string) {
+		release, ok := bookSpec{Search{Format: Audiobook}}.Read(w, indexer.RawItem{Title: name}, judge.Conn{}, time.Time{})
+		if !ok {
+			t.Fatalf("%q not read", name)
+		}
+		decision := model.Decision{Outcome: model.OutcomeAccept}
+		if release.Plausible != nil {
+			release.Plausible(&decision)
+		}
+		return decision.Score(), release.Facts.File.AudioLanguages
+	}
+	if score, _ := read("Mara Quell - Ember Roads (Abridged) (m4b)"); score >= 0 {
+		t.Errorf("abridged scores %v", score)
+	}
+	if score, _ := read("Mara Quell - Ember Roads (Unabridged) (m4b)"); score != 0 {
+		t.Errorf("unabridged scores %v", score)
+	}
+	for name, want := range map[string]string{
+		"Mara_Quell-Ember_Roads-AUDIOBOOK-WEB-DE-2020-GRP": "de",
+		"Mara.Quell-Ember.Roads-FR-AUDIOBOOK-2020-GRP":     "fr",
+		"Mara Quell - Ember Roads (German) (m4b)":          "de",
+		"Mara Quell - Ember Roads (m4b)":                   "",
+	} {
+		_, languages := read(name)
+		if got := strings.Join(languages, ","); got != want {
+			t.Errorf("%q: languages %q, want %q", name, got, want)
 		}
 	}
 }

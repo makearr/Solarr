@@ -16,6 +16,17 @@ var (
 	sceneTagRe = regexp.MustCompile(`(?i)^(?:audiobook|abook|ebook|retail|web)$`)
 )
 
+// sceneLanguage is a scene name's two-letter language between its separators ("-DE-AUDIOBOOK", "WEB-DE-2020").
+var sceneLanguage = regexp.MustCompile(`[-._](DE|FR|ES|IT|NL|PL)[-._](?i:audiobook|abook|ebook|epub|mobi|web|retail|cd|m4b|mp3|(?:19|20)\d\d)\b|(?i:web|audiobook|abook|ebook)[-._](DE|FR|ES|IT|NL|PL)[-._]`)
+
+// languageOfScene is the language a scene name tags itself with, empty when it does not.
+func languageOfScene(name string) string {
+	if found := sceneLanguage.FindStringSubmatch(name); found != nil {
+		return strings.ToLower(found[1] + found[2])
+	}
+	return ""
+}
+
 // readISBN is the ISBN-13 a name writes, checksum checked, and the words that wrote it.
 func readISBN(name string) (isbn, written string) {
 	for _, found := range isbnWritten.FindAllString(name, -1) {
