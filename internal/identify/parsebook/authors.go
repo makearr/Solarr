@@ -33,7 +33,7 @@ func nameWords(name string) []string {
 	return words
 }
 
-// AuthorKey is what two spellings of one author's name share: "Rowling, J.K.", "J. K. Rowling" and "JK Rowling".
+// AuthorKey is what two spellings of one author's name share: "Marrow, J.K.", "J. K. Marrow" and "JK Marrow".
 func AuthorKey(name string) string {
 	var joined []string
 	initials := false
