@@ -24404,7 +24404,7 @@ components:
 
     Finding:
       type: object
-      required: [id, check, nature, action, fixable, state, path, evidence, created_at]
+      required: [id, check, nature, action, fixable, state, path, evidence, created_at, went_away]
       properties:
         id: { type: integer, format: int64 }
         check: { type: string }
@@ -24419,6 +24419,7 @@ components:
         evidence: { type: array, items: { $ref: "#/components/schemas/FindingFact" } }
         created_at: { type: integer, format: int64 }
         resolved_at: { type: integer, format: int64 }
+        went_away: { type: boolean, description: Closed because a later check no longer saw the problem. }
         asked_at: { type: integer, format: int64, description: When a fix last asked the providers about it. }
         batch_id: { type: string, description: The fix run that closed it; what undo takes. }
 

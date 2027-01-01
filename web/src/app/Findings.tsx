@@ -274,7 +274,7 @@ export function Findings() {
                     <ItemPath workId={finding.work_id} path={finding.path} />
                   </span>
                   <span className="block truncate text-xs text-ink-muted" title={evidence(finding)}>
-                    {[evidence(finding), finding.asked_at ? t("findings.askedAt", { date: new Date(finding.asked_at * 1000).toLocaleDateString() }) : ""].filter(Boolean).join(" · ")}
+                    {[finding.went_away && finding.resolved_at ? t("findings.wentAway", { date: new Date(finding.resolved_at * 1000).toLocaleDateString() }) : "", evidence(finding), finding.asked_at ? t("findings.askedAt", { date: new Date(finding.asked_at * 1000).toLocaleDateString() }) : ""].filter(Boolean).join(" · ")}
                   </span>
                 </span>
                 <span className="max-sm:hidden"><Chip tone={finding.nature === "safe" ? "danger" : finding.nature === "destructive" ? "caution" : "neutral"}>{label(finding.check)}</Chip></span>

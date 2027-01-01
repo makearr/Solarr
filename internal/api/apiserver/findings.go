@@ -21,6 +21,8 @@ type FindingRow struct {
 	Path, BatchID                                              string
 	Evidence                                                   []findings.Fact
 	AskedAt                                                    int64
+	// WentAway is a finding closed because a later check no longer saw the problem.
+	WentAway bool
 }
 
 // FindingQuery narrows a list of findings.
@@ -157,6 +159,7 @@ func (s *Server) ListFindings(w http.ResponseWriter, r *http.Request, params gen
 		if row.ResolvedAt != 0 {
 			item.ResolvedAt = &row.ResolvedAt
 		}
+		item.WentAway = row.WentAway
 		if row.AskedAt != 0 {
 			item.AskedAt = &row.AskedAt
 		}

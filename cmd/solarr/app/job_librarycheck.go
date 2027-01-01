@@ -127,7 +127,7 @@ func (p *process) findingsAPI() apiserver.LibraryFindings {
 func findingRow(one library.Finding) apiserver.FindingRow {
 	return apiserver.FindingRow{
 		ID: one.ID, SubjectID: one.SubjectID, RootFolderID: one.RootFolderID, WorkID: one.WorkID, CreatedAt: one.CreatedAt,
-		ResolvedAt: one.ResolvedAt, Check: one.Check, Kind: one.Kind, State: one.State, Path: one.Label, BatchID: one.BatchID,
+		ResolvedAt: one.ResolvedAt, WentAway: one.State == findings.Fixed && one.Resolution == findings.ResolvedPassed, Check: one.Check, Kind: one.Kind, State: one.State, Path: one.Label, BatchID: one.BatchID,
 		Evidence: one.Evidence, AskedAt: one.AskedAt,
 	}
 }

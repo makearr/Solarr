@@ -1716,6 +1716,7 @@ const catalogue = {
   "findings.kept": "Left alone: {reasons}",
   "findings.asked": "Asked again: {count}.",
   "findings.askedAt": "asked {date}",
+  "findings.wentAway": "Went away by itself on {date}",
   "findings.lost": "Solarr restarted and this run's report is gone. {count} {count?finding|findings} it fixed can be undone.",
   "findings.lostUndo": "Solarr restarted and this undo's report is gone. The list shows where each finding stands.",
   "findings.actionFailed": "That did not work.",

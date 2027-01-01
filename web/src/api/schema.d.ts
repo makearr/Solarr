@@ -19171,6 +19171,8 @@ export interface components {
             created_at: number;
             /** Format: int64 */
             resolved_at?: number;
+            /** @description Closed because a later check no longer saw the problem. */
+            went_away: boolean;
             /**
              * Format: int64
              * @description When a fix last asked the providers about it.

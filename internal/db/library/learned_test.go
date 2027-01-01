@@ -354,3 +354,44 @@ func TestImportSessions_CountsTheUndecidedApart(t *testing.T) {
 	}
 	counts(1, 1)
 }
+
+// A held change the next refresh no longer brings closes its finding, also when the work has lost its files meanwhile.
+func TestPruneParts_AFindingWhoseChangeWentAwayCloses(t *testing.T) {
+	opened, _ := newLibrary(t)
+	ctx := context.Background()
+	exec := func(statements ...string) {
+		t.Helper()
+		for _, statement := range statements {
+			if _, err := opened.WriteDB().ExecContext(ctx, statement); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	exec(
+		`INSERT INTO work (id, media_type, canonical_title, sort_title, added_at, updated_at) VALUES (1, 'tv', 'Harbour', 'Harbour', 0, 0)`,
+		`INSERT INTO media_object (id, size_bytes, quick_hash, first_seen_at) VALUES (1, 1, 'q', 0)`,
+		`INSERT INTO library_path (media_object_id, root_folder_id, rel_path, link_kind, created_at) VALUES (1, 4, 'a.mkv', 'hardlink', 0)`,
+		`INSERT INTO work_file (work_id, media_object_id, first_seen_at) VALUES (1, 1, 0)`,
+		`INSERT INTO work_part (work_id, media_ref) VALUES (1, 's01e01'), (1, 's01e02')`,
+	)
+	series, listed := library.NewSeries(opened), library.NewFindings(opened, clock.NewFake(time.Unix(1_000_000, 0)))
+	of := func(state findings.State) []library.Finding {
+		t.Helper()
+		found, err := listed.List(ctx, library.FindingFilter{State: state, Checks: []findings.Key{findings.PartsLost}, RootFolderIDs: []int64{0, 4}}, 0, 10)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return found
+	}
+	if _, err := series.PruneParts(ctx, 1, map[string]bool{"s01e01": true}, 0.25); !errors.Is(err, library.ErrPruneTooLarge) {
+		t.Fatalf("a large loss = %v", err)
+	}
+	exec(`DELETE FROM work_file`)
+	if _, err := series.PruneParts(ctx, 1, map[string]bool{"s01e01": true, "s01e02": true}, 0.25); err != nil {
+		t.Fatal(err)
+	}
+	fixed := of(findings.Fixed)
+	if len(of(findings.Open)) != 0 || len(fixed) != 1 || fixed[0].Resolution != findings.ResolvedPassed || fixed[0].ResolvedAt == 0 {
+		t.Errorf("open %v, fixed %+v; want it closed as gone by itself", of(findings.Open), fixed)
+	}
+}

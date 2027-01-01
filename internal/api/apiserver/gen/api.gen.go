@@ -10239,7 +10239,10 @@ type Finding struct {
 	Path       string       `json:"path"`
 	ResolvedAt *int64       `json:"resolved_at,omitempty"`
 	State      FindingState `json:"state"`
-	WorkId     *int64       `json:"work_id,omitempty"`
+
+	// WentAway Closed because a later check no longer saw the problem.
+	WentAway bool   `json:"went_away"`
+	WorkId   *int64 `json:"work_id,omitempty"`
 }
 
 // FindingAction What a fix of it does.

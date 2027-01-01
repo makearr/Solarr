@@ -17,11 +17,15 @@ import (
 const lostListed = 20
 
 // observeChange raises, refreshes or closes the finding of a change to a work with files, and says whether the change
-// waits for a person. A work with no file has no root to show it under and nothing of the person's to lose.
+// waits for a person. A work with no file has no root to show a new one under and nothing of the person's to lose.
 func observeChange(ctx context.Context, queries *librarydb.Queries, now int64, check findings.Key, workID int64, label string, failing bool, evidence []findings.Fact) (bool, error) {
 	root, err := queries.AnomalyWorkRoot(ctx, workID)
 	if errors.Is(err, sql.ErrNoRows) {
-		return false, nil
+		// A change that went away still closes what was raised while the work had files.
+		if failing {
+			return false, nil
+		}
+		err = nil
 	}
 	if err != nil {
 		return false, fmt.Errorf("library: root of work %d: %w", workID, err)
