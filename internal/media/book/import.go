@@ -96,8 +96,12 @@ func NewImporter(config ImporterConfig) Importer {
 		config.Matcher.episodes = &resolvedEpisodes{}
 	}
 	units := placing{config: config}
+	var names works.NameSplit
+	if !config.Resolver.Service.Format.ByFolder {
+		names.Read = nameReading
+	}
 	return Importer{works.NewImporter(works.ImporterConfig{
-		MediaType: "book", Noun: "book", Matcher: config.Matcher, Adder: config.Matcher.Resolver, Units: units,
+		MediaType: "book", Noun: "book", Matcher: config.Matcher, Adder: config.Matcher.Resolver, Units: units, Names: names, FS: config.FS,
 		Acquisitions: config.Acquisitions, Desired: config.Desired, Identity: config.Identity, Logger: config.Logger, AfterPlacing: config.AfterPlacing,
 	}), units}
 }
@@ -400,4 +404,14 @@ func showOfPlacements(placements []EpisodePlacement) int64 {
 		}
 	}
 	return 0
+}
+
+// nameReading is the book an ebook's name says: only a name with an author and a title stands for one, so a copy in
+// another format named by its title alone splits nothing off.
+func nameReading(name string) (works.NameReading, bool) {
+	info, ok := parsebook.Parse(name)
+	if !ok || info.Title == "" || info.Author == "" {
+		return works.NameReading{}, false
+	}
+	return works.NameReading{Title: info.Title}, true
 }

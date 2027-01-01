@@ -607,6 +607,11 @@ type TagEvidence interface {
 	InspectTags(ctx context.Context, root string, relPaths []string) (inspect.TagGrouper, error)
 }
 
+// NameEvidence is an Importer whose unit is one work: a folder whose files' names say two is walked as two.
+type NameEvidence interface {
+	InspectNames(root string) inspect.TagGrouper
+}
+
 // BookFiles is an Importer whose walk counts ebook files as media: a book library's.
 type BookFiles interface {
 	TakesBookFiles() bool

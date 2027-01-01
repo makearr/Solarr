@@ -155,3 +155,11 @@ them says who is in the file rather than which scene it is, and decides nothing.
 a number past every season's length. Otherwise (`media/tv/bare.go`) a single season takes it; the unit's other names,
 or the download's folder, may give the season; else the files' lengths, when only one season holding all the numbers
 agrees; else it waits in Review with each season as a choice.
+
+## Two works in one folder
+
+For a type whose unit is one work (films, scenes, ebooks) the importer gives the inspect step a grouper that reads each
+file's name (`media/works/splitnames.go`). Two readings are two units when their year or day differs, or their titles
+are not one continuing the other. A name without a year (ebooks: without an author) stands for no work, and neither
+does a video under 0.3 of the largest file: such files stay with the largest. Files named after another unit's media
+(its subtitles) leave a unit. A Best match import without a library does not split.

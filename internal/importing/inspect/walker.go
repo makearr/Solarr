@@ -231,7 +231,7 @@ func (w *walkerRun) visit(ctx context.Context, relative string, asDisc bool) (cl
 		return clusterFiles{}, err
 	}
 	for i := range units {
-		units[i].Other = ownOther
+		units[i].Other = otherOf(units, i, ownOther)
 	}
 	return w.emitUnits(ctx, append(units, looseUnits(relative, looseVideos)...), relative, shouldEmit)
 }

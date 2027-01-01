@@ -56,6 +56,7 @@ type placing struct {
 func NewImporter(config ImporterConfig) Importer {
 	return Importer{files: config.FS, fingerprints: config.Resolver.Service, held: newHeldCache(config.Held, config.Clock), Importer: works.NewImporter(works.ImporterConfig{
 		MediaType: MediaType, Noun: "scene", Matcher: config.Matcher, Adder: config.Matcher.Resolver, Units: placing{config: config},
+		Names: works.NameSplit{Read: nameReading, Share: featureShare}, FS: config.FS,
 		Acquisitions: config.Acquisitions, Desired: config.Desired, Identity: config.Identity, Logger: config.Logger, AfterPlacing: config.AfterPlacing,
 	})}
 }
@@ -151,4 +152,16 @@ func newHeldCache(source HeldNames, cl clock.Clock) *heldCache {
 		return nil
 	}
 	return &heldCache{source: source, clock: cl}
+}
+
+// featureShare keeps a scene's clips and extras with it.
+const featureShare = 0.3
+
+// nameReading is the scene a file's name says: without a day it may be an extra and stands for none.
+func nameReading(name string) (works.NameReading, bool) {
+	info, ok := parseadult.ParsePath(name)
+	if !ok || info.Title == "" || info.Date == "" {
+		return works.NameReading{}, false
+	}
+	return works.NameReading{Title: info.Title, Stamp: info.Date}, true
 }

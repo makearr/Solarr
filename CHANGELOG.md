@@ -4,6 +4,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- A download folder holding two different films, scenes or ebooks is imported as two: it is no longer taken for whichever file is largest. Samples, extras, disc parts and other editions stay together.
 - A file named by a bare number ("07.mkv") outside a season folder is no longer assumed to be episode 7 across all seasons of a series that has several and is not anime: the other files beside it or its length pick the season, else it waits in Review with the choices.
 - A music download whose files carry no track numbers, titles or artist is read with the folder's .cue sheet or .m3u playlist.
 - "Title 13 - 041" is read as episode 41 of "Title 13", no longer as episodes 13 to 41.

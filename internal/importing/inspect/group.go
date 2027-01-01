@@ -3,6 +3,7 @@ package inspect
 import (
 	"path"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -176,4 +177,22 @@ func splitByTrackContinuity(files []File) (groups [][]File, signals [][]Signal, 
 		signals = append(signals, []Signal{{Kind: SignalTrackContinuity}})
 	}
 	return groups, signals, true
+}
+
+// otherOf is the folder's other files a unit keeps: after a split by name, not those named after another unit's media.
+func otherOf(units []Unit, index int, others []File) []File {
+	if !slices.ContainsFunc(units[index].Evidence.Signals, func(signal Signal) bool { return signal.Kind == SignalNameReading }) {
+		return others
+	}
+	return slices.DeleteFunc(slices.Clone(others), func(other File) bool {
+		for at, unit := range units {
+			for _, media := range unit.Media {
+				stem := strings.TrimSuffix(path.Base(media.RelPath), path.Ext(media.RelPath))
+				if at != index && strings.HasPrefix(path.Base(other.RelPath), stem+".") {
+					return true
+				}
+			}
+		}
+		return false
+	})
 }

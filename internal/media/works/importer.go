@@ -15,6 +15,7 @@ import (
 	"github.com/makearr/Solarr/internal/importing/batch"
 	"github.com/makearr/Solarr/internal/importing/inspect"
 	"github.com/makearr/Solarr/internal/media"
+	"github.com/makearr/Solarr/internal/platform/fsx"
 )
 
 // UnitPlacer is a media type's part of an import that places one work per download: which one a person named, and how
@@ -50,6 +51,9 @@ type ImporterConfig struct {
 	// Adder is ENSURE for a work the match names by provider id and the library does not hold yet.
 	Adder batch.WorkAdder
 	Units UnitPlacer
+	// Names splits a folder holding two works, read from FS; the zero value keeps every folder whole.
+	Names NameSplit
+	FS    fsx.FS
 	// Recall leaves out of an import the files a person took off a work; the zero value leaves out none.
 	Recall       batch.Recall
 	Acquisitions batch.AcquisitionSource
@@ -79,6 +83,7 @@ func NewImporter(config ImporterConfig) Importer {
 var (
 	_ batch.Importer      = Importer{}
 	_ batch.HeldCommitter = Importer{}
+	_ batch.NameEvidence  = Importer{}
 )
 
 // MatchUnits implements batch.Matcher: the type's own.

@@ -14,6 +14,8 @@ const (
 	SignalDiscStructure SignalKind = "disc_structure"
 	// SignalNamedRelease keeps a folder whole because the media type's metadata confirms the release its name names; Detail is that release's id.
 	SignalNamedRelease SignalKind = "named_release"
+	// SignalNameReading splits a folder whose files' names say different works; Detail is the reading.
+	SignalNameReading SignalKind = "name_reading"
 )
 
 // Signal is one piece of evidence that shaped a unit's boundary.

@@ -1243,6 +1243,12 @@ func (j *Job) walkOptions(root string, payload Payload) inspect.WalkOptions {
 			return tagged.InspectTags(ctx, root, relPaths)
 		}
 	}
+	// A Best match walk takes no type's word for which names are two works.
+	if importer, _ := j.importerFor(payload.CategoryID); options.TagsFor == nil && (!payload.BestMatch || payload.CategoryID != nil) {
+		if named, ok := importer.(importbatch.NameEvidence); ok {
+			options.Tags = named.InspectNames(root)
+		}
+	}
 	options.Only = onlyThese(payload.Only)
 	return options
 }

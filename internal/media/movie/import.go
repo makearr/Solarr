@@ -48,6 +48,7 @@ type placing struct {
 func NewImporter(config ImporterConfig) Importer {
 	return Importer{works.NewImporter(works.ImporterConfig{
 		MediaType: MediaType, Noun: "film", Matcher: config.Matcher, Adder: config.Matcher.Resolver, Units: placing{config: config},
+		Names: works.NameSplit{Read: nameReading, Share: featureShare}, FS: config.FS,
 		Acquisitions: config.Acquisitions, Desired: config.Desired, Identity: config.Identity, Logger: config.Logger, AfterPlacing: config.AfterPlacing,
 	})}
 }
@@ -170,4 +171,16 @@ func (Importer) ReleaseFactsOf(title string) (batch.ReleaseFacts, bool) {
 		return batch.ReleaseFacts{}, false
 	}
 	return batch.ReleaseFacts{Source: releasefacts.Source(info.Claims), Group: info.ReleaseGroup, Revision: max(info.Claims.Version, 1)}, true
+}
+
+// featureShare keeps a film's extras and clips with it: a second film is not a tenth of the first.
+const featureShare = 0.3
+
+// nameReading is the film a file's name says: a name without a year may be an extra and stands for none.
+func nameReading(name string) (works.NameReading, bool) {
+	info, ok := parsemovie.Parse(name)
+	if !ok || info.Title == "" || info.Year == 0 {
+		return works.NameReading{}, false
+	}
+	return works.NameReading{Title: info.Title, Stamp: strconv.Itoa(info.Year)}, true
 }
