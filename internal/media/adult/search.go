@@ -58,7 +58,9 @@ type wanted struct {
 	studio     string
 	date       string
 	performers []string
-	runtimeMs  int64
+	// code is the scene's own number at its site ("ABC-123"), "" when it has none.
+	code      string
+	runtimeMs int64
 	// owned is, for an upgrade, the facts of the file the scene has now: a release must strictly beat it.
 	owned *score.Facts
 }
@@ -80,7 +82,7 @@ func (b sceneSpec) Wanted(ctx context.Context, item librarydb.DesiredItem, _ int
 	if err != nil {
 		return wanted{}, false, err
 	}
-	w := wanted{title: basics.Title, studio: facts.Studio, date: facts.Date, performers: facts.Performers, runtimeMs: basics.RuntimeMs}
+	w := wanted{title: basics.Title, studio: facts.Studio, date: facts.Date, performers: facts.Performers, code: facts.Code, runtimeMs: basics.RuntimeMs}
 	if item.PresentCount == 0 {
 		return w, true, nil
 	}
@@ -109,6 +111,9 @@ func (sceneSpec) Queries(w wanted) [][]judge.Query {
 	}
 	studio := releasefacts.CleanQuery(w.studio)
 	var tiers [][]judge.Query
+	if code := releasefacts.CleanQuery(w.code); code != "" {
+		tiers = append(tiers, []judge.Query{{Function: "search", Text: w.code}})
+	}
 	if studio != "" && len(w.date) == 10 {
 		compact := strings.ReplaceAll(studio, " ", "")
 		day := w.date[2:4] + " " + w.date[5:7] + " " + w.date[8:10]
@@ -143,8 +148,11 @@ func (sceneSpec) Read(w wanted, raw indexer.RawItem, conn judge.Conn, _ time.Tim
 
 // isTheScene says a release name is this scene's. A dated release is the scene on its day when its studio matches (the
 // group writes "NightStudio" for "Night Studio") or its words hold the title or a performer; an undated one needs the
-// title and the studio.
+// title and the studio. One that carries the scene's own code is the scene.
 func (w wanted) isTheScene(name string) bool {
+	if code := parseadult.Code(name); code != "" && code == parseadult.CodeKey(w.code) {
+		return true
+	}
 	words := " " + studioKey(name) + " "
 	titleKey := studioKey(w.title)
 	hasTitle := titleKey != "" && strings.Contains(words, " "+titleKey+" ")

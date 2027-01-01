@@ -31,6 +31,8 @@ type Info struct {
 	// Season and Episode are the numbering a site gives its own scenes ("Title - S36E29"), kept out of Title because
 	// providers carry the bare title; zero when the name has none.
 	Season, Episode int
+	// Code is the scene code the name carries (CodeKey form).
+	Code string
 	// DurationSec is the file's own length when it was probed; it tells apart scenes that share a title, studio and day.
 	DurationSec int
 	// guessedStudio says the studio was read from the name's first part, not from a tag.
@@ -85,7 +87,12 @@ func ParsePath(relPath string) (Info, bool) {
 
 // ParseName reads a name without its extension, in either layout.
 func ParseName(name string) (Info, bool) {
-	name = strings.TrimSpace(name)
+	info, ok := parseName(strings.TrimSpace(name))
+	info.Code = Code(name)
+	return info, ok
+}
+
+func parseName(name string) (Info, bool) {
 	if match := libraryName.FindStringSubmatch(name); match != nil {
 		raw := tidy(match[2])
 		title, season, episode := withoutSiteNumbering(withoutQualityWords(raw))

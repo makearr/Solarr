@@ -4,6 +4,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- A scene's own code ("ABC-123", "FC2-PPV-123456") in a file or release name now finds the scene, in searches, feeds and imports; a similar-looking picture match of a scene of another length says so in Review and ranks lower.
 - Adult releases that write their date in other ways ("Studio - Performer - Title (June 24, 2025)", "[Studio] 18.02.01 - ...", day first, month in words) are now matched by date.
 - Series releases numbered as current Sonarr reads them are recognised: three-digit seasons (S101E01-E02, S093E081), "(S05E06-08 of 24)", "S01-S04" and Temporada packs, four-digit anime batches, "31st Jan 2025" dailies and "EP171".
 - More audio languages are read from release names (FRA, GER-DE, JPN, KOR, a trailing VFF, Tamil, Telugu, Persian and others), and a list of subtitle languages no longer counts as audio.

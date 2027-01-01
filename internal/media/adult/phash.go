@@ -176,8 +176,9 @@ func phashContradicts(byOSHash Scene, exact []Scene) bool {
 	return contradicted
 }
 
-// phashIdentifications are a file's phash hits as Review candidates, nearest first, each saying how near.
-func phashIdentifications(hits []PhashHit) []model.Identification {
+// phashIdentifications are a file's phash hits as Review candidates, nearest first, each saying how near. A near hit
+// of a scene of another length is likely another cut or another scene, and says so.
+func phashIdentifications(hits []PhashHit, fileSec int) []model.Identification {
 	out := make([]model.Identification, 0, len(hits))
 	for _, hit := range hits {
 		provider, externalID := CandidateID(hit.Scene.IDs)
@@ -195,6 +196,10 @@ func phashIdentifications(hits []PhashHit) []model.Identification {
 			evidence = append(evidence, model.MatchEvidence{Kind: "studio", Detail: hit.Scene.Studio})
 		}
 		confidence := 0.8 - 0.05*float64(hit.Distance)
+		if hit.Distance > PhashLinks && fileSec > 0 && hit.Scene.DurationSec > 0 && !lengthAgrees(hit.Scene.DurationSec, fileSec) {
+			confidence -= lengthDoubt
+			evidence = append(evidence, model.MatchEvidence{Kind: EvidenceLength, Detail: strconv.Itoa(hit.Scene.DurationSec)})
+		}
 		out = append(out, model.Identification{
 			Strategy:   EvidencePhash,
 			ExternalID: &model.ExternalID{Provider: provider, ExternalID: externalID, Confidence: confidence},
@@ -208,3 +213,9 @@ func phashIdentifications(hits []PhashHit) []model.Identification {
 
 // EvidencePhash marks a Review candidate found by the file's phash; its detail is the distance in bits.
 const EvidencePhash = "phash"
+
+// EvidenceLength marks a phash candidate whose length differs from the file's; its detail is the scene's seconds.
+const EvidenceLength = "length"
+
+// lengthDoubt is what a differing length takes off a near phash hit.
+const lengthDoubt = 0.2

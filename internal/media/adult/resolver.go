@@ -98,7 +98,7 @@ func (r Resolver) ResolveKnown(ctx context.Context, categoryID int64, info parse
 	exact := exactPhash(phash)
 	if scene, found := sceneOfHash(known[oshash], info, r.Threshold); found {
 		if phashContradicts(scene, exact) {
-			return 0, nil, append(r.identifications([]Candidate{candidateOf(scene)}), phashIdentifications(phash)...)
+			return 0, nil, append(r.identifications([]Candidate{candidateOf(scene)}), phashIdentifications(phash, info.DurationSec)...)
 		}
 		if id, external := r.sceneByIDs(ctx, scene.IDs, Hint{Title: scene.Title, Studio: scene.Studio, Date: scene.Date}, nil, 1); id != 0 || external != nil {
 			return id, external, nil
@@ -108,7 +108,7 @@ func (r Resolver) ResolveKnown(ctx context.Context, categoryID int64, info parse
 			return id, external, nil
 		}
 	}
-	byPhash := phashIdentifications(phash)
+	byPhash := phashIdentifications(phash, info.DurationSec)
 	if strings.TrimSpace(info.Title) == "" {
 		return 0, nil, byPhash
 	}
@@ -238,6 +238,9 @@ func (r Resolver) sceneByIDs(ctx context.Context, ids IDs, hint Hint, seed *Scen
 // inLibrary finds the one scene the library holds under this title, in a year that agrees when both are known. A file
 // with a day is left to the providers: a studio's scenes of one title come day after day, which the titles cannot tell apart.
 func (r Resolver) inLibrary(ctx context.Context, categoryID int64, info parseadult.Info) (int64, bool) {
+	if id, found := r.heldByCode(ctx, categoryID, info.Code); found {
+		return id, true
+	}
 	if info.Date != "" {
 		return 0, false
 	}
@@ -267,6 +270,27 @@ func (r Resolver) inLibrary(ctx context.Context, categoryID int64, info parseadu
 	return works.FuzzyHeld(ctx, r.Service.Reader, MediaType, categoryID, []string{info.Title}, func(held library.SeriesTitle) bool {
 		return info.Year == 0 || held.Year == 0 || int(held.Year) == info.Year
 	})
+}
+
+// heldByCode is the one scene of the library with the code the name carries.
+func (r Resolver) heldByCode(ctx context.Context, categoryID int64, code string) (int64, bool) {
+	if code == "" {
+		return 0, false
+	}
+	coded, err := r.Service.Reader.DatedOf(ctx, MediaType, categoryID, FieldCode)
+	if err != nil {
+		return 0, false
+	}
+	var found []int64
+	for _, one := range coded {
+		if parseadult.CodeKey(one.Field) == code && !slices.Contains(found, one.WorkID) {
+			found = append(found, one.WorkID)
+		}
+	}
+	if len(found) != 1 {
+		return 0, false
+	}
+	return found[0], true
 }
 
 // EnsureWork implements batch.WorkAdder: it stores the scene with the library's profile and monitoring, from what
@@ -347,6 +371,9 @@ func ofNamedStudio(candidates []Candidate, info parseadult.Info) (parseadult.Inf
 // pickCandidate chooses the one of the provider's top few that is the named scene: the same title and, where both
 // know the day, the same day. Two such hits are told apart by the day, and two on one day are one scene listed twice.
 func pickCandidate(candidates []Candidate, info parseadult.Info) (Candidate, float64, bool) {
+	if coded := ofCode(candidates, info.Code); len(coded) > 0 {
+		return ofStudio(coded, info), model.FolderExactMatch, true
+	}
 	info, candidates = ofNamedStudio(candidates, info)
 	// A hit numbered otherwise than the file is another scene of the studio, whatever its title says.
 	candidates = slices.DeleteFunc(slices.Clone(candidates), func(candidate Candidate) bool { return numberingDiffers(candidate, info) })
@@ -527,6 +554,14 @@ func numberingDiffers(candidate Candidate, info parseadult.Info) bool {
 	}
 	_, season, episode, numbered := parseadult.SiteNumbering(candidate.Title)
 	return numbered && (season != info.Season || episode != info.Episode)
+}
+
+// ofCode are the candidates whose own code is the one the file's name carries.
+func ofCode(candidates []Candidate, code string) []Candidate {
+	if code == "" {
+		return nil
+	}
+	return slices.DeleteFunc(slices.Clone(candidates), func(candidate Candidate) bool { return parseadult.CodeKey(candidate.Listed.Code) != code })
 }
 
 // numberingAgrees says the hit carries the file's own season and episode: the strongest sign two same-titled hits can give.
