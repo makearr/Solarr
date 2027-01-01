@@ -62,7 +62,13 @@ func (m Matcher) matchUnit(ctx context.Context, resolver Resolver, request batch
 		for _, file := range files {
 			ev.Numbers = append(ev.Numbers, wholeNumbers(PartKeys(claimsOfPath(file.RelPath, factsOf(file.RelPath)), manga))...)
 		}
-	} else if !namesASeries(ev.Series) || ev.Series == "." || ev.Series == "/" {
+	} else {
+		// The issue numbers say which of one title's runs can hold the files.
+		for _, file := range files {
+			ev.Numbers = append(ev.Numbers, wholeNumbers(PartKeys(claimsOfPath(file.RelPath, factsOf(file.RelPath)), isMangaKind(resolver.Service.kind(request.CategoryID))))...)
+		}
+	}
+	if !request.InPlace && (!namesASeries(ev.Series) || ev.Series == "." || ev.Series == "/") {
 		// A download's own name is the weakest evidence, and a library root's name none.
 		if extra := EvidenceOf(nil, downloadClaims(request.FolderName())...); extra.Series != "" {
 			ev.Series = extra.Series

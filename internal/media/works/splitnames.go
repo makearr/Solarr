@@ -46,6 +46,9 @@ func sameWork(a, b NameReading) bool {
 	return len(short) == len(long) || strings.ContainsFunc(long[len(short)], unicode.IsLetter)
 }
 
+// SameNamed says two titles read from file names can be one work.
+func SameNamed(a, b string) bool { return sameWork(NameReading{Title: a}, NameReading{Title: b}) }
+
 // byWork groups the files of one folder by the works their names say; false unless they say two.
 func (s NameSplit) byWork(relPaths []string, sizes []int64) (inspect.TagGroups, bool) {
 	var largest int

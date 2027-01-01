@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"sort"
 	"testing"
 	"time"
@@ -13,11 +14,14 @@ import (
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/db/store"
 	"github.com/makearr/Solarr/internal/db/store/storetest"
+	"github.com/makearr/Solarr/internal/importing/inspect"
+	"github.com/makearr/Solarr/internal/media/works"
 	"github.com/makearr/Solarr/internal/metadata/anilist"
 	"github.com/makearr/Solarr/internal/metadata/comicvine"
 	"github.com/makearr/Solarr/internal/metadata/mangadex"
 	"github.com/makearr/Solarr/internal/metadata/metron"
 	"github.com/makearr/Solarr/internal/platform/clock"
+	"github.com/makearr/Solarr/internal/platform/fsx"
 	"github.com/makearr/Solarr/internal/platform/httpx"
 	"github.com/makearr/Solarr/migrations"
 )
@@ -435,4 +439,97 @@ func TestResolver_ASilentSourceIsAskedOnceUntilItsPauseEnds(t *testing.T) {
 	ask(1)
 	fake.Advance(time.Hour)
 	ask(2)
+}
+
+func TestPick_AnIssuesYearIsNotTheSeriesStart(t *testing.T) {
+	run := func(id, title string, year, end, entries int) Candidate {
+		return Candidate{Provider: "gcd", ID: id, Title: title, Year: year, End: end, Entries: entries, Language: "en", IDs: map[string]string{"gcd": id}}
+	}
+	long := run("1", "The Lantern Warden", 1963, 1998, 967)
+	found := []Candidate{
+		run("2", "The Lantern Warden", 1979, 1979, 1), run("3", "The Lantern Warden", 1977, 1981, 32),
+		long, run("4", "The Lantern Warden", 1999, 2014, 881),
+	}
+	for name, tc := range map[string]struct {
+		number, year int
+		want         string
+	}{
+		"an issue of the long run":      {190, 1979, "1"},
+		"a number no run had by then":   {900, 1979, ""},
+		"a first issue of a named year": {1, 1979, "2"},
+	} {
+		got, confidence, ok := pick(found, Evidence{Series: "Lantern Warden", Year: tc.year, Numbers: []int{tc.number}}, nil)
+		if tc.want == "" && ok && confidence >= 0.90 || tc.want != "" && (!ok || got.ID != tc.want || confidence < 0.90) {
+			t.Errorf("%s: picked %q at %.2f (%v), want %q", name, got.ID, confidence, ok, tc.want)
+		}
+		if name == "an issue of the long run" {
+			ranked := fitted(found, Evidence{Series: "Lantern Warden", Year: tc.year, Numbers: []int{tc.number}}, nil)
+			if ranked[0].ExternalID.ExternalID != tc.want {
+				t.Errorf("%s: offered %q first, want %q", name, ranked[0].ExternalID.ExternalID, tc.want)
+			}
+		}
+	}
+}
+
+func TestPick_ASeriesBegunAfterTheFileCannotHoldIt(t *testing.T) {
+	run := func(id string, year int) Candidate {
+		return Candidate{Provider: "gcd", ID: id, Title: "Absolute Warden", Year: year, Language: "en", IDs: map[string]string{"gcd": id}}
+	}
+	found := []Candidate{run("2", 2025), run("3", 2025), run("1", 2024)}
+	got, confidence, ok := pick(found, Evidence{Series: "Absolute Warden", Year: 2024, Numbers: []int{1}}, nil)
+	if !ok || got.ID != "1" || confidence < 0.90 {
+		t.Errorf("picked %q at %.2f (%v), want the run of the file's year, sure", got.ID, confidence, ok)
+	}
+	if ranked := fitted(found, Evidence{Series: "Absolute Warden", Year: 2024}, nil); ranked[0].ExternalID.ExternalID != "1" || ranked[0].Confidence <= ranked[1].Confidence {
+		t.Errorf("ranked %+v, want the 2024 run ahead", ranked)
+	}
+}
+
+func TestNameSplit_TwoSeriesInOneFolder(t *testing.T) {
+	grouped, split := works.NameGrouper(sizedFS{}, "/in", works.NameSplit{Read: nameReading})([]string{
+		"both/Lantern Warden (2024) Volume 01 Issue 001.cbr", "both/Lantern Warden (2024) Volume 01 Issue 002.cbr",
+		"both/Paper Harbour (2016) Volume 04 Issue 031.cbr",
+	})
+	if !split || len(grouped.Groups) != 2 || len(grouped.Groups[0]) != 2 {
+		t.Fatalf("grouped %+v %v, want two series", grouped, split)
+	}
+	if _, split := works.NameGrouper(sizedFS{}, "/in", works.NameSplit{Read: nameReading})([]string{
+		"one/The Lantern Warden 190 1979.cbz", "one/Lantern Warden 191 1980.cbz", "one/Lantern Warden Annual 001.cbz", "one/002.cbz",
+	}); split {
+		t.Error("one series over several years was split")
+	}
+}
+
+type sizedFS struct{ fsx.FS }
+
+func (sizedFS) Stat(string) (fsx.FileInfo, error) { return fsx.FileInfo{Size: 1000}, nil }
+
+// A hand commit of a folder of two series places only the named work's files.
+func TestPlacing_OfOneSeries(t *testing.T) {
+	identity := library.NewIdentity(comicStore(t))
+	added, err := identity.ResolveWorksDetailed(t.Context(), time.Unix(1, 0), []library.WorkLink{{
+		Provider: "test", ExternalID: "1",
+		Work: library.WorkIdentity{MediaType: MediaType, CanonicalTitle: "The Paper Harbour", SortTitle: "Paper Harbour"},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := placing{config: ImporterConfig{ImportDeps: works.ImportDeps{Identity: identity}}}
+	files := []inspect.File{
+		{RelPath: "x/Lantern Warden 001.cbz"}, {RelPath: "x/Paper Harbour 031.cbz"}, {RelPath: "x/002.cbz"},
+	}
+	var got []string
+	for _, file := range p.ofOneSeries(t.Context(), files, added[0].WorkID) {
+		got = append(got, file.RelPath)
+	}
+	if want := []string{"x/Paper Harbour 031.cbz", "x/002.cbz"}; !slices.Equal(got, want) {
+		t.Errorf("placed %q, want %q", got, want)
+	}
+}
+
+func TestPick_ALowNumberYearsOnIsNotTheOldRun(t *testing.T) {
+	long := Candidate{Provider: "gcd", ID: "1", Title: "Lantern Warden", Year: 1963, End: 1998, Entries: 967, Language: "en", IDs: map[string]string{"gcd": "1"}}
+	if got, confidence, ok := pick([]Candidate{long}, Evidence{Series: "Lantern Warden", Year: 1979, Numbers: []int{2}}, nil); ok && confidence >= 0.90 {
+		t.Errorf("picked %q at %.2f for a second issue sixteen years on", got.ID, confidence)
+	}
 }

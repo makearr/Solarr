@@ -14,6 +14,7 @@ import (
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/identify/model"
 	"github.com/makearr/Solarr/internal/identify/parsecomic"
+	"github.com/makearr/Solarr/internal/identify/titlekey"
 	"github.com/makearr/Solarr/internal/importing/batch"
 	"github.com/makearr/Solarr/internal/importing/inspect"
 	"github.com/makearr/Solarr/internal/importing/placer"
@@ -52,7 +53,7 @@ func NewImporter(config ImporterConfig) Importer {
 	return Importer{works.NewImporter(works.ImporterConfig{
 		MediaType: MediaType, Noun: "series", Units: units, Matcher: Matcher{Resolver: config.Resolver, FS: config.FS}, Adder: config.Resolver,
 		Acquisitions: config.Acquisitions, Desired: config.Desired, Identity: config.Identity, Logger: config.Logger, AfterPlacing: config.AfterPlacing,
-		Recall: config.Recall,
+		Recall: config.Recall, Names: works.NameSplit{Read: nameReading}, FS: config.FS,
 	}), units}
 }
 
@@ -125,6 +126,7 @@ func (p placing) Place(ctx context.Context, request batch.Request, unit inspect.
 	if len(files) == 0 {
 		return nil, batch.ErrNothingToPlace
 	}
+	files = p.ofOneSeries(ctx, files, workID)
 	manga := isMangaKind(p.kindOf(request.CategoryID))
 	var chosen []importFile
 	for _, file := range files {
@@ -162,7 +164,58 @@ func (p placing) Place(ctx context.Context, request batch.Request, unit inspect.
 	if len(chosen) == 0 {
 		return nil, batch.ErrNothingToPlace
 	}
-	return p.placeFiles(ctx, request, chosen, workID, upgrade, now)
+	placement, err := p.placeFiles(ctx, request, chosen, workID, upgrade, now)
+	if placement != nil && len(files) < len(comicFiles(unit)) {
+		// The files of another series stay held, not counted as placed.
+		for _, each := range chosen {
+			placement.SourceRels = append(placement.SourceRels, each.file.RelPath)
+		}
+	}
+	return placement, err
+}
+
+// nameReading is the series a comic file's name says it is an issue, volume or chapter of.
+func nameReading(name string) (works.NameReading, bool) {
+	claim := claimOfFile(name)
+	series := titlekey.Fold(claim.Series, titlekey.WordsNoArticle)
+	if series == "" || claim.IssueNumber == "" && claim.Chapter == "" && claim.Volume == 0 {
+		return works.NameReading{}, false
+	}
+	return works.NameReading{Title: series}, true
+}
+
+// ofOneSeries leaves out the files whose names say another series than the work's, so a hand commit of a mixed folder
+// puts none of them on it: those named as the work is, else as the first that says a series.
+func (p placing) ofOneSeries(ctx context.Context, files []inspect.File, workID int64) []inspect.File {
+	var series []string
+	readings := make([]string, len(files))
+	for index, file := range files {
+		reading, ok := nameReading(path.Base(file.RelPath))
+		if !ok {
+			continue
+		}
+		readings[index] = reading.Title
+		if !slices.ContainsFunc(series, func(held string) bool { return works.SameNamed(held, reading.Title) }) {
+			series = append(series, reading.Title)
+		}
+	}
+	if len(series) < 2 {
+		return files
+	}
+	wanted := series[0]
+	if work, err := p.config.Identity.WorkIdentityOf(ctx, workID); err == nil {
+		title := titlekey.Fold(work.CanonicalTitle, titlekey.WordsNoArticle)
+		if index := slices.IndexFunc(series, func(held string) bool { return works.SameNamed(held, title) }); index >= 0 {
+			wanted = series[index]
+		}
+	}
+	var own []inspect.File
+	for index, file := range files {
+		if readings[index] == "" || works.SameNamed(readings[index], wanted) {
+			own = append(own, file)
+		}
+	}
+	return own
 }
 
 func (p placing) kindOf(categoryID int64) string { return p.config.Resolver.Service.kind(categoryID) }

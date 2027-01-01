@@ -21,6 +21,7 @@ import (
 	"github.com/makearr/Solarr/internal/identify/match"
 	"github.com/makearr/Solarr/internal/identify/model"
 	"github.com/makearr/Solarr/internal/identify/parsecomic"
+	"github.com/makearr/Solarr/internal/identify/titlekey"
 	"github.com/makearr/Solarr/internal/importing/batch"
 	"github.com/makearr/Solarr/internal/media"
 	"github.com/makearr/Solarr/internal/media/works"
@@ -185,7 +186,7 @@ func (m *SearchMemo) keep(key string, answer searchAnswer) {
 
 func (r Resolver) search(ctx context.Context, categoryID int64, title string) ([]Candidate, error) {
 	if r.Searched == nil {
-		return r.Service.Search(ctx, categoryID, title, 8)
+		return r.Service.Search(ctx, categoryID, title, 0)
 	}
 	key := strconv.FormatInt(categoryID, 10) + "|" + titleKey(title)
 	if answer, seen := r.Searched.recall(key); seen {
@@ -193,7 +194,7 @@ func (r Resolver) search(ctx context.Context, categoryID int64, title string) ([
 		httpx.Heed(ctx, answer.err)
 		return answer.found, answer.err
 	}
-	found, err := r.Service.Search(ctx, categoryID, title, 8)
+	found, err := r.Service.Search(ctx, categoryID, title, 0)
 	httpx.Heed(ctx, err)
 	// A call its own caller gave up on says nothing of the source.
 	if ctx.Err() == nil {
@@ -261,7 +262,7 @@ func (r Resolver) inLibrary(ctx context.Context, categoryID int64, ev Evidence) 
 	}
 	var matches []int64
 	for _, held := range titles {
-		if sameTitle(held.Title, ev.Series) && yearsAgree(ev.Year, int(held.Year)) && !slices.Contains(matches, held.WorkID) {
+		if sameName(held.Title, ev.Series) && yearsAgree(ev.Year, int(held.Year)) && !slices.Contains(matches, held.WorkID) {
 			matches = append(matches, held.WorkID)
 		}
 	}
@@ -289,6 +290,17 @@ func pick(found []Candidate, ev Evidence, preferred []string) (Candidate, float6
 			same = append(same, candidate)
 		}
 	}
+	// A series of the title that cannot hold the file falls away where another can.
+	capable := slices.DeleteFunc(slices.Clone(same), func(c Candidate) bool { return !canHold(c, ev) })
+	if len(capable) > 0 {
+		same = capable
+	} else if best, ok := pickByIssue(found, ev, preferred); ok {
+		confidence := titleOnlyConfidence
+		if ev.Publisher != "" && sameTitle(best.Publisher, ev.Publisher) {
+			confidence += publisherBonus
+		}
+		return best, confidence, true
+	}
 	if len(same) == 0 {
 		return pickOnlyRun(found, ev, preferred)
 	}
@@ -311,7 +323,51 @@ func pick(found []Candidate, ev Evidence, preferred []string) (Candidate, float6
 	if edition.Foreign(best.Language, ev.Language, preferred) {
 		confidence -= foreignPenalty
 	}
+	// A finished run too short for the number is not the one, where a running one may only be listed behind.
+	if best.End > 0 && !canHold(best, ev) {
+		confidence -= ambiguousPenalty
+	}
 	return best, confidence, true
+}
+
+// canHold says the series can hold the file: begun by the year it names, and long enough for its issue numbers.
+func canHold(c Candidate, ev Evidence) bool {
+	if ev.Year > 0 && c.Year > ev.Year {
+		return false
+	}
+	return len(ev.Numbers) == 0 || reach(c) == 0 || numbersFit(ev.Numbers, reach(c))
+}
+
+// reach is the highest issue number a series can be taken to have.
+func reach(c Candidate) int { return firstInt(c.Count, c.Entries) }
+
+// Issues a year a series can put out: weeklies at most, and one that stopped being quarterly is another run's number.
+const (
+	mostIssuesAYear  = 52
+	leastIssuesAYear = 4
+)
+
+// issueOfRun says the named year reads as the issue's: a run begun years before it that had reached the number by then.
+func issueOfRun(c Candidate, ev Evidence) bool {
+	if ev.Year == 0 || c.Year == 0 || len(ev.Numbers) == 0 || reach(c) == 0 || c.End > 0 && c.End < ev.Year {
+		return false
+	}
+	span, number := ev.Year-c.Year, slices.Max(ev.Numbers)
+	return span > 1 && number >= (span-1)*leastIssuesAYear && number <= (span+1)*mostIssuesAYear && numbersFit(ev.Numbers, reach(c))
+}
+
+// pickByIssue is the one run of the title, in a wanted edition, whose issue of that number came out in the named year.
+func pickByIssue(found []Candidate, ev Evidence, preferred []string) (Candidate, bool) {
+	var runs []Candidate
+	for _, candidate := range found {
+		if sameSeriesTitle(candidate.Title, ev.Series) && issueOfRun(candidate, ev) && !edition.Foreign(candidate.Language, ev.Language, preferred) {
+			runs = append(runs, candidate)
+		}
+	}
+	if len(runs) == 0 || severalRuns(runs) {
+		return Candidate{}, false
+	}
+	return runs[0], true
 }
 
 // severalRuns says the candidates of one title are not all one series: a provider lists two of them, or their years or
@@ -399,9 +455,14 @@ func numbersFit(numbers []int, count int) bool {
 // yearSuffix is the "(1966)" providers append to tell series of one title apart.
 var yearSuffix = regexp.MustCompile(`\s*\((?:19|20)\d\d\)\s*$`)
 
-// sameSeriesTitle is sameTitle with the provider's year suffix ignored.
+// sameName is sameTitle with a leading article ignored, which file names drop as often as not.
+func sameName(a, b string) bool {
+	return sameTitle(a, b) || sameTitle(titlekey.Fold(a, titlekey.WordsNoArticle), titlekey.Fold(b, titlekey.WordsNoArticle))
+}
+
+// sameSeriesTitle is sameName with the provider's year suffix ignored.
 func sameSeriesTitle(candidate, series string) bool {
-	return sameTitle(candidate, series) || sameTitle(yearSuffix.ReplaceAllString(candidate, ""), series)
+	return sameName(candidate, series) || sameName(yearSuffix.ReplaceAllString(candidate, ""), series)
 }
 
 // scoreOf is how well a candidate fits the evidence, 0 to 1: the title (exactly spelled above folded above a mere
@@ -411,7 +472,7 @@ func scoreOf(c Candidate, ev Evidence, preferred []string) float64 {
 	switch {
 	case sameTitle(c.Title, ev.Series):
 		score = 0.8
-	case sameTitle(yearSuffix.ReplaceAllString(c.Title, ""), ev.Series):
+	case sameName(c.Title, ev.Series) || sameTitle(yearSuffix.ReplaceAllString(c.Title, ""), ev.Series):
 		score = 0.75
 	case sameSeriesTitle(c.Title, ev.Series):
 		score = 0.6
@@ -425,15 +486,25 @@ func scoreOf(c Candidate, ev Evidence, preferred []string) float64 {
 		score += 0.05
 	}
 	if ev.Year > 0 && c.Year > 0 {
-		if yearsAgree(ev.Year, c.Year) {
+		switch {
+		case c.Year > ev.Year:
+			// Begun after the file came out, so it can hardly hold it.
+			score -= 0.3
+		case yearsAgree(ev.Year, c.Year):
 			score += 0.05
 			if ev.Year == c.Year {
 				score += 0.05
 			}
-		} else {
+		case issueOfRun(c, ev):
+			score += 0.1
+		default:
 			// A series of the same title that began years away is another run, which the edition language alone must not outrank.
 			score -= 0.4
 		}
+	}
+	// A finished run that never reached the number cannot be the one.
+	if c.End > 0 && len(ev.Numbers) > 0 && reach(c) > 0 && !numbersFit(ev.Numbers, reach(c)) {
+		score -= 0.3
 	}
 	if ev.Files > 0 && c.Count > 0 {
 		switch {
@@ -488,7 +559,11 @@ func fitted(found []Candidate, ev Evidence, preferred []string) []model.Identifi
 				continue
 			}
 			listing := match.Facts{Titles: []string{candidate.Title, yearSuffix.ReplaceAllString(candidate.Title, "")}}
-			if candidate.Year > 0 {
+			switch {
+			// A run that had this issue out in the named year does not contradict it.
+			case issueOfRun(candidate, ev):
+				listing.Date = claim.Date
+			case candidate.Year > 0:
 				listing.Date = strconv.Itoa(candidate.Year)
 			}
 			out[index].Fit = match.Fit(claim, listing)
@@ -497,8 +572,11 @@ func fitted(found []Candidate, ev Evidence, preferred []string) []model.Identifi
 			}
 		}
 	}
-	return out
+	return out[:min(len(out), candidatesShown)]
 }
+
+// candidatesShown bounds what a person is offered; the pick itself is made over every hit.
+const candidatesShown = 8
 
 // seriesByIDs is Excluded for a series a person removed, else the id to add it from.
 func (r Resolver) seriesByIDs(ctx context.Context, ids map[string]string, hint Hint, confidence float64) (int64, *model.ExternalID) {

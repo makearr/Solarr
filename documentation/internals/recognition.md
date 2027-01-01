@@ -204,3 +204,11 @@ file's name (`media/works/splitnames.go`). Two readings are two units when their
 are not one continuing the other. A name without a year (ebooks: without an author) stands for no work, and neither
 does a video under 0.3 of the largest file: such files stay with the largest. Files named after another unit's media
 (its subtitles) leave a unit. A Best match import without a library does not split.
+
+## Comic series
+
+Names drop a leading article, so titles are compared without one. The named year may be the series' start or the
+issue's: a series of the title that had not begun by it, or is too short for the issue number, falls away where another
+can hold the file, and a long run that had reached the number by that year is taken (`comic.pick`, `issueOfRun`). A
+folder whose file names say two series is two units; a hand commit of such a unit places only the named series' files.
+
