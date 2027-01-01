@@ -516,16 +516,23 @@ func (r Resolver) fitted(ctx context.Context, categoryID int64, candidates []Can
 	if info.Year > 0 {
 		claim.Date = strconv.Itoa(info.Year)
 	}
-	best := 0
-	for index, candidate := range candidates {
-		listing := match.Facts{Titles: []string{candidate.Title, candidate.OriginalTitle}, Also: candidate.Listed}
+	listing := func(index int) match.Facts {
+		candidate := candidates[index]
+		facts := match.Facts{Titles: []string{candidate.Title, candidate.OriginalTitle}, Also: candidate.Listed}
 		if candidate.Year > 0 {
-			listing.Date = strconv.Itoa(candidate.Year)
+			facts.Date = strconv.Itoa(candidate.Year)
 		}
-		out[index].Fit = match.Fit(claim, listing)
+		return facts
+	}
+	for index := range candidates {
+		out[index].Fit = match.Fit(claim, listing(index))
 		if named != (IDs{}) {
 			out[index].Fit.Contradiction = "id"
 		}
+	}
+	match.Refit(claim, out, listing, func(index int) []string { return r.Service.otherTitles(ctx, candidates[index].TMDBID) })
+	best := 0
+	for index := range out {
 		if out[index].Fit.Score > out[best].Fit.Score {
 			best = index
 		}

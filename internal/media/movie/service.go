@@ -38,6 +38,7 @@ type TMDBSource interface {
 	FindMovieByIMDb(ctx context.Context, imdbID string) (tmdb.MovieHit, error)
 	Collection(ctx context.Context, id int64) (tmdb.CollectionDetail, error)
 	CollectionNames(ctx context.Context, id int64) ([]tmdb.LocalName, error)
+	MovieTitles(ctx context.Context, id int64) ([]string, error)
 }
 
 // ProxySource is Radarr's keyless metadata service as the service needs it.
@@ -98,6 +99,18 @@ func (s Service) warn(source string, id int64, err error) {
 // Fetch merges every source that knows the movie (ADR-8) in the instance's order; see FetchFor.
 func (s Service) Fetch(ctx context.Context, ids IDs) (Movie, error) {
 	return s.FetchFor(ctx, 0, ids)
+}
+
+// otherTitles are a search hit's names beyond those the search answered with; none when TMDB cannot be asked.
+func (s Service) otherTitles(ctx context.Context, tmdbID int64) []string {
+	if s.TMDB == nil || !s.TMDB.Configured() || tmdbID == 0 {
+		return nil
+	}
+	titles, err := s.TMDB.MovieTitles(ctx, tmdbID)
+	if err != nil {
+		s.warn("tmdb", tmdbID, err)
+	}
+	return titles
 }
 
 // order is the providers a library asks, best first: its own, else the instance's, else TMDB then Radarr's service.

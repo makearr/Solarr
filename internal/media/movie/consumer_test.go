@@ -41,6 +41,9 @@ func (categories) ProfileFor(_ settings.Category, fallback int64) int64 {
 type byTitle struct{ movies []tmdb.Movie }
 
 func (byTitle) Configured() bool { return true }
+func (byTitle) MovieTitles(context.Context, int64) ([]string, error) {
+	return nil, nil
+}
 func (b byTitle) Movie(_ context.Context, id int64) (tmdb.Movie, error) {
 	for _, movie := range b.movies {
 		if movie.ID == id {

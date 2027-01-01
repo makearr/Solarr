@@ -206,3 +206,16 @@ func TestAFileNamedByTheEndOfATitleIsTheFilmOnlyAtItsLength(t *testing.T) {
 		t.Errorf("the film's length: work %d", id)
 	}
 }
+
+func TestAFilmNamedInAnotherLanguageIsFoundByItsOtherTitles(t *testing.T) {
+	example := theExample()
+	example.Title, example.OriginalTitle, example.ReleaseDate = "The Quiet Harbour", "The Quiet Harbour", "2026-08-01"
+	fake := fakeTMDB{configured: true, movie: example, titles: []string{"Der stille Hafen"}}
+	service, opened := newService(t, fake, nil)
+	resolver := movie.Resolver{Service: service, Reader: library.NewSeriesReader(opened), DefaultProfileID: 1, Categories: categories{}}
+	info, _ := parsemovie.ParsePathAt("Der stille Hafen 2026 1080p-GRP.mkv", 2027)
+	_, _, candidates := resolver.Resolve(t.Context(), 5, info, movie.IDs{})
+	if len(candidates) != 1 || candidates[0].Fit == nil || candidates[0].Fit.Score < model.ClearLeadFloor {
+		t.Errorf("candidates = %+v, want the film at a fit a lead can place", candidates)
+	}
+}

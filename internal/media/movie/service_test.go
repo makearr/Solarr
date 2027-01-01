@@ -55,6 +55,7 @@ type fakeTMDB struct {
 	configured bool
 	movie      tmdb.Movie
 	err        error
+	titles     []string
 }
 
 func (f fakeTMDB) Configured() bool { return f.configured }
@@ -66,6 +67,9 @@ func (f fakeTMDB) SearchMovies(context.Context, string, int, int) ([]tmdb.MovieH
 }
 func (f fakeTMDB) FindMovieByIMDb(context.Context, string) (tmdb.MovieHit, error) {
 	return tmdb.MovieHit{ID: f.movie.ID}, f.err
+}
+func (f fakeTMDB) MovieTitles(context.Context, int64) ([]string, error) {
+	return f.titles, nil
 }
 func (fakeTMDB) CollectionNames(context.Context, int64) ([]tmdb.LocalName, error) {
 	return nil, nil

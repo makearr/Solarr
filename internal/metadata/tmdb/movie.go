@@ -237,6 +237,38 @@ func (c Client) CollectionNames(ctx context.Context, id int64) ([]LocalName, err
 	return names, nil
 }
 
+// MovieTitles are the other names a film goes by: its alternative titles and its translated ones.
+func (c Client) MovieTitles(ctx context.Context, id int64) ([]string, error) {
+	var answer struct {
+		Alternative struct {
+			Titles []struct {
+				Title string `json:"title"`
+			} `json:"titles"`
+		} `json:"alternative_titles"`
+		Translations struct {
+			Translations []struct {
+				Data struct {
+					Title string `json:"title"`
+				} `json:"data"`
+			} `json:"translations"`
+		} `json:"translations"`
+	}
+	query := url.Values{"append_to_response": {"alternative_titles,translations"}}
+	if err := c.get(ctx, "/movie/"+strconv.FormatInt(id, 10), query, &answer); err != nil {
+		return nil, err
+	}
+	var titles []string
+	for _, other := range answer.Alternative.Titles {
+		titles = append(titles, other.Title)
+	}
+	for _, translation := range answer.Translations.Translations {
+		if translation.Data.Title != "" {
+			titles = append(titles, translation.Data.Title)
+		}
+	}
+	return titles, nil
+}
+
 // LocalName is a name and the language it is in.
 type LocalName struct{ Name, Language string }
 
