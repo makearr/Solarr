@@ -38,6 +38,8 @@ type Evidence struct {
 	// Series and Year are the series the evidence names; Publisher narrows a title shared by several.
 	Series, Publisher string
 	Year              int
+	// SeriesWithYear is the series name read with its year-like last word, when Year came from that word.
+	SeriesWithYear string
 	// Language is the edition the file says it is in (ISO 639-1), from its ComicInfo or its names.
 	Language string
 	// Numbers are the whole issue numbers the batch's files carry.
@@ -74,6 +76,9 @@ func EvidenceOf(info *comicinfo.Info, claims ...parsecomic.Claim) Evidence {
 	for _, claim := range claims {
 		if ev.Series == "" && namesASeries(claim.Series) {
 			ev.Series = claim.Series
+			if ev.Year == 0 || ev.Year == claim.Year {
+				ev.SeriesWithYear = claim.SeriesWithYear
+			}
 		}
 		if ev.Year == 0 {
 			ev.Year = claim.Year
@@ -234,6 +239,7 @@ func (r Resolver) Resolve(ctx context.Context, categoryID int64, ev Evidence) (w
 	if id, held := r.inLibrary(ctx, categoryID, ev); held {
 		return id, nil, nil, true
 	}
+	ev = r.yearInName(ctx, categoryID, ev)
 	found, err := r.search(ctx, categoryID, ev.Series)
 	if err != nil {
 		r.warn("search", ev.Series, err)
@@ -255,6 +261,13 @@ func (r Resolver) Resolve(ctx context.Context, categoryID int64, ev Evidence) (w
 // inLibrary finds the held series whose title or alias is the evidence's, with a year that agrees; two held series of one
 // title and no year to tell them apart are not guessed between.
 func (r Resolver) inLibrary(ctx context.Context, categoryID int64, ev Evidence) (int64, bool) {
+	if ev.SeriesWithYear != "" {
+		full := ev
+		full.Series, full.Year, full.SeriesWithYear = ev.SeriesWithYear, 0, ""
+		if id, held := r.inLibrary(ctx, categoryID, full); held {
+			return id, true
+		}
+	}
 	titles, err := r.Service.Reader.TitlesMatching(ctx, MediaType, categoryID, titleKey, []string{titleKey(ev.Series)})
 	if err != nil {
 		r.warn("titles", ev.Series, err)
@@ -275,6 +288,21 @@ func (r Resolver) inLibrary(ctx context.Context, categoryID int64, ev Evidence) 
 	return works.FuzzyHeld(ctx, r.Service.Reader, MediaType, categoryID, []string{ev.Series}, func(held library.SeriesTitle) bool {
 		return yearsAgree(ev.Year, int(held.Year))
 	})
+}
+
+// yearInName reads a year-like last word as part of the series' name where a library or a provider knows a series
+// called so ("Title 2077").
+func (r Resolver) yearInName(ctx context.Context, categoryID int64, ev Evidence) Evidence {
+	if ev.SeriesWithYear == "" {
+		return ev
+	}
+	full := ev
+	full.Series, full.Year, full.SeriesWithYear = ev.SeriesWithYear, 0, ""
+	found, err := r.search(ctx, categoryID, full.Series)
+	if err != nil || !slices.ContainsFunc(found, func(c Candidate) bool { return sameSeriesTitle(c.Title, full.Series) }) {
+		return ev
+	}
+	return full
 }
 
 // yearsAgree: a series that began a year either side of the named year is the same run (cover and store dates differ).

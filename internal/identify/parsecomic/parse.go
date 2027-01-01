@@ -11,7 +11,9 @@ import (
 // Claim is what one name says; it is a claim until a file's own metadata or probe confirms it.
 type Claim struct {
 	Series string
-	Year   int
+	// SeriesWithYear is set where Year was a bare word at the series' end, which may be part of its name.
+	SeriesWithYear string
+	Year           int
 	// IssueNumber and IssueEnd are as printed minus leading zeros ("1", "1.5", "1AU", "-1", "0"); IssueEnd is set for a range.
 	IssueNumber, IssueEnd string
 	Volume, VolumeEnd     int
@@ -54,7 +56,7 @@ var (
 	trailingPattern = regexp.MustCompile(`(?:^|\s)(-?\d+(?:\.\d+)?(?:\.?[A-Z]{1,3}|[a-z])?|½)(?:\s?-\s?(\d+(?:\.\d+)?))?\s*$`)
 	facsimileWords  = regexp.MustCompile(`(?i)(?:^|\s)facsimile(?:\s+edition)?(?:\s|$)`)
 	completeTail    = regexp.MustCompile(`(?i)^(.*\S)\s+(?:complete(?:\s+(?:series|collection|set|run))?|collection)\s*$`)
-	yearTail        = regexp.MustCompile(`^(.*\S)\s+((?:19|20)\d{2})\s*$`)
+	yearTail        = regexp.MustCompile(`^(.*\S)\s+(19\d{2}|20[0-3]\d)\s*$`)
 	decimalDot      = regexp.MustCompile(`^\d{1,2}(?:\D|$)`)
 	markerDot       = regexp.MustCompile(`([A-Za-z0-9])\.([vVcC]\d)`)
 	// downloadTail is what a download site or a doubled extension leaves behind the name's brackets.
@@ -333,6 +335,7 @@ func (c *Claim) takeTitleMarkers(rest string) string {
 	}
 	if m := yearTail.FindStringSubmatch(title); m != nil && c.Year == 0 {
 		c.Year, _ = strconv.Atoi(m[2])
+		c.SeriesWithYear = strings.Trim(title, " -:–—")
 		title = m[1]
 		if c.IssueNumber == "" && cut == len(rest) {
 			c.takeIssue(&title, false)

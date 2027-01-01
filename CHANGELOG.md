@@ -7,6 +7,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 - Comic and manga names written with dots and a bracket (`Title.005.(2016).cbz`) are read: the issue was lost.
 - Usenet comic releases (`Title.008.2025.HYBRID.COMIC.eBook-GRP`), a publisher or reading-order number before the series (`Marvel-Title.003...`, `059 - Title 008`) and "No 08" are read; such releases matched nothing before.
 - Many more comic and manga names are read: a story title after the issue number, "03 of 06", "Issue 3", "Ep. 014", "Tome 3", cover dates, a run named by its year, names joined by `_` or `-`.
+- A series whose name ends in a year-like number ("Title 2077") is no longer read as "Title" of that year, so its releases and files are found.
 - The Import page's "Place all identified" also takes entries matched to something the library already holds, a Best match import offers "Commit all held" once every waiting entry has a library, a matched entry shows its file name under File and its linked title under Item, and files left behind are named without their folders (the full paths on hover).
 - An import refused by the import rules says why in words, each rule once, instead of "tv: refused by the import rules: sample, sample"; confirming a single such entry says the same instead of "internal error".
 - An add search lists the series, film or artist of the very name first, then names beginning with it; comic searches no longer bury "Spider-Man" under other titles.

@@ -164,3 +164,5 @@ Night Harbor 012 00fc.cbz => series=Night Harbor; issue=12; ext=cbz
 Night Harbor Vol. 0001 Ch. 0001 - Some Scanlators => series=Night Harbor; vol=1; ch=1
 Night Harbor Chapter 006 Game 005 - Red Nails.cbz => series=Night Harbor; ch=6; ext=cbz
 Night.Harbor.2025.Retail.eBook-GRP => series=Night Harbor 2025 Retail eBook-GRP
+Night Harbor 2077 #01.cbz => series=Night Harbor 2077; issue=1; ext=cbz
+Night Harbor 2099 001.cbz => series=Night Harbor 2099; issue=1; ext=cbz
