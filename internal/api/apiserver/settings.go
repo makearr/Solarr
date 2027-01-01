@@ -16,7 +16,7 @@ import (
 )
 
 // Generous for a hand-edited file, bounded against an unauthenticated read.
-const maxImportBody = 1 << 20
+const maxImportBody = 8 << 20
 
 const yamlContentType = "application/yaml"
 

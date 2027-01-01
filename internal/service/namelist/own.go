@@ -109,27 +109,86 @@ func (s Service) DeleteAlias(ctx context.Context, id int64) error {
 
 // Import adds a pasted list to the entries typed here.
 func (s Service) Import(ctx context.Context, purpose, format string, text []byte) (Outcome, error) {
-	list, err := s.own(ctx, purpose)
-	if err != nil {
-		return Outcome{}, err
-	}
-	var aliases []library.ListAlias
+	var aliases []listfile.Entry
 	var blocks []listfile.Block
-	report, err := parse(purpose, format, text, func(e listfile.Entry) { aliases = append(aliases, listAlias(e)) },
+	report, err := parse(purpose, format, text, func(e listfile.Entry) { aliases = append(aliases, e) },
 		func(b listfile.Block) { blocks = append(blocks, b) })
 	if err != nil {
 		return Outcome{Report: report, Failure: failureOf(err)}, nil
 	}
 	if purpose == settings.PurposeBlock {
-		if err := s.Lists.AddBlockEntries(ctx, list.ID, blocks); err != nil {
-			return Outcome{}, err
-		}
-		return Outcome{Report: report}, s.countBlocks(ctx, list)
+		return Outcome{Report: report}, s.AddOwnBlocks(ctx, blocks)
+	}
+	return Outcome{Report: report}, s.AddOwnAliases(ctx, aliases)
+}
+
+// AddOwnBlocks adds checked entries to the ones typed here, changing those that are there already.
+func (s Service) AddOwnBlocks(ctx context.Context, blocks []listfile.Block) error {
+	list, err := s.own(ctx, settings.PurposeBlock)
+	if err != nil {
+		return err
+	}
+	if err := s.Lists.AddBlockEntries(ctx, list.ID, blocks); err != nil {
+		return err
+	}
+	return s.countBlocks(ctx, list)
+}
+
+// AddOwnAliases adds checked names to the ones typed here.
+func (s Service) AddOwnAliases(ctx context.Context, entries []listfile.Entry) error {
+	list, err := s.own(ctx, settings.PurposeAlias)
+	if err != nil {
+		return err
+	}
+	aliases := make([]library.ListAlias, len(entries))
+	for i, entry := range entries {
+		aliases[i] = listAlias(entry)
 	}
 	if err := s.Names.SaveOwn(ctx, list.ID, 0, aliases...); err != nil {
-		return Outcome{}, err
+		return err
 	}
-	return Outcome{Report: report}, s.countAliases(ctx, list)
+	return s.countAliases(ctx, list)
+}
+
+// OwnBlocks are the block entries typed here.
+func (s Service) OwnBlocks(ctx context.Context) ([]listfile.Block, error) {
+	stored, err := s.Lists.BlockEntries(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("namelist: own block entries: %w", err)
+	}
+	var out []listfile.Block
+	for _, entry := range stored {
+		if entry.ListKind == settings.NameListOwn {
+			out = append(out, entry.Block)
+		}
+	}
+	return out, nil
+}
+
+// OwnAliases hands on the names typed here, one at a time.
+func (s Service) OwnAliases(ctx context.Context, each func(listfile.Entry) error) error {
+	list, err := s.own(ctx, settings.PurposeAlias)
+	if err != nil {
+		return err
+	}
+	after, afterID := "", int64(0)
+	for {
+		page, err := s.Names.Merged(ctx, "", after, afterID, exportPage)
+		if err != nil {
+			return fmt.Errorf("namelist: own names: %w", err)
+		}
+		for _, merged := range page {
+			if slices.Contains(merged.ListIDs, list.ID) {
+				if err := each(fileEntry(merged.ListAlias)); err != nil {
+					return err
+				}
+			}
+		}
+		if len(page) < exportPage {
+			return nil
+		}
+		after, afterID = page[len(page)-1].Key, page[len(page)-1].FirstID
+	}
 }
 
 // Export writes the entries typed here as a list file; for aliases the library's own names come with them.
@@ -144,34 +203,16 @@ func (s Service) Export(ctx context.Context, out io.Writer, purpose, format stri
 	if err := s.Names.Own(ctx, func(a library.ListAlias) error { return writer.Write(fileEntry(a)) }); err != nil {
 		return fmt.Errorf("namelist: export: %w", err)
 	}
-	list, err := s.own(ctx, purpose)
-	if err != nil {
-		return err
+	if err := s.OwnAliases(ctx, writer.Write); err != nil {
+		return fmt.Errorf("namelist: export: %w", err)
 	}
-	after, afterID := "", int64(0)
-	for {
-		page, err := s.Names.Merged(ctx, "", after, afterID, exportPage)
-		if err != nil {
-			return fmt.Errorf("namelist: export: %w", err)
-		}
-		for _, merged := range page {
-			if slices.Contains(merged.ListIDs, list.ID) {
-				if err := writer.Write(fileEntry(merged.ListAlias)); err != nil {
-					return fmt.Errorf("namelist: export: %w", err)
-				}
-			}
-		}
-		if len(page) < exportPage {
-			return writer.Close()
-		}
-		after, afterID = page[len(page)-1].Key, page[len(page)-1].FirstID
-	}
+	return writer.Close()
 }
 
 const exportPage = 500
 
 func (s Service) exportBlocks(ctx context.Context, out io.Writer, format string) error {
-	stored, err := s.Lists.BlockEntries(ctx)
+	own, err := s.OwnBlocks(ctx)
 	if err != nil {
 		return fmt.Errorf("namelist: export: %w", err)
 	}
@@ -179,11 +220,9 @@ func (s Service) exportBlocks(ctx context.Context, out io.Writer, format string)
 	if err != nil {
 		return fmt.Errorf("namelist: export: %w", err)
 	}
-	for _, entry := range stored {
-		if entry.ListKind == settings.NameListOwn {
-			if err := writer.Write(entry.Block); err != nil {
-				return fmt.Errorf("namelist: export: %w", err)
-			}
+	for _, entry := range own {
+		if err := writer.Write(entry); err != nil {
+			return fmt.Errorf("namelist: export: %w", err)
 		}
 	}
 	return writer.Close()

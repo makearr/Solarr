@@ -14,6 +14,7 @@ import (
 
 	"github.com/goccy/go-yaml"
 
+	"github.com/makearr/Solarr/internal/identify/listfile"
 	"github.com/makearr/Solarr/internal/db/store/gen/settingsdb"
 	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/internal/platform/config"
@@ -38,6 +39,10 @@ type Document struct {
 	ExclusionPatterns []ExclusionPatternEntry      `yaml:"exclusion_patterns,omitempty"`
 	Discover          *DiscoverEntry               `yaml:"discover,omitempty"`
 	Transcode         *TranscodeEntry              `yaml:"transcode,omitempty"`
+	// NameLists are the alias and block lists, with the entries typed here below; the API layer fills and applies all three.
+	NameLists    []NameListEntry  `yaml:"name_lists,omitempty"`
+	AliasEntries []listfile.Entry `yaml:"alias_entries,omitempty"`
+	BlockEntries []listfile.Block `yaml:"block_entries,omitempty"`
 	// Schedules holds each task's stored overrides by task key; a task absent here runs on its defaults.
 	Schedules map[string]ScheduleEntry `yaml:"schedules,omitempty"`
 	// The three below are filled and applied by the API layer (webhooks and definition files are not in the settings snapshot).

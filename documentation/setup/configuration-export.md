@@ -34,6 +34,11 @@ A `transcode` block carries the master switch, the lane limits, the originals po
 `media_type/name`) and every saved setup (keyed by its target's `media_type/name`, the document as in the API). A library
 or target the importing instance lacks is skipped; a setup that does not validate refuses the whole block before anything is written.
 
+`name_lists` carries every [alias and block list](../reference/block-lists.md) with its address or path and whether it is
+on; `alias_entries` and `block_entries` carry the entries typed here, never what a list brought. An address is written
+without its user name, password and key-like parameters; an import keeps the stored address of a list it already has, and
+a new list with such an address needs the key added. An import adds and updates lists by name, removes none.
+
 The Backups page downloads the document and restores one (2026-09-24).
 
 ## Restoring a whole backup
