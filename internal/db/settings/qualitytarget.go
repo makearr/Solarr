@@ -42,6 +42,7 @@ func targetFromRow(row settingsdb.QualityTarget) QualityTarget {
 		EncoderPreset: row.EncoderPreset, MaxFrameRate: row.MaxFrameRate.Float64, Chapters: row.Chapters == 1, Builtin: row.Builtin == 1,
 		ProfileID: nullInt64Ptr(row.ProfileID), EncoderTune: row.EncoderTune, Deinterlace: row.Deinterlace == 1,
 		PageLong: row.PageLong.Int64, PageShort: row.PageShort.Int64, ImageFormat: row.ImageFormat, ImageQuality: row.ImageQuality.Int64,
+		SubtitleForced: row.SubtitleForced, SubtitleHearing: row.SubtitleHearingImpaired,
 	}
 }
 
@@ -58,6 +59,7 @@ func (t QualityTarget) createParams() settingsdb.CreateQualityTargetParams {
 		EncoderPreset: t.EncoderPreset, MaxFrameRate: floatToNull(t.MaxFrameRate), Chapters: boolToInt(t.Chapters),
 		ProfileID: nullInt64(t.ProfileID), EncoderTune: t.EncoderTune, Deinterlace: boolToInt(t.Deinterlace),
 		PageLong: positiveToNull(t.PageLong), PageShort: positiveToNull(t.PageShort), ImageFormat: t.ImageFormat, ImageQuality: positiveToNull(t.ImageQuality),
+		SubtitleForced: cmp.Or(t.SubtitleForced, "keep"), SubtitleHearingImpaired: cmp.Or(t.SubtitleHearing, "fallback"),
 	}
 }
 
@@ -74,6 +76,7 @@ func (t QualityTarget) updateParams() settingsdb.UpdateQualityTargetParams {
 		EncoderPreset: t.EncoderPreset, MaxFrameRate: floatToNull(t.MaxFrameRate), Chapters: boolToInt(t.Chapters),
 		ProfileID: nullInt64(t.ProfileID), EncoderTune: t.EncoderTune, Deinterlace: boolToInt(t.Deinterlace),
 		PageLong: positiveToNull(t.PageLong), PageShort: positiveToNull(t.PageShort), ImageFormat: t.ImageFormat, ImageQuality: positiveToNull(t.ImageQuality),
+		SubtitleForced: cmp.Or(t.SubtitleForced, "keep"), SubtitleHearingImpaired: cmp.Or(t.SubtitleHearing, "fallback"),
 	}
 }
 
@@ -88,6 +91,7 @@ func (t QualityTarget) entry() QualityTargetEntry {
 		Label: t.Label, Description: t.Description, SampleRateHz: t.SampleRateHz, BitDepth: t.BitDepth, EncoderPreset: t.EncoderPreset,
 		MaxFrameRate: t.MaxFrameRate, Chapters: t.Chapters, EncoderTune: t.EncoderTune, Deinterlace: t.Deinterlace,
 		PageLong: t.PageLong, PageShort: t.PageShort, ImageFormat: t.ImageFormat, ImageQuality: t.ImageQuality,
+		SubtitleForced: notDefault(t.SubtitleForced, "keep"), SubtitleHearing: notDefault(t.SubtitleHearing, "fallback"),
 	}
 }
 
@@ -102,6 +106,7 @@ func (e QualityTargetEntry) target() QualityTarget {
 		Label: e.Label, Description: e.Description, SampleRateHz: e.SampleRateHz, BitDepth: e.BitDepth, EncoderPreset: e.EncoderPreset,
 		MaxFrameRate: e.MaxFrameRate, Chapters: e.Chapters, EncoderTune: e.EncoderTune, Deinterlace: e.Deinterlace,
 		PageLong: e.PageLong, PageShort: e.PageShort, ImageFormat: e.ImageFormat, ImageQuality: e.ImageQuality,
+		SubtitleForced: e.SubtitleForced, SubtitleHearing: e.SubtitleHearing,
 	}
 }
 

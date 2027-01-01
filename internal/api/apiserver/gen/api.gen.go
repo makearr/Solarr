@@ -4075,6 +4075,51 @@ func (e QualityProfileWriteSubtitleHearingImpaired) Valid() bool {
 	}
 }
 
+// Defines values for QualityTargetSubtitleForced.
+const (
+	QualityTargetSubtitleForcedDrop       QualityTargetSubtitleForced = "drop"
+	QualityTargetSubtitleForcedKeep       QualityTargetSubtitleForced = "keep"
+	QualityTargetSubtitleForcedKeepSearch QualityTargetSubtitleForced = "keep_search"
+)
+
+// Valid indicates whether the value is a known member of the QualityTargetSubtitleForced enum.
+func (e QualityTargetSubtitleForced) Valid() bool {
+	switch e {
+	case QualityTargetSubtitleForcedDrop:
+		return true
+	case QualityTargetSubtitleForcedKeep:
+		return true
+	case QualityTargetSubtitleForcedKeepSearch:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for QualityTargetSubtitleHearingImpaired.
+const (
+	QualityTargetSubtitleHearingImpairedDrop     QualityTargetSubtitleHearingImpaired = "drop"
+	QualityTargetSubtitleHearingImpairedFallback QualityTargetSubtitleHearingImpaired = "fallback"
+	QualityTargetSubtitleHearingImpairedKeep     QualityTargetSubtitleHearingImpaired = "keep"
+	QualityTargetSubtitleHearingImpairedPrefer   QualityTargetSubtitleHearingImpaired = "prefer"
+)
+
+// Valid indicates whether the value is a known member of the QualityTargetSubtitleHearingImpaired enum.
+func (e QualityTargetSubtitleHearingImpaired) Valid() bool {
+	switch e {
+	case QualityTargetSubtitleHearingImpairedDrop:
+		return true
+	case QualityTargetSubtitleHearingImpairedFallback:
+		return true
+	case QualityTargetSubtitleHearingImpairedKeep:
+		return true
+	case QualityTargetSubtitleHearingImpairedPrefer:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for QueueItemClientState.
 const (
 	QueueItemClientStateCompleted   QueueItemClientState = "completed"
@@ -14763,6 +14808,12 @@ type QualityTarget struct {
 	// SampleRateHz Audio sample rate in Hz, e.g. 48000; 0 or absent when it does not care.
 	SampleRateHz *int64 `json:"sample_rate_hz,omitempty"`
 
+	// SubtitleForced Forced subtitles of a work judged by this target (video): taken when a release or folder brings them, also downloaded and listed as wanted, or not kept. Absent leaves it as it is.
+	SubtitleForced *QualityTargetSubtitleForced `json:"subtitle_forced,omitempty"`
+
+	// SubtitleHearingImpaired Subtitles for the hearing impaired of a work judged by this target (video). Absent leaves it as it is.
+	SubtitleHearingImpaired *QualityTargetSubtitleHearingImpaired `json:"subtitle_hearing_impaired,omitempty"`
+
 	// SubtitleLanguages Language codes of which one is enough; empty when it does not care.
 	SubtitleLanguages *[]string `json:"subtitle_languages,omitempty"`
 	TolerancePct      int64     `json:"tolerance_pct"`
@@ -14773,6 +14824,12 @@ type QualityTarget struct {
 	// VideoCodec e.g. h265, h264, av1; empty when it does not care.
 	VideoCodec *string `json:"video_codec,omitempty"`
 }
+
+// QualityTargetSubtitleForced Forced subtitles of a work judged by this target (video): taken when a release or folder brings them, also downloaded and listed as wanted, or not kept. Absent leaves it as it is.
+type QualityTargetSubtitleForced string
+
+// QualityTargetSubtitleHearingImpaired Subtitles for the hearing impaired of a work judged by this target (video). Absent leaves it as it is.
+type QualityTargetSubtitleHearingImpaired string
 
 // Queue defines model for Queue.
 type Queue struct {

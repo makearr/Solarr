@@ -16106,6 +16106,8 @@ components:
         media_type: { type: string, description: The media type it serves; fixed once made. }
         crf: { type: number, description: 'The constant rate factor a file''s encoder settings state; a file at or below it meets it, one that states none is not held against it. 0 or absent when it does not care.' }
         prefer_over: { type: boolean, description: 'More quality beats less: a release above the target ranks before one below it, and overshooting a number costs less than undershooting it.' }
+        subtitle_forced: { type: string, enum: [keep, keep_search, drop], description: "Forced subtitles of a work judged by this target (video): taken when a release or folder brings them, also downloaded and listed as wanted, or not kept. Absent leaves it as it is." }
+        subtitle_hearing_impaired: { type: string, enum: [keep, drop, prefer, fallback], description: "Subtitles for the hearing impaired of a work judged by this target (video). Absent leaves it as it is." }
         ignore_below: { type: boolean, description: 'A release below the target ranks after every one at or above it, so it is only chosen when nothing at or above exists.' }
         audio_codec: { type: string, description: 'As ffprobe names it: aac, mp3, flac, opus. May be empty for a video target.' }
         container: { type: string, description: 'The file type: m4a, mp3, flac; mkv or mp4 for video. May be empty for a video target.' }

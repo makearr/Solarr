@@ -127,44 +127,46 @@ const createQualityTarget = `-- name: CreateQualityTarget :one
 INSERT INTO quality_target (name, media_type, audio_codec, container, bitrate_kbps, tolerance_pct, resolution, video_codec, hdr,
   audio_channels, audio_languages, subtitle_languages, audio_bitrate_kbps, video_bitrate_kbps, frame_rate, crf, prefer_over, ignore_below,
   label, description, sample_rate_hz, bit_depth, encoder_preset, max_frame_rate, chapters, profile_id, encoder_tune, deinterlace,
-  page_long, page_short, image_format, image_quality)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  page_long, page_short, image_format, image_quality, subtitle_forced, subtitle_hearing_impaired)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 RETURNING id
 `
 
 type CreateQualityTargetParams struct {
-	Name              string
-	MediaType         string
-	AudioCodec        string
-	Container         string
-	BitrateKbps       sql.NullInt64
-	TolerancePct      int64
-	Resolution        string
-	VideoCodec        string
-	Hdr               string
-	AudioChannels     string
-	AudioLanguages    string
-	SubtitleLanguages string
-	AudioBitrateKbps  sql.NullInt64
-	VideoBitrateKbps  sql.NullInt64
-	FrameRate         sql.NullFloat64
-	Crf               sql.NullFloat64
-	PreferOver        int64
-	IgnoreBelow       int64
-	Label             string
-	Description       string
-	SampleRateHz      sql.NullInt64
-	BitDepth          sql.NullInt64
-	EncoderPreset     string
-	MaxFrameRate      sql.NullFloat64
-	Chapters          int64
-	ProfileID         sql.NullInt64
-	EncoderTune       string
-	Deinterlace       int64
-	PageLong          sql.NullInt64
-	PageShort         sql.NullInt64
-	ImageFormat       string
-	ImageQuality      sql.NullInt64
+	Name                    string
+	MediaType               string
+	AudioCodec              string
+	Container               string
+	BitrateKbps             sql.NullInt64
+	TolerancePct            int64
+	Resolution              string
+	VideoCodec              string
+	Hdr                     string
+	AudioChannels           string
+	AudioLanguages          string
+	SubtitleLanguages       string
+	AudioBitrateKbps        sql.NullInt64
+	VideoBitrateKbps        sql.NullInt64
+	FrameRate               sql.NullFloat64
+	Crf                     sql.NullFloat64
+	PreferOver              int64
+	IgnoreBelow             int64
+	Label                   string
+	Description             string
+	SampleRateHz            sql.NullInt64
+	BitDepth                sql.NullInt64
+	EncoderPreset           string
+	MaxFrameRate            sql.NullFloat64
+	Chapters                int64
+	ProfileID               sql.NullInt64
+	EncoderTune             string
+	Deinterlace             int64
+	PageLong                sql.NullInt64
+	PageShort               sql.NullInt64
+	ImageFormat             string
+	ImageQuality            sql.NullInt64
+	SubtitleForced          string
+	SubtitleHearingImpaired string
 }
 
 func (q *Queries) CreateQualityTarget(ctx context.Context, arg CreateQualityTargetParams) (int64, error) {
@@ -201,6 +203,8 @@ func (q *Queries) CreateQualityTarget(ctx context.Context, arg CreateQualityTarg
 		arg.PageShort,
 		arg.ImageFormat,
 		arg.ImageQuality,
+		arg.SubtitleForced,
+		arg.SubtitleHearingImpaired,
 	)
 	var id int64
 	err := row.Scan(&id)
@@ -533,7 +537,7 @@ const listQualityTargets = `-- name: ListQualityTargets :many
 SELECT id, name, media_type, audio_codec, container, bitrate_kbps, tolerance_pct, resolution, video_codec, hdr,
        audio_channels, audio_languages, subtitle_languages, audio_bitrate_kbps, video_bitrate_kbps, frame_rate, crf,
        prefer_over, ignore_below, label, description, sample_rate_hz, bit_depth, encoder_preset, max_frame_rate, chapters, builtin,
-       profile_id, encoder_tune, deinterlace, page_long, page_short, image_format, image_quality
+       profile_id, encoder_tune, deinterlace, page_long, page_short, image_format, image_quality, subtitle_forced, subtitle_hearing_impaired
 FROM quality_target ORDER BY media_type, name
 `
 
@@ -581,6 +585,8 @@ func (q *Queries) ListQualityTargets(ctx context.Context) ([]QualityTarget, erro
 			&i.PageShort,
 			&i.ImageFormat,
 			&i.ImageQuality,
+			&i.SubtitleForced,
+			&i.SubtitleHearingImpaired,
 		); err != nil {
 			return nil, err
 		}
@@ -754,43 +760,45 @@ UPDATE quality_target SET name = ?, audio_codec = ?, container = ?, bitrate_kbps
   video_codec = ?, hdr = ?, audio_channels = ?, audio_languages = ?, subtitle_languages = ?, audio_bitrate_kbps = ?,
   video_bitrate_kbps = ?, frame_rate = ?, crf = ?, prefer_over = ?, ignore_below = ?, label = ?, description = ?,
   sample_rate_hz = ?, bit_depth = ?, encoder_preset = ?, max_frame_rate = ?, chapters = ?, profile_id = ?, encoder_tune = ?, deinterlace = ?,
-  page_long = ?, page_short = ?, image_format = ?, image_quality = ?
+  page_long = ?, page_short = ?, image_format = ?, image_quality = ?, subtitle_forced = ?, subtitle_hearing_impaired = ?
 WHERE id = ?
 `
 
 type UpdateQualityTargetParams struct {
-	Name              string
-	AudioCodec        string
-	Container         string
-	BitrateKbps       sql.NullInt64
-	TolerancePct      int64
-	Resolution        string
-	VideoCodec        string
-	Hdr               string
-	AudioChannels     string
-	AudioLanguages    string
-	SubtitleLanguages string
-	AudioBitrateKbps  sql.NullInt64
-	VideoBitrateKbps  sql.NullInt64
-	FrameRate         sql.NullFloat64
-	Crf               sql.NullFloat64
-	PreferOver        int64
-	IgnoreBelow       int64
-	Label             string
-	Description       string
-	SampleRateHz      sql.NullInt64
-	BitDepth          sql.NullInt64
-	EncoderPreset     string
-	MaxFrameRate      sql.NullFloat64
-	Chapters          int64
-	ProfileID         sql.NullInt64
-	EncoderTune       string
-	Deinterlace       int64
-	PageLong          sql.NullInt64
-	PageShort         sql.NullInt64
-	ImageFormat       string
-	ImageQuality      sql.NullInt64
-	ID                int64
+	Name                    string
+	AudioCodec              string
+	Container               string
+	BitrateKbps             sql.NullInt64
+	TolerancePct            int64
+	Resolution              string
+	VideoCodec              string
+	Hdr                     string
+	AudioChannels           string
+	AudioLanguages          string
+	SubtitleLanguages       string
+	AudioBitrateKbps        sql.NullInt64
+	VideoBitrateKbps        sql.NullInt64
+	FrameRate               sql.NullFloat64
+	Crf                     sql.NullFloat64
+	PreferOver              int64
+	IgnoreBelow             int64
+	Label                   string
+	Description             string
+	SampleRateHz            sql.NullInt64
+	BitDepth                sql.NullInt64
+	EncoderPreset           string
+	MaxFrameRate            sql.NullFloat64
+	Chapters                int64
+	ProfileID               sql.NullInt64
+	EncoderTune             string
+	Deinterlace             int64
+	PageLong                sql.NullInt64
+	PageShort               sql.NullInt64
+	ImageFormat             string
+	ImageQuality            sql.NullInt64
+	SubtitleForced          string
+	SubtitleHearingImpaired string
+	ID                      int64
 }
 
 func (q *Queries) UpdateQualityTarget(ctx context.Context, arg UpdateQualityTargetParams) error {
@@ -826,6 +834,8 @@ func (q *Queries) UpdateQualityTarget(ctx context.Context, arg UpdateQualityTarg
 		arg.PageShort,
 		arg.ImageFormat,
 		arg.ImageQuality,
+		arg.SubtitleForced,
+		arg.SubtitleHearingImpaired,
 		arg.ID,
 	)
 	return err

@@ -295,6 +295,20 @@ function TargetFields({ target, onChange }: { target: QualityTarget; onChange: (
       )}
       {!audioOnly && !documentOnly && (
         <Group title={t("player.subtitles")}>
+          <Pick
+            label={t("qualityProfileEditor.forcedSubtitles")}
+            value={target.subtitle_forced ?? "keep"}
+            options={[["keep", t("qualityProfileEditor.subtitlesKeep")], ["keep_search", t("qualityProfileEditor.subtitlesKeepSearch")], ["drop", t("qualityProfileEditor.subtitlesDrop")]]}
+            onChange={(forced) => set({ subtitle_forced: forced as QualityTarget["subtitle_forced"] })}
+            any={null}
+          />
+          <Pick
+            label={t("qualityProfileEditor.hearingSubtitles")}
+            value={target.subtitle_hearing_impaired ?? "fallback"}
+            options={[["fallback", t("qualityProfileEditor.subtitlesFallback")], ["prefer", t("qualityProfileEditor.subtitlesPrefer")], ["keep", t("qualityProfileEditor.subtitlesKeep")], ["drop", t("qualityProfileEditor.subtitlesDrop")]]}
+            onChange={(hearing) => set({ subtitle_hearing_impaired: hearing as QualityTarget["subtitle_hearing_impaired"] })}
+            any={null}
+          />
           <LanguagePicker
             label={t("qualityTargets.subtitleLanguageAnyOf")}
             help={t("qualityTargets.embeddedTracksAndSidecarFiles")}

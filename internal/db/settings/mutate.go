@@ -913,6 +913,7 @@ func (c *Cache) SetCategoryTargetAuto(ctx context.Context, categoryID int64, aut
 // CreateQualityTarget adds a named target a library may aim for; every problem is reported at once.
 func (c *Cache) CreateQualityTarget(ctx context.Context, target QualityTarget) (QualityTarget, error) {
 	target.MediaType = TargetFamily(target.MediaType)
+	target.SubtitleForced, target.SubtitleHearing = cmp.Or(target.SubtitleForced, "keep"), cmp.Or(target.SubtitleHearing, "fallback")
 	if problems := c.validateTargetName(target, 0); len(problems) > 0 {
 		return QualityTarget{}, problems
 	}
@@ -936,6 +937,8 @@ func (c *Cache) UpdateQualityTarget(ctx context.Context, target QualityTarget) e
 		return fmt.Errorf("%w: quality target %d", ErrNotFound, target.ID)
 	}
 	target.MediaType = existing.MediaType
+	// An edit that names neither leaves the subtitle rules as they are.
+	target.SubtitleForced, target.SubtitleHearing = cmp.Or(target.SubtitleForced, existing.SubtitleForced), cmp.Or(target.SubtitleHearing, existing.SubtitleHearing)
 	if problems := c.validateTargetName(target, target.ID); len(problems) > 0 {
 		return problems
 	}
@@ -1035,6 +1038,10 @@ func validateQualityTarget(target *QualityTarget) config.Problems {
 				problems = append(problems, config.Problem{Path: path, Value: language, Expectation: "language codes such as en or de"})
 			}
 		}
+	}
+	for _, problem := range subtitleRuleProblems(target.SubtitleForced, target.SubtitleHearing) {
+		problem.Path = "target." + problem.Path
+		problems = append(problems, problem)
 	}
 	if target.TolerancePct < 0 || target.TolerancePct > maxTargetTolerancePct {
 		problems = append(problems, config.Problem{Path: "target.tolerance_pct",

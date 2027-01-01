@@ -65,3 +65,24 @@ func TestSubtitleProvider_CredentialsAreSealedKeptOnASwitchAndClearedByAnEmptyOn
 		t.Error("an unknown provider was saved")
 	}
 }
+
+// A target keeps its subtitle rules through an edit that names none, and an automatic target takes its profile's.
+func TestQualityTarget_KeepsAndInheritsSubtitleRules(t *testing.T) {
+	cache, _ := newCache(t)
+	target, err := cache.CreateQualityTarget(t.Context(), settings.QualityTarget{Name: "Own", MediaType: "video", Resolution: "1080p", SubtitleForced: "drop"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	edited := target
+	edited.SubtitleForced, edited.SubtitleHearing = "", ""
+	if err := cache.UpdateQualityTarget(t.Context(), edited); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := cache.Snapshot().QualityTarget(target.ID); got.SubtitleForced != "drop" || got.SubtitleHearing != "fallback" {
+		t.Errorf("after an edit = %q, %q; want drop, fallback", got.SubtitleForced, got.SubtitleHearing)
+	}
+	auto, ok := settings.AutoTarget(settings.QualityProfile{Name: "P", RulesJSON: `{"tiers":{"resolution":[["1080p"]]}}`, SubtitleForced: "keep_search", SubtitleHearing: "prefer"}, "movie")
+	if !ok || auto.SubtitleForced != "keep_search" || auto.SubtitleHearing != "prefer" {
+		t.Errorf("automatic target = %+v, %t; want the profile's rules", auto, ok)
+	}
+}

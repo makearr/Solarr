@@ -393,7 +393,7 @@ const catalogue = {
   "work.file.keepBringsIt": "Keep here brings it back.",
   "work.file.keepBringsThem": "Keep here brings them back.",
   "subtitleSettings.page": "Subtitles",
-  "subtitleSettings.intro": "Which subtitles each video library wants and where Solarr may look for them. Nothing is downloaded while a library's profile is off or no provider is switched on.",
+  "subtitleSettings.intro": "Which subtitles each video library wants and where Solarr may look for them. Nothing is downloaded while a library's profile is off or no provider is switched on. Whether forced subtitles and those for the hearing impaired are wanted is set under Quality: on the library's target quality, or on its quality profile where it uses one.",
   "subtitleSettings.providers": "Providers",
   "subtitleSettings.providersHelp": "Asked in this order. A provider with an account needs it before it can be switched on.",
   "subtitleSettings.bazarr": "Import from Bazarr",

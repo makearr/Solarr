@@ -100,24 +100,49 @@ CREATE TABLE alias_list (
 ALTER TABLE quality_profile ADD COLUMN subtitle_forced TEXT NOT NULL DEFAULT 'keep' CHECK (subtitle_forced IN ('keep', 'keep_search', 'drop'));
 ALTER TABLE quality_profile ADD COLUMN subtitle_hearing_impaired TEXT NOT NULL DEFAULT 'fallback' CHECK (subtitle_hearing_impaired IN ('keep', 'drop', 'prefer', 'fallback'));
 
--- And their forced rules: "also" meant search for them too; libraries that disagree leave "keep".
+ALTER TABLE quality_target ADD COLUMN subtitle_forced TEXT NOT NULL DEFAULT 'keep' CHECK (subtitle_forced IN ('keep', 'keep_search', 'drop'));
+ALTER TABLE quality_target ADD COLUMN subtitle_hearing_impaired TEXT NOT NULL DEFAULT 'fallback' CHECK (subtitle_hearing_impaired IN ('keep', 'drop', 'prefer', 'fallback'));
+
+-- The libraries' old rules move to what each is judged by: its quality profiles (its own, else its type's), else its target
+-- when it has one, else the default profile.
+CREATE TABLE subtitle_move (category_id INTEGER NOT NULL, on_target INTEGER NOT NULL, ref INTEGER NOT NULL);
+INSERT INTO subtitle_move
+SELECT l.category_id, 0, p.value FROM library_setting l, json_each(l.value_json) p WHERE l.key = 'quality.profiles';
+INSERT INTO subtitle_move
+SELECT c.id, 0, p.value FROM category c, instance_setting i, json_each(i.value_json, '$.' || c.media_type || '.quality_profile_ids') p
+WHERE i.key = 'library.type_defaults'
+  AND NOT EXISTS (SELECT 1 FROM library_setting l WHERE l.category_id = c.id AND l.key = 'quality.profiles');
+INSERT INTO subtitle_move
+SELECT c.id, 1, COALESCE(t.target_id, json_extract(i.value_json, '$.' || c.media_type || '.target_id'))
+FROM category c
+LEFT JOIN category_target t ON t.category_id = c.id
+LEFT JOIN instance_setting i ON i.key = 'library.type_defaults'
+  AND NOT EXISTS (SELECT 1 FROM category_target_auto a WHERE a.category_id = c.id)
+WHERE c.id NOT IN (SELECT category_id FROM subtitle_move)
+  AND COALESCE(t.target_id, json_extract(i.value_json, '$.' || c.media_type || '.target_id')) IS NOT NULL;
+INSERT INTO subtitle_move
+SELECT c.id, 0, q.id FROM category c JOIN quality_profile q ON q.media_type = c.media_type AND q.name IN ('Any', 'Movie Any')
+WHERE c.id NOT IN (SELECT category_id FROM subtitle_move);
+
+-- Libraries that share a profile or a target and disagree leave the default. Forced "also" meant search for them too.
 UPDATE quality_profile SET subtitle_forced = (
   SELECT CASE WHEN COUNT(DISTINCT s.forced) = 1 AND MIN(s.forced) = 'also' THEN 'keep_search' ELSE 'keep' END
-  FROM category_subtitle s JOIN category c ON c.id = s.category_id
-  WHERE EXISTS (SELECT 1 FROM library_setting l, json_each(l.value_json) p WHERE l.category_id = c.id AND l.key = 'quality.profiles' AND p.value = quality_profile.id)
-     OR (NOT EXISTS (SELECT 1 FROM library_setting l WHERE l.category_id = c.id AND l.key = 'quality.profiles')
-         AND quality_profile.name IN ('Any', 'Movie Any') AND quality_profile.media_type = c.media_type)
-);
-
--- The libraries' old hearing-impaired rules move to the profiles they use; libraries that disagree leave the default.
-UPDATE quality_profile SET subtitle_hearing_impaired = (
+  FROM subtitle_move m JOIN category_subtitle s ON s.category_id = m.category_id WHERE m.on_target = 0 AND m.ref = quality_profile.id
+), subtitle_hearing_impaired = (
   SELECT CASE WHEN COUNT(DISTINCT s.hearing_impaired) = 1
               THEN CASE MIN(s.hearing_impaired) WHEN 'ignore' THEN 'drop' WHEN 'only' THEN 'prefer' ELSE 'fallback' END
               ELSE 'fallback' END
-  FROM category_subtitle s JOIN category c ON c.id = s.category_id
-  WHERE EXISTS (SELECT 1 FROM library_setting l, json_each(l.value_json) p WHERE l.category_id = c.id AND l.key = 'quality.profiles' AND p.value = quality_profile.id)
-     OR (NOT EXISTS (SELECT 1 FROM library_setting l WHERE l.category_id = c.id AND l.key = 'quality.profiles')
-         AND quality_profile.name IN ('Any', 'Movie Any') AND quality_profile.media_type = c.media_type)
+  FROM subtitle_move m JOIN category_subtitle s ON s.category_id = m.category_id WHERE m.on_target = 0 AND m.ref = quality_profile.id
 );
+UPDATE quality_target SET subtitle_forced = (
+  SELECT CASE WHEN COUNT(DISTINCT s.forced) = 1 AND MIN(s.forced) = 'also' THEN 'keep_search' ELSE 'keep' END
+  FROM subtitle_move m JOIN category_subtitle s ON s.category_id = m.category_id WHERE m.on_target = 1 AND m.ref = quality_target.id
+), subtitle_hearing_impaired = (
+  SELECT CASE WHEN COUNT(DISTINCT s.hearing_impaired) = 1
+              THEN CASE MIN(s.hearing_impaired) WHEN 'ignore' THEN 'drop' WHEN 'only' THEN 'prefer' ELSE 'fallback' END
+              ELSE 'fallback' END
+  FROM subtitle_move m JOIN category_subtitle s ON s.category_id = m.category_id WHERE m.on_target = 1 AND m.ref = quality_target.id
+);
+DROP TABLE subtitle_move;
 ALTER TABLE category_subtitle DROP COLUMN forced;
 ALTER TABLE category_subtitle DROP COLUMN hearing_impaired;

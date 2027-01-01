@@ -37,7 +37,8 @@ func AutoTarget(profile QualityProfile, mediaType string) (target QualityTarget,
 	}
 	target = QualityTarget{
 		Name: AutoTargetLabel + ": " + profile.Name, MediaType: TargetFamily(mediaType), Label: AutoTargetLabel,
-		Description: "The average of the library's first quality profile, " + profile.Name + ".",
+		Description:    "The average of the library's first quality profile, " + profile.Name + ".",
+		SubtitleForced: profile.SubtitleForced, SubtitleHearing: profile.SubtitleHearing,
 	}
 	switch {
 	case AudioMediaTypes[mediaType]:

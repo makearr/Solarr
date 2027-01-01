@@ -523,40 +523,42 @@ type QualityProfile struct {
 }
 
 type QualityTarget struct {
-	ID                int64
-	Name              string
-	MediaType         string
-	AudioCodec        string
-	Container         string
-	BitrateKbps       sql.NullInt64
-	TolerancePct      int64
-	Resolution        string
-	VideoCodec        string
-	Hdr               string
-	AudioChannels     string
-	AudioLanguages    string
-	SubtitleLanguages string
-	AudioBitrateKbps  sql.NullInt64
-	VideoBitrateKbps  sql.NullInt64
-	FrameRate         sql.NullFloat64
-	Crf               sql.NullFloat64
-	PreferOver        int64
-	IgnoreBelow       int64
-	Label             string
-	Description       string
-	SampleRateHz      sql.NullInt64
-	BitDepth          sql.NullInt64
-	EncoderPreset     string
-	MaxFrameRate      sql.NullFloat64
-	Chapters          int64
-	Builtin           int64
-	ProfileID         sql.NullInt64
-	EncoderTune       string
-	Deinterlace       int64
-	PageLong          sql.NullInt64
-	PageShort         sql.NullInt64
-	ImageFormat       string
-	ImageQuality      sql.NullInt64
+	ID                      int64
+	Name                    string
+	MediaType               string
+	AudioCodec              string
+	Container               string
+	BitrateKbps             sql.NullInt64
+	TolerancePct            int64
+	Resolution              string
+	VideoCodec              string
+	Hdr                     string
+	AudioChannels           string
+	AudioLanguages          string
+	SubtitleLanguages       string
+	AudioBitrateKbps        sql.NullInt64
+	VideoBitrateKbps        sql.NullInt64
+	FrameRate               sql.NullFloat64
+	Crf                     sql.NullFloat64
+	PreferOver              int64
+	IgnoreBelow             int64
+	Label                   string
+	Description             string
+	SampleRateHz            sql.NullInt64
+	BitDepth                sql.NullInt64
+	EncoderPreset           string
+	MaxFrameRate            sql.NullFloat64
+	Chapters                int64
+	Builtin                 int64
+	ProfileID               sql.NullInt64
+	EncoderTune             string
+	Deinterlace             int64
+	PageLong                sql.NullInt64
+	PageShort               sql.NullInt64
+	ImageFormat             string
+	ImageQuality            sql.NullInt64
+	SubtitleForced          string
+	SubtitleHearingImpaired string
 }
 
 type RootFolder struct {

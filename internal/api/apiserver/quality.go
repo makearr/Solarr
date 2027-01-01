@@ -336,6 +336,10 @@ func qualityTargetView(target settings.QualityTarget) gen.QualityTarget {
 	view.ProfileId, view.EncoderTune, view.Deinterlace = target.ProfileID, &target.EncoderTune, &target.Deinterlace
 	view.PageLong, view.PageShort, view.ImageFormat, view.ImageQuality = &target.PageLong, &target.PageShort, &target.ImageFormat, &target.ImageQuality
 	view.Chapters, view.Builtin = &target.Chapters, &target.Builtin
+	if target.SubtitleForced != "" {
+		forced, hearing := gen.QualityTargetSubtitleForced(target.SubtitleForced), gen.QualityTargetSubtitleHearingImpaired(target.SubtitleHearing)
+		view.SubtitleForced, view.SubtitleHearingImpaired = &forced, &hearing
+	}
 	if target.SampleRateHz > 0 {
 		view.SampleRateHz = &target.SampleRateHz
 	}
@@ -371,6 +375,7 @@ func qualityTargetFromBody(body gen.QualityTarget) settings.QualityTarget {
 		MaxFrameRate:  float64(derefOr(body.MaxFrameRate, 0)), Chapters: derefOr(body.Chapters, false),
 		ProfileID: body.ProfileId, EncoderTune: strings.ToLower(strings.TrimSpace(derefOr(body.EncoderTune, ""))), Deinterlace: derefOr(body.Deinterlace, false),
 		PageLong: derefOr(body.PageLong, 0), PageShort: derefOr(body.PageShort, 0), ImageFormat: strings.ToLower(strings.TrimSpace(derefOr(body.ImageFormat, ""))), ImageQuality: derefOr(body.ImageQuality, 0),
+		SubtitleForced: string(derefOr(body.SubtitleForced, "")), SubtitleHearing: string(derefOr(body.SubtitleHearingImpaired, "")),
 	}
 }
 

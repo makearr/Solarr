@@ -122,17 +122,21 @@ func LibraryProfiles(
 	if len(ids) == 0 {
 		ids = []int64{DefaultProfileID(snapshot, category)}
 	}
-	profileOverride, targetOverride, err := desired.Overrides(ctx, itemID)
-	if err != nil {
-		return nil, err
-	}
-	if profileOverride == 0 {
-		profileOverride, err = desired.TagProfile(ctx, itemID, func(id int64) bool {
-			profile, found := snapshot.QualityProfile(id)
-			return found && profile.MediaType == category.MediaType
-		})
-		if err != nil {
+	// A work nothing wants has no item, so no override and no tag of it applies.
+	var profileOverride, targetOverride int64
+	if itemID != 0 {
+		var err error
+		if profileOverride, targetOverride, err = desired.Overrides(ctx, itemID); err != nil {
 			return nil, err
+		}
+		if profileOverride == 0 {
+			profileOverride, err = desired.TagProfile(ctx, itemID, func(id int64) bool {
+				profile, found := snapshot.QualityProfile(id)
+				return found && profile.MediaType == category.MediaType
+			})
+			if err != nil {
+				return nil, err
+			}
 		}
 	}
 	overridden := profileOverride != 0

@@ -11284,6 +11284,16 @@ export interface components {
             crf?: number;
             /** @description More quality beats less: a release above the target ranks before one below it, and overshooting a number costs less than undershooting it. */
             prefer_over?: boolean;
+            /**
+             * @description Forced subtitles of a work judged by this target (video): taken when a release or folder brings them, also downloaded and listed as wanted, or not kept. Absent leaves it as it is.
+             * @enum {string}
+             */
+            subtitle_forced?: "keep" | "keep_search" | "drop";
+            /**
+             * @description Subtitles for the hearing impaired of a work judged by this target (video). Absent leaves it as it is.
+             * @enum {string}
+             */
+            subtitle_hearing_impaired?: "keep" | "drop" | "prefer" | "fallback";
             /** @description A release below the target ranks after every one at or above it, so it is only chosen when nothing at or above exists. */
             ignore_below?: boolean;
             /** @description As ffprobe names it: aac, mp3, flac, opus. May be empty for a video target. */

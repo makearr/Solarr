@@ -23,7 +23,8 @@ still lack a wanted subtitle.
 
 ## Which kinds are kept
 
-The video's quality profile says so, for importing and for downloading alike:
+The video's target quality says so where the library has only a target, else its quality profile, for importing and for
+downloading alike:
 
 * Forced subtitles: **Keep** (default) takes them when a release or folder brings them, never searches for them and never
   counts them as missing; **Keep and search** also downloads them and lists them under Wanted; **Do not keep**. A manual

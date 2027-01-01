@@ -413,6 +413,8 @@ type QualityTargetEntry struct {
 	PageShort         int64    `yaml:"page_short,omitempty"`
 	ImageFormat       string   `yaml:"image_format,omitempty"`
 	ImageQuality      int64    `yaml:"image_quality,omitempty"`
+	SubtitleForced    string   `yaml:"subtitle_forced,omitempty"`
+	SubtitleHearing   string   `yaml:"subtitle_hearing_impaired,omitempty"`
 	// Profile is the name of the content profile the target is tuned for.
 	Profile string `yaml:"profile,omitempty"`
 }

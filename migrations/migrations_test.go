@@ -311,3 +311,51 @@ func TestSettingsMigration_MovesTheForcedSubtitleRuleToTheProfiles(t *testing.T)
 		t.Errorf("subtitle_forced = %v, want %v", got, want)
 	}
 }
+
+// A library judged by its target alone moves its subtitle rules to the target, one with a profile to the profile.
+func TestSettingsMigration_MovesSubtitleRulesToWhatTheLibraryIsJudgedBy(t *testing.T) {
+	ctx := t.Context()
+	owner, err := migrations.Settings()
+	if err != nil {
+		t.Fatal(err)
+	}
+	opened, err := store.Open(ctx, clock.NewFakeAtEpoch(), store.Config{
+		Name: "settings", Path: filepath.Join(t.TempDir(), "settings.db"), ReadPoolSize: 2, Logger: slog.New(slog.DiscardHandler),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = opened.Close() })
+	before := owner
+	before.Migrations = owner.Migrations[:len(owner.Migrations)-1]
+	if err := store.Migrate(ctx, opened, t.TempDir(), before); err != nil {
+		t.Fatal(err)
+	}
+	for _, statement := range []string{
+		`INSERT INTO quality_target (id, name, media_type) VALUES (901, 'Own', 'video'), (902, 'Typed', 'video'), (903, 'Split', 'video'), (904, 'Beside', 'video')`,
+		`INSERT INTO quality_profile (id, name, rules_json, upgrade_json, media_type) VALUES (901, 'Listed', '{}', '{}', 'movie')`,
+		`INSERT INTO category (id, media_type, name, monitor_release_types) VALUES (1, 'movie', 'A', ''), (2, 'tv', 'B', ''), (3, 'movie', 'C', ''), (4, 'movie', 'D', ''), (5, 'movie', 'E', '')`,
+		`INSERT INTO category_target (category_id, target_id) VALUES (1, 901), (3, 903), (4, 903), (5, 904)`,
+		`INSERT INTO library_setting (category_id, key, value_json) VALUES (5, 'quality.profiles', '[901]')`,
+		`INSERT INTO instance_setting (key, value_json, updated_at) VALUES ('library.type_defaults', '{"tv":{"target_id":902}}', 1)`,
+		`INSERT INTO category_subtitle (category_id, forced, hearing_impaired) VALUES (1, 'also', 'only'), (2, 'also', 'ignore'), (3, 'also', 'any'), (4, 'ignore', 'any'), (5, 'also', 'any')`,
+	} {
+		if _, err := opened.Read().ExecContext(ctx, statement); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := store.Migrate(ctx, opened, t.TempDir(), owner); err != nil {
+		t.Fatal(err)
+	}
+	read := func(query string) []string { return queryStrings(ctx, t, opened.Read(), query) }
+	if got, want := read(`SELECT id || ':' || subtitle_forced || ':' || subtitle_hearing_impaired FROM quality_target WHERE id > 900 ORDER BY id`),
+		[]string{"901:keep_search:prefer", "902:keep_search:drop", "903:keep:fallback", "904:keep:fallback"}; !slices.Equal(got, want) {
+		t.Errorf("targets = %v, want %v", got, want)
+	}
+	if got, want := read(`SELECT subtitle_forced FROM quality_profile WHERE id = 901`), []string{"keep_search"}; !slices.Equal(got, want) {
+		t.Errorf("profile = %v, want %v", got, want)
+	}
+	if got := read(`SELECT name FROM sqlite_master WHERE name = 'subtitle_move'`); len(got) != 0 {
+		t.Errorf("the working table is left: %v", got)
+	}
+}

@@ -200,6 +200,8 @@ type QualityTarget struct {
 	PageLong, PageShort int64
 	ImageFormat         string
 	ImageQuality        int64
+	// SubtitleForced and SubtitleHearing say which subtitle files are kept and fetched for a work judged by this target (video).
+	SubtitleForced, SubtitleHearing string
 	// Builtin marks a preset Solarr shipped; it is editable like any other.
 	Builtin bool
 	// ProfileID is the content profile the target is tuned for; EncoderTune ("animation", "grain") and Deinterlace
