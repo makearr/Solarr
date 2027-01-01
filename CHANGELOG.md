@@ -4,6 +4,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- A book search also asks for a translated title and one pen name together with the author.
 - Video tracks and video discs of a release are no longer counted as missing tracks of the album.
 - Book and audiobook names joined by hyphens alone (`Author-Title-AUDIOBOOK-WEB-2020-GRP`), a posted file's usenet subject and hyphenated or 10-digit ISBNs are read.
 - A title written another way is recognised: "Book Two" and "Book 2", "Pt. II" and "Part 2", "Vol." and "Volume", "Mister" and "Mr", umlauts written out ("ue"), "L.Title" for "L'Title", and a book without the author's name in front of it.

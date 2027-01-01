@@ -138,9 +138,19 @@ func (bookSpec) Queries(w wanted) [][]judge.Query {
 		tiers = append(tiers, structured, withAuthor)
 	}
 	bare := []judge.Query{{Function: "search", Text: title}}
+	var localised []string
 	for _, alias := range w.aliases[:min(2, len(w.aliases))] {
 		if clean := releasefacts.CleanQuery(alias); clean != "" && clean != title {
+			localised = append(localised, clean)
 			bare = append(bare, judge.Query{Function: "search", Text: clean})
+		}
+	}
+	// A translated title is asked with the author too: alone it is often a common phrase.
+	if len(tiers) > 0 {
+		for _, author := range w.authors {
+			for _, other := range localised {
+				tiers[len(tiers)-1] = append(tiers[len(tiers)-1], judge.Query{Function: "search", Text: releasefacts.CleanQuery(author) + " " + other})
+			}
 		}
 	}
 	return append(tiers, bare)
