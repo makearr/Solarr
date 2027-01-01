@@ -611,7 +611,7 @@ var allowedInternalImports = map[string][]string{
 	"internal/metadata/audible":          {"internal/platform/httpx"},
 	"internal/identify/parsebook":        {"internal/identify/releasename", "internal/identify/edition", "internal/identify/titlekey"},
 	"internal/identify/edition":          {"internal/platform/language"},
-	"internal/identify/parsecomic":       {},
+	"internal/identify/parsecomic":       {"internal/identify/releasename"},
 	"internal/identify/readinglist":      {"internal/identify/titlekey", "internal/platform/xmltext"},
 	"internal/platform/xmltext":          {},
 	"internal/identify/comicinfo":        {"internal/platform/xmltext"},

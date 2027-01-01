@@ -6,6 +6,8 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+
+	"github.com/makearr/Solarr/internal/identify/releasename"
 )
 
 // Claim is what one name says; it is a claim until a file's own metadata or probe confirms it.
@@ -117,6 +119,9 @@ func Parse(name string) Claim {
 			c.Extension = ext
 			base = base[:dot]
 		}
+	}
+	if releasename.Hashed(base) {
+		return c
 	}
 	rest := downloadTail.ReplaceAllString(c.takeBrackets(base), "")
 	// A bracket taken out of a dotted name leaves a space that says nothing about how the name is written.
