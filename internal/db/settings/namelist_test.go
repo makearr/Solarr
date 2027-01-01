@@ -13,7 +13,7 @@ import (
 func TestTheShippedListCanOnlyBeTurnedOnOrOff(t *testing.T) {
 	cache, _ := newCache(t)
 	all, err := cache.NameLists(t.Context())
-	if err != nil || len(all) != 4 {
+	if err != nil || len(all) != 5 {
 		t.Fatalf("seeded = %+v, %v", all, err)
 	}
 	var shipped settings.NameList

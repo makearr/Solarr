@@ -100,6 +100,9 @@ CREATE TABLE name_list (
 INSERT INTO name_list (name, purpose, kind, format, refresh_hours)
 VALUES ('Solarr', 'alias', 'default', 'csv', 24), ('Own entries', 'alias', 'own', 'csv', 24),
        ('Solarr', 'block', 'default', 'csv', 24), ('Own entries', 'block', 'own', 'csv', 24);
+-- The shipped block list's release groups apart, so they can be turned off on their own.
+INSERT INTO name_list (name, purpose, kind, location, format, refresh_hours)
+VALUES ('Solarr: low-quality groups', 'block', 'default', 'groups', 'csv', 24);
 
 -- One entry of a block list; media_type '' is every type, allow switches the entry off in the other lists.
 CREATE TABLE block_entry (

@@ -49,6 +49,14 @@ export function listProblems(form: ListForm): string[] {
   return problems;
 }
 
+// The location of the built-in block list that holds the release groups alone.
+const GROUPS = "groups";
+
+export function builtInText(purpose: Purpose, location: string) {
+  if (purpose === "alias") return "lists.alias.builtin";
+  return location === GROUPS ? "lists.block.builtinGroups" : "lists.block.builtin";
+}
+
 export function AliasLists() {
   return <NameLists purpose="alias" />;
 }
@@ -103,7 +111,7 @@ function NameLists({ purpose }: { purpose: Purpose }) {
               <span className="font-medium">{list.name}</span>
               <span className="rounded-full border border-border-subtle px-1.5 py-px text-[0.6875rem] text-ink-muted">{tOr(`lists.kind.${list.kind}`, list.kind)}</span>
               {!list.enabled && <span className="rounded-full border border-warn px-1.5 py-px text-[0.6875rem] text-warn">{t("lists.off")}</span>}
-              <span className="truncate font-mono text-xs text-ink-muted">{list.location}</span>
+              <span className="truncate font-mono text-xs text-ink-muted">{list.kind === "default" ? "" : list.location}</span>
               <span className="ml-auto flex items-center gap-2">
                 {list.kind !== "own" && <Button onClick={() => refresh.mutate(list.id)} disabled={!list.enabled || refresh.isPending}>{t("lists.readNow")}</Button>}
                 {list.kind === "own" ? null : list.kind === "default" ? (
@@ -124,8 +132,8 @@ function NameLists({ purpose }: { purpose: Purpose }) {
                 )}
               </span>
             </div>
-            {list.kind === "default" && <p className="text-xs text-ink-muted">{t(purpose === "alias" ? "lists.alias.builtin" : "lists.block.builtin")}</p>}
-            {list.kind === "default" && purpose === "block" && !list.enabled && <p className="text-xs text-warn">{t("lists.block.builtinOff")}</p>}
+            {list.kind === "default" && <p className="text-xs text-ink-muted">{t(builtInText(purpose, list.location))}</p>}
+            {list.kind === "default" && purpose === "block" && list.location !== GROUPS && !list.enabled && <p className="text-xs text-warn">{t("lists.block.builtinOff")}</p>}
             {list.kind === "own" ? <p className="text-xs text-ink-muted">{t("lists.ownCount", { count: list.entries })}</p> : <Outcome list={list} />}
           </li>
         ))}

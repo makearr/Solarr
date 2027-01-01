@@ -9,9 +9,24 @@ Only offered releases are refused: a file already in a library, and an import, k
 **Settings > Block lists** shows every list's entries as one, searchable, each with the lists that bring it. An entry that
 several lists bring counts once. Your own entries count before an added list's, and an added list's before Solarr's.
 
-## The list Solarr ships
+## The lists Solarr ships
 
-**Solarr default** is built into the program. It can be turned off, not edited. With it off, and no list of your own,
+Two lists are built into the program, each with its own switch: **Solarr**, and **Solarr: low-quality groups**.
+
+| Refused | For |
+|---|---|
+| camera recordings, telesyncs, telecines, workprints, screeners, regional releases | films, series |
+| whole Blu-ray and DVD discs | films, series, adult |
+| 3D, upscaled, hardcoded subtitles (profile entries `3d`, `upscaled`, `hardcoded subtitles`) | films, series |
+| "sample only", trailers | films, series |
+| passwords, program files | every type |
+| summaries, study guides | books, audiobooks |
+| samplers | books, audiobooks, comics, music |
+| karaoke, tributes, "instrumental version" | music |
+
+**Solarr: low-quality groups** holds the release groups that [TRaSH Guides](https://trash-guides.info) rates low or
+mislabelled, for films and series. It is on, and common small encodes such as YTS are refused while it is: turn it off,
+or add `group` or one group's name under a quality profile's **Also accept**. Neither can be edited or removed. With both off, and no list of your own,
 nothing is refused by name: camera recordings and screeners are downloaded like any other release.
 Each row of `internal/service/namelist/default_blocks.csv` names its source and licence (see `ATTRIBUTION.md`).
 

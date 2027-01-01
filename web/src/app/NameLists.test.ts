@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { listProblems, builtInFirst, startsEnabled, waitsForRead } from "./NameLists";
+import { builtInText, listProblems, builtInFirst, startsEnabled, waitsForRead } from "./NameLists";
 
 test("a list needs a name, a usable source and a dump at most one read a day", () => {
   expect(listProblems({ name: "Titles", kind: "url", location: "https://lists.example/a.json", hours: 168 })).toEqual([]);
@@ -23,4 +23,10 @@ test("a list that is on and neither read nor failed is waited for", () => {
   expect(waitsForRead({ enabled: false, loaded_at: undefined, failure: undefined })).toBe(false);
   expect(waitsForRead({ enabled: true, loaded_at: "2027-01-01T10:00:00Z", failure: undefined })).toBe(false);
   expect(waitsForRead({ enabled: true, loaded_at: undefined, failure: "unreachable" })).toBe(false);
+});
+
+test("the built-in group list says what it costs", () => {
+  expect(builtInText("block", "groups")).toBe("lists.block.builtinGroups");
+  expect(builtInText("block", "")).toBe("lists.block.builtin");
+  expect(builtInText("alias", "")).toBe("lists.alias.builtin");
 });
