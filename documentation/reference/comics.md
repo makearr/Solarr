@@ -141,6 +141,11 @@ is kept in memory: after a restart the first refusal closes version 2 again.
 GCD gives issues only to a series no other source listed; ComicVine's and Metron's lists win. Variant covers are left
 out. Partial dates GCD writes with zeros ("1963-03-00") are kept as the part of the date it knows.
 
+An account is optional (Settings > Metadata, `user:password`, sealed like other provider keys). It is sent as HTTP Basic
+authentication to both APIs; comics.org's limits for one are 4000 requests a day on version 1 and 2000 on version 2, and
+Solarr keeps to 1900 of the latter, 100 of them for your searches. A refused account (401, 403) is set aside for an hour,
+or until it is changed, and Solarr asks without it meanwhile.
+
 ## Following a creator
 
 A writer, artist or other credited creator on a comic page can be followed like an author. The series come from ComicVine (it needs your key): the person is

@@ -920,7 +920,7 @@ func (p *process) bookRecords(key string) book.RecordProvider {
 func (p *process) gcdClient() gcd.Client {
 	// comics.org answers a title search in up to a minute.
 	config := httpx.ClientConfig{Timeout: 120 * time.Second}
-	return gcd.New(p.providerClient(settings.ComicSourceGCD, nil, config), p.providerClient(providerGCDRanked, nil, config), p.outbound().gcdBudget)
+	return gcd.New(p.providerClient(settings.ComicSourceGCD, nil, config), p.providerClient(providerGCDRanked, nil, config), p.outbound().gcdBudget, p.providerKey(settings.ComicSourceGCD))
 }
 
 // comicService is the comic service over the six providers, each on its own bucket and pace.

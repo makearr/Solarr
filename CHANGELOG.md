@@ -4,6 +4,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- Comics: an optional comics.org account (Settings > Metadata > Grand Comics Database, with a test button) raises what may be asked from 30 requests an hour to thousands a day; if comics.org refuses it, Solarr asks without it.
 - Comics: where several series share a title and year, the publisher or imprint a file, its metadata or a folder above it names picks between them instead of leaving the file in Review.
 - An audiobook found in several readings of one title and author takes the known one (a person's voice, unabridged, far more ratings), and files that play far longer or shorter than the found reading wait in Review.
 - A book or audiobook search also refuses sets named in other languages ("Colección Completa", "6 tomos", "L'Intégrale"), a "Chronicles" bundle, encyclopedias, companions, biographies and "secrets of" books, the comic adaptation, and a volume in roman numerals.

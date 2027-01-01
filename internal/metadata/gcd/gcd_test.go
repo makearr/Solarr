@@ -20,6 +20,9 @@ import (
 type site struct {
 	paths     []string
 	throttled bool
+	// password is what the account "reader" is taken with; asked are the accounts the requests named.
+	password string
+	asked    []string
 }
 
 func (s *site) RoundTrip(request *http.Request) (*http.Response, error) {
@@ -27,7 +30,20 @@ func (s *site) RoundTrip(request *http.Request) (*http.Response, error) {
 	s.paths = append(s.paths, path)
 	status, header := http.StatusOK, make(http.Header)
 	body := `{"detail":"Not found."}`
+	user, password, _ := request.BasicAuth()
+	s.asked = append(s.asked, user)
 	switch {
+	case user != "" && password != s.password:
+		status, body = http.StatusUnauthorized, `{"detail":"Invalid username/password."}`
+	case path == "/api/v2/publishers/":
+		body = `{"next":null,"results":[]}`
+	case path == "/api/v2/issues/" && request.URL.Query().Get("on_sale_iso_week") != "":
+		// Recorded from comics.org, trimmed and renamed.
+		body = `{"count":2,"next":null,"previous":null,"results":[{"id":9001,"series":{"id":600,"name":"Harbour Lights"},"number":"1","title":"",
+		 "publication_date":"March 2027","key_date":"2027-03-00","on_sale_date":"2027-01-06","price":"4.99 USD","page_count":"36.000",
+		 "indicia_publisher":{"id":401,"name":"Acme Worldwide Inc."},"brand_emblems":[{"id":52,"name":"Acme Noir [in a box]"}],"variant_of":null,"cover_url":""},
+		 {"id":9002,"series":{"id":601,"name":"Salt Road Omnibus"},"number":"3","title":"","on_sale_date":"2027-01-06","page_count":null,
+		 "indicia_publisher":null,"brand_emblems":[],"variant_of":null,"cover_url":""}]}`
 	case strings.HasPrefix(path, "/api/v2/") && s.throttled:
 		status, body = http.StatusTooManyRequests, `{"detail":"Request was throttled."}`
 		header.Set("Retry-After", "1200")
@@ -58,14 +74,15 @@ func (s *site) ranked() int {
 	return len(slices.DeleteFunc(slices.Clone(s.paths), func(path string) bool { return !strings.HasPrefix(path, "/api/v2/") }))
 }
 
-func newClient() (gcd.Client, *site, *clock.Fake) {
+func newClient(account ...string) (gcd.Client, *site, *clock.Fake) {
 	fake, web := clock.NewFakeAtEpoch(), &site{}
 	limiter := httpx.NewLimiter(fake, httpx.Config{}, httpx.NoJitter)
 	breaker := httpx.NewBreaker(fake, httpx.BreakerConfig{FailureThreshold: 100, Cooldown: time.Minute})
 	client := func(name string) *httpx.Client {
 		return httpx.NewClient(fake, httpx.NewGuard(nil, nil, nil), limiter, breaker, httpx.ClientConfig{Provider: name, UserAgent: "test", Transport: web})
 	}
-	return gcd.New(client("gcd"), client("gcd-v2"), gcd.NewBudget(fake)), web, fake
+	key := func() string { return strings.Join(account, "") }
+	return gcd.New(client("gcd"), client("gcd-v2"), gcd.NewBudget(fake), key), web, fake
 }
 
 var harbor = gcd.Series{ID: 500, Name: "Night Harbor", Country: "us", Language: "en", YearBegan: 2019, YearEnded: 2021, Format: "was limited series"}
@@ -167,5 +184,57 @@ func TestARefusalClosesVersion2AloneForAsLongAsItAsks(t *testing.T) {
 	fake.Advance(21 * time.Minute)
 	if _, _, err := c.RankedSeries(ctx, "Night Harbor", 1); err != nil {
 		t.Errorf("after Retry-After: %v", err)
+	}
+}
+
+func TestAWeeksReleasesAreReadWithTheirPublisherAndBrands(t *testing.T) {
+	client, _, _ := newClient()
+	got, err := client.Releases(t.Context(), 2027, 1)
+	want := []gcd.Release{
+		{IssueID: 9001, SeriesID: 600, SeriesName: "Harbour Lights", Number: "1", OnSale: "2027-01-06", Publisher: "Acme Worldwide Inc.", Brands: []string{"Acme Noir [in a box]"}},
+		{IssueID: 9002, SeriesID: 601, SeriesName: "Salt Road Omnibus", Number: "3", OnSale: "2027-01-06"},
+	}
+	if err != nil || !reflect.DeepEqual(got, want) {
+		t.Fatalf("releases = %+v, %v", got, err)
+	}
+}
+
+func TestAnAccountAsksPastTheAnonymousHourlyBudget(t *testing.T) {
+	client, web, _ := newClient("reader:secret")
+	web.password = "secret"
+	for range 40 {
+		if _, _, err := client.RankedSeries(person(t.Context()), "Night Harbor", 1); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if web.ranked() != 40 || web.asked[39] != "reader" {
+		t.Fatalf("%d requests as %q", web.ranked(), web.asked[len(web.asked)-1])
+	}
+}
+
+func TestARefusedAccountFallsBackToAnonymousAndThePingSaysSo(t *testing.T) {
+	client, web, fake := newClient("reader:wrong")
+	web.password = "secret"
+	if err := client.Ping(t.Context()); !errors.Is(err, gcd.ErrRefused) {
+		t.Fatalf("ping = %v", err)
+	}
+	client, web, fake = newClient("reader:wrong")
+	web.password = "secret"
+	for range 2 {
+		if _, _, err := client.RankedSeries(person(t.Context()), "Night Harbor", 1); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := client.Series(t.Context(), 500); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Refused once, then not asked with it again for an hour.
+	if signed := len(web.asked) - len(slices.DeleteFunc(slices.Clone(web.asked), func(user string) bool { return user != "" })); signed != 1 {
+		t.Fatalf("asked as the account %d times: %q", signed, web.asked)
+	}
+	fake.Advance(2 * time.Hour)
+	web.password = "wrong"
+	if _, _, err := client.RankedSeries(person(t.Context()), "Night Harbor", 1); err != nil || web.asked[len(web.asked)-1] != "reader" {
+		t.Fatalf("not tried again: %v %q", err, web.asked)
 	}
 }

@@ -4,7 +4,10 @@ package gcd
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
+	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
@@ -23,21 +26,59 @@ const (
 	issuePageSize = 100
 )
 
-// Getter is the one method of httpx.Client this package needs.
-type Getter interface {
-	GetJSON(ctx context.Context, address string, limit int64, into any) error
+// Doer is the one method of httpx.Client this package needs.
+type Doer interface {
+	Do(ctx context.Context, request *http.Request) (*http.Response, error)
 }
 
-// Client asks GCD; it needs no key.
+// Client asks GCD; it needs no key, and an account of comics.org raises what may be asked.
 type Client struct {
-	http, ranked Getter
+	http, ranked Doer
 	budget       *Budget
-	base         string
+	// account answers "user:password", empty without one; nil has none.
+	account func() string
+	base    string
 }
 
 // New builds a client. ranked asks version 2 and has its own limiter bucket, so a refusal there pauses nothing else.
-func New(client, ranked Getter, budget *Budget) Client {
-	return Client{http: client, ranked: ranked, budget: budget, base: baseURL}
+func New(client, ranked Doer, budget *Budget, account func() string) Client {
+	return Client{http: client, ranked: ranked, budget: budget, account: account, base: baseURL}
+}
+
+// signedIn answers the account to ask with, empty without one or while comics.org refuses it.
+func (c Client) signedIn() string {
+	if c.account == nil {
+		return ""
+	}
+	return c.budget.usable(c.account())
+}
+
+// fetch reads one address, as the account where one is named.
+func (c Client) fetch(ctx context.Context, doer Doer, address, account string, into any) error {
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, address, nil)
+	if err != nil {
+		return err
+	}
+	if account != "" {
+		user, password, _ := strings.Cut(account, ":")
+		request.SetBasicAuth(user, password)
+	}
+	response, err := doer.Do(ctx, request)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = response.Body.Close() }()
+	body, err := httpx.ReadLimited(response.Body, maxResponseBytes)
+	if err != nil {
+		return err
+	}
+	return json.Unmarshal(body, into)
+}
+
+// refused says comics.org turned the account away.
+func refused(err error) bool {
+	var status *httpx.StatusError
+	return errors.As(err, &status) && (status.Status == http.StatusUnauthorized || status.Status == http.StatusForbidden)
 }
 
 // Series is one GCD series.
@@ -183,7 +224,13 @@ func (s seriesJSON) series() Series {
 // get reads one address of version 1.
 func (c Client) get(ctx context.Context, path string, query url.Values, into any) error {
 	query.Set("format", "json")
-	if err := c.http.GetJSON(ctx, c.base+path+"?"+query.Encode(), maxResponseBytes, into); err != nil {
+	account, address := c.signedIn(), c.base+path+"?"+query.Encode()
+	err := c.fetch(ctx, c.http, address, account, into)
+	if account != "" && refused(err) {
+		c.budget.turnAway(account)
+		err = c.fetch(ctx, c.http, address, "", into)
+	}
+	if err != nil {
 		return httpx.ProviderError("gcd", err, ErrNotFound)
 	}
 	return nil
@@ -192,16 +239,117 @@ func (c Client) get(ctx context.Context, path string, query url.Values, into any
 // getRanked reads one address of version 2 within the budget. Its failures are not the source's: version 1 answers
 // then, so they are kept from what collects the sources that stayed silent.
 func (c Client) getRanked(ctx context.Context, path string, query url.Values, into any) error {
-	if !c.budget.take(ctx) {
+	account := c.signedIn()
+	if !c.budget.take(ctx, account != "") {
 		return ErrSpent
 	}
 	query.Set("format", "json")
 	quiet, _ := httpx.Listen(ctx)
-	if err := c.ranked.GetJSON(quiet, c.base+path+"?"+query.Encode(), maxResponseBytes, into); err != nil {
+	address := c.base + path + "?" + query.Encode()
+	err := c.fetch(quiet, c.ranked, address, account, into)
+	if account != "" && refused(err) {
+		c.budget.turnAway(account)
+		if !c.budget.take(ctx, false) {
+			return ErrSpent
+		}
+		err = c.fetch(quiet, c.ranked, address, "", into)
+	}
+	if err != nil {
 		c.budget.heed(err)
 		return httpx.ProviderError("gcd", err, ErrNotFound)
 	}
 	return nil
+}
+
+// ErrRefused means comics.org did not take the account.
+var ErrRefused = errors.New("gcd: comics.org refused the account (user name and password)")
+
+// Ping asks one cheap question as the account, without falling back, so a wrong password shows.
+func (c Client) Ping(ctx context.Context) error {
+	account := ""
+	if c.account != nil {
+		account = c.account()
+	}
+	if !c.budget.take(ctx, account != "") {
+		return ErrSpent
+	}
+	var found struct{}
+	err := c.fetch(ctx, c.ranked, c.base+"v2/publishers/?"+url.Values{"format": {"json"}, "page_size": {"1"}}.Encode(), account, &found)
+	if account != "" && refused(err) {
+		c.budget.turnAway(account)
+		return ErrRefused
+	}
+	if err != nil {
+		return httpx.ProviderError("gcd", err, ErrNotFound)
+	}
+	c.budget.accept(account)
+	return nil
+}
+
+// Release is one issue as the list of a week's issues names it.
+type Release struct {
+	IssueID, SeriesID int
+	SeriesName        string
+	Number, Title     string
+	// OnSale is YYYY-MM-DD.
+	OnSale string
+	// Publisher is the publisher as the issue's indicia print it, Brands the marks on its cover; both may be empty.
+	Publisher string
+	Brands    []string
+	Cover     string
+}
+
+type namedJSON struct {
+	ID   int    `json:"id"`
+	Name string `json:"name"`
+}
+
+type releasePageJSON struct {
+	Next    *string `json:"next"`
+	Results []struct {
+		ID         int         `json:"id"`
+		Series     namedJSON   `json:"series"`
+		Number     string      `json:"number"`
+		Title      string      `json:"title"`
+		OnSaleDate string      `json:"on_sale_date"`
+		Indicia    *namedJSON  `json:"indicia_publisher"`
+		Brands     []namedJSON `json:"brand_emblems"`
+		CoverURL   string      `json:"cover_url"`
+	} `json:"results"`
+}
+
+const (
+	// releasePageSize is the most version 2 lists at once, maxReleasePages what one week is read to.
+	releasePageSize = 200
+	maxReleasePages = 5
+)
+
+// Releases lists the issues on sale in an ISO week, variants left out; one request for every 200.
+func (c Client) Releases(ctx context.Context, year, week int) ([]Release, error) {
+	var out []Release
+	for page := 1; page <= maxReleasePages; page++ {
+		var found releasePageJSON
+		query := url.Values{"on_sale_iso_week": {fmt.Sprintf("%04d-W%02d", year, week)}, "variant_of": {"false"},
+			"page": {strconv.Itoa(page)}, "page_size": {strconv.Itoa(releasePageSize)}}
+		if err := c.getRanked(ctx, "v2/issues/", query, &found); err != nil {
+			return nil, err
+		}
+		for _, i := range found.Results {
+			release := Release{IssueID: i.ID, SeriesID: i.Series.ID, SeriesName: i.Series.Name, Number: strings.TrimSpace(i.Number), Title: i.Title,
+				OnSale: i.OnSaleDate, Cover: i.CoverURL}
+			if i.Indicia != nil {
+				release.Publisher = i.Indicia.Name
+			}
+			for _, brand := range i.Brands {
+				release.Brands = append(release.Brands, brand.Name)
+			}
+			out = append(out, release)
+		}
+		if found.Next == nil {
+			break
+		}
+	}
+	return out, nil
 }
 
 // SearchSeries looks series up by name in GCD's alphabetical order, one page at a time from page 1; more is true

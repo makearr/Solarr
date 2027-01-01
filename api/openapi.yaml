@@ -3607,7 +3607,7 @@ paths:
     post:
       operationId: testTVProvider
       tags: [settings]
-      summary: Ask one TV metadata provider one cheap question and report what came back. Administrator only.
+      summary: Ask one metadata provider (a series source, or gcd) one cheap question and report what came back. Administrator only.
       parameters:
         - name: id
           in: path
@@ -20141,7 +20141,7 @@ components:
       type: object
       required: [id, ok, message, tested_at]
       properties:
-        id: { type: string, enum: [skyhook, tvmaze, tmdb, anilist, tvdb] }
+        id: { type: string, enum: [skyhook, tvmaze, tmdb, anilist, tvdb, gcd] }
         ok: { type: boolean }
         message: { type: string }
         tested_at: { type: string, format: date-time }

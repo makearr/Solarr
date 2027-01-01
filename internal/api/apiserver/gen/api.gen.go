@@ -4885,6 +4885,7 @@ func (e TVProviderKey) Valid() bool {
 // Defines values for TVProviderTestId.
 const (
 	TVProviderTestIdAnilist TVProviderTestId = "anilist"
+	TVProviderTestIdGcd     TVProviderTestId = "gcd"
 	TVProviderTestIdSkyhook TVProviderTestId = "skyhook"
 	TVProviderTestIdTmdb    TVProviderTestId = "tmdb"
 	TVProviderTestIdTvdb    TVProviderTestId = "tvdb"
@@ -4895,6 +4896,8 @@ const (
 func (e TVProviderTestId) Valid() bool {
 	switch e {
 	case TVProviderTestIdAnilist:
+		return true
+	case TVProviderTestIdGcd:
 		return true
 	case TVProviderTestIdSkyhook:
 		return true
@@ -21892,7 +21895,7 @@ type ServerInterface interface {
 	// ListTVProviders The TV metadata providers, what each adds and whether it has the key it needs. Asks nothing of the providers.
 	// (GET /metadata/tv/providers)
 	ListTVProviders(w http.ResponseWriter, r *http.Request)
-	// TestTVProvider Ask one TV metadata provider one cheap question and report what came back. Administrator only.
+	// TestTVProvider Ask one metadata provider (a series source, or gcd) one cheap question and report what came back. Administrator only.
 	// (POST /metadata/tv/providers/{id}/test)
 	TestTVProvider(w http.ResponseWriter, r *http.Request, id string)
 	// ListMoveJobs Every move job (ADR-51), newest first.
@@ -24870,7 +24873,7 @@ func (_ Unimplemented) ListTVProviders(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// TestTVProvider Ask one TV metadata provider one cheap question and report what came back. Administrator only.
+// TestTVProvider Ask one metadata provider (a series source, or gcd) one cheap question and report what came back. Administrator only.
 // (POST /metadata/tv/providers/{id}/test)
 func (_ Unimplemented) TestTVProvider(w http.ResponseWriter, r *http.Request, id string) {
 	w.WriteHeader(http.StatusNotImplemented)

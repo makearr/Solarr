@@ -2784,7 +2784,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Ask one TV metadata provider one cheap question and report what came back. Administrator only. */
+        /** Ask one metadata provider (a series source, or gcd) one cheap question and report what came back. Administrator only. */
         post: operations["testTVProvider"];
         delete?: never;
         options?: never;
@@ -15320,7 +15320,7 @@ export interface components {
         };
         TVProviderTest: {
             /** @enum {string} */
-            id: "skyhook" | "tvmaze" | "tmdb" | "anilist" | "tvdb";
+            id: "skyhook" | "tvmaze" | "tmdb" | "anilist" | "tvdb" | "gcd";
             ok: boolean;
             message: string;
             /** Format: date-time */
