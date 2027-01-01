@@ -14,7 +14,8 @@ type speltTransport struct{}
 
 func (speltTransport) RoundTrip(request *http.Request) (*http.Response, error) {
 	body := `{"search":[{"label":"Lamp-Man","match":{"text":"lampman"}},{"label":"Lampmanning","match":{"text":"Lampmanning"}},
-	 {"label":"Lamp-Man","match":{"text":"Lamp Man"}}]}`
+	 {"label":"Lamp-Man","match":{"text":"Lamp Man"}},
+	 {"label":"GLOW7","match":{"text":"LAMPMAN"}}]}`
 	return &http.Response{StatusCode: http.StatusOK, Header: make(http.Header), Body: io.NopCloser(strings.NewReader(body)), Request: request}, nil
 }
 

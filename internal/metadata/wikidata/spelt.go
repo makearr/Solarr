@@ -12,14 +12,11 @@ import (
 type searchResponse struct {
 	Search []struct {
 		Label string `json:"label"`
-		Match struct {
-			Text string `json:"text"`
-		} `json:"match"`
 	} `json:"search"`
 }
 
-// NamesSpelt are the labels of the items one of whose names is the term written without its spaces and marks
-// ("xmen" finds "X-Men"); hits that only begin with it are left out.
+// NamesSpelt are the labels that are the term written with spaces and marks ("xmen" finds "X-Men"); an item that only
+// has the term as another name, such as a gene, says nothing about how it is spelt.
 func (f Fetcher) NamesSpelt(ctx context.Context, term string) ([]string, error) {
 	query := url.Values{"action": {"wbsearchentities"}, "search": {term}, "language": {"en"}, "type": {"item"}, "limit": {"7"}, "format": {"json"}}
 	var answer searchResponse
@@ -29,7 +26,7 @@ func (f Fetcher) NamesSpelt(ctx context.Context, term string) ([]string, error) 
 	wanted := titlekey.Fold(term, titlekey.Compact)
 	var names []string
 	for _, hit := range answer.Search {
-		if wanted != "" && titlekey.Fold(hit.Match.Text, titlekey.Compact) == wanted && !slices.Contains(names, hit.Label) {
+		if wanted != "" && titlekey.Fold(hit.Label, titlekey.Compact) == wanted && !slices.Contains(names, hit.Label) {
 			names = append(names, hit.Label)
 		}
 	}
