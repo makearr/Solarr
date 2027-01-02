@@ -250,6 +250,7 @@ func Merge(first, second Movie) Movie {
 		merged.Genres = second.Genres
 	}
 	merged.spareYear = cmp.Or(first.spareYear, second.spareYear)
+	merged.spareLanguage = cmp.Or(first.spareLanguage, second.spareLanguage)
 	if len(merged.spareGenres) == 0 {
 		merged.spareGenres = second.spareGenres
 	}

@@ -277,8 +277,13 @@ func FromWikidata(in wikidata.WorkFacts) Book {
 		// The title in the language it was written in names folders and matches releases badly; it is another name.
 		book.Aliases = []string{in.OriginalTitle}
 	}
-	if len(in.Languages) > 0 {
+	// Several are in no order, so none of them may lead a provider that names one.
+	switch len(in.Languages) {
+	case 0:
+	case 1:
 		book.Language = in.Languages[0]
+	default:
+		book.spareLanguage = in.Languages[0]
 	}
 	if in.Series != nil {
 		book.Series = &Series{Key: in.Series.QID, Name: in.Series.Name, Position: cleanPosition(in.Series.Position)}
@@ -312,6 +317,7 @@ func Merge(first, second Book) Book {
 	if len(merged.Genres) == 0 {
 		merged.Genres = second.Genres
 	}
+	merged.spareLanguage = cmp.Or(first.spareLanguage, second.spareLanguage)
 	if len(merged.spareGenres) == 0 {
 		merged.spareGenres = second.spareGenres
 	}

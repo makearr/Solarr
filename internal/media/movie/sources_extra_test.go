@@ -110,6 +110,22 @@ func TestWikidataLeadsWhatItHoldsButNeverTheTitleAndItsGenresOnlyFill(t *testing
 	}
 }
 
+// Wikidata's several languages are all that are spoken in a film, so they only fill where no provider names the original.
+func TestWikidatasSeveralLanguagesOnlyFill(t *testing.T) {
+	facts := wikidata.WorkFacts{QID: "Q1", Languages: []string{"es", "en"}}
+	if got := movie.Merge(movie.FromWikidata(facts), movie.Movie{OriginalLanguage: "en"}).OriginalLanguage; got != "en" {
+		t.Errorf("language = %q; want the provider's", got)
+	}
+	service := movie.Service{
+		Wikidata: fakeWikidata{facts: map[string]wikidata.WorkFacts{"7001": facts}},
+		TVDB:     fakeTVDBFilms{movie: tvdb.Movie{Name: "Example Film"}},
+		Priority: func() []string { return []string{"wikidata", "tvdb"} },
+	}
+	if lone, err := service.FetchFor(t.Context(), 0, movie.IDs{TMDB: 7001}); err != nil || lone.OriginalLanguage != "es" {
+		t.Errorf("language = %q, %v; want one of Wikidata's when no provider names one", lone.OriginalLanguage, err)
+	}
+}
+
 // A TMDB logo that is an SVG is left out: the picture cache decodes raster images only, so it would show broken.
 func TestFromTMDB_LeavesSvgLogosOut(t *testing.T) {
 	var in tmdb.Movie

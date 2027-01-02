@@ -143,6 +143,8 @@ type Movie struct {
 	spareGenres []string
 	// spareYear is the year to fall back on when no provider names one: Wikidata's earliest publication, often a festival a year or two early.
 	spareYear int
+	// spareLanguage is one of the languages spoken, for a film no provider names the original language of.
+	spareLanguage string
 }
 
 // Released says the movie has come out by its own dates: a home release, else a theatrical date past.

@@ -150,6 +150,8 @@ type Book struct {
 	Sources []string
 	// spareGenres are genres to fall back on when no provider names any: Wikidata's.
 	spareGenres []string
+	// spareLanguage is one of several Wikidata names, for a book no provider names the language of.
+	spareLanguage string
 }
 
 // Authors are the book's authors' names, in credit order.

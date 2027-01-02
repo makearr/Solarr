@@ -254,6 +254,7 @@ func (s Service) FetchFor(ctx context.Context, categoryID int64, ids IDs, hint H
 	if len(book.Genres) == 0 {
 		book.Genres = book.spareGenres
 	}
+	book.Language = cmp.Or(book.Language, book.spareLanguage)
 	slices.Sort(failed)
 	book.Failed = slices.Compact(failed)
 	return book, nil

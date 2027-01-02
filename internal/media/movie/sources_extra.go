@@ -148,8 +148,13 @@ func FromWikidata(in wikidata.WorkFacts) Movie {
 	if len(in.Date) >= 4 {
 		movie.spareYear, _ = strconv.Atoi(in.Date[:4])
 	}
-	if len(in.Languages) > 0 {
+	// Several are every language spoken in the film, in no order.
+	switch len(in.Languages) {
+	case 0:
+	case 1:
 		movie.OriginalLanguage = in.Languages[0]
+	default:
+		movie.spareLanguage = in.Languages[0]
 	}
 	return movie
 }
