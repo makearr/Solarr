@@ -18955,7 +18955,9 @@ type MonitorCrossoverJSONBody struct {
 
 // GetDiscoverDashboardParams defines parameters for GetDiscoverDashboard.
 type GetDiscoverDashboardParams struct {
-	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
+	// Weight Without a library: how many turns one library has in each round, as `category_id:turns` from 0 (left out) to 5. A library not named has one. The same values go with every page of one feed.
+	Weight *[]string `form:"weight,omitempty" json:"weight,omitempty"`
+	Limit  *int      `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
 // RestoreRecommendationParams defines parameters for RestoreRecommendation.
@@ -18988,8 +18990,11 @@ type LoadMoreRecommendationsJSONBodyType string
 
 // ListRecommendationsParams defines parameters for ListRecommendations.
 type ListRecommendationsParams struct {
-	// CategoryId One library; absent is every library the caller may see that has recommendations on.
+	// CategoryId One library; absent is every library the caller may see that has recommendations on, taken in turn.
 	CategoryId *int64 `form:"category_id,omitempty" json:"category_id,omitempty"`
+
+	// Weight Without a library: how many turns one library has in each round, as `category_id:turns` from 0 (left out) to 5. A library not named has one. The same values go with every page of one feed.
+	Weight *[]string `form:"weight,omitempty" json:"weight,omitempty"`
 
 	// Kind The add kind (an album, a performer); absent is every kind.
 	Kind *string `form:"kind,omitempty" json:"kind,omitempty"`
@@ -30805,6 +30810,19 @@ func (siw *ServerInterfaceWrapper) GetDiscoverDashboard(w http.ResponseWriter, r
 	// Parameter object where we will unmarshal all parameters from the context
 	var params GetDiscoverDashboardParams
 
+	// ------------- Optional query parameter "weight" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "weight", r.URL.Query(), &params.Weight, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "weight"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "weight", Err: err})
+		}
+		return
+	}
+
 	// ------------- Optional query parameter "limit" -------------
 
 	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
@@ -31032,6 +31050,19 @@ func (siw *ServerInterfaceWrapper) ListRecommendations(w http.ResponseWriter, r 
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "category_id"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "category_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "weight" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "weight", r.URL.Query(), &params.Weight, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "weight"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "weight", Err: err})
 		}
 		return
 	}

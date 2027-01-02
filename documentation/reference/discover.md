@@ -34,6 +34,10 @@ list and source; the other sources of the list go on. Magazines have no feeds ye
 The page with all libraries and each library's page have a Customize button, like the dashboard's: drag the rows into
 order or take one off; "Add row" brings it back. Each person's arrangement is their own, one per page.
 
+On the page of all libraries titles come from the libraries in turn, each library's own ranking kept, so a library with
+long lists does not flood the others. Customize has a number of turns per library (left out, or 1 to 5); the dashboard's
+suggestions follow it. A library you may not see is never in the mix.
+
 ## What is kept out
 
 A recommendation is shown only if all of these hold, and the auto-add preview names each one that fails:

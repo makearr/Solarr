@@ -3,16 +3,31 @@ export interface PageArrangement {
   /** Rows in the order they were left; a row not named here follows them. */
   readonly order: readonly string[];
   readonly hidden: readonly string[];
+  /** Turns a library has in each round of the page of all libraries, by id; one when not named. */
+  readonly weights: Readonly<Record<string, number>>;
 }
 
-export const DEFAULT_ARRANGEMENT: PageArrangement = { order: [], hidden: [] };
+export const MAX_WEIGHT = 5;
+
+export const DEFAULT_ARRANGEMENT: PageArrangement = { order: [], hidden: [], weights: {} };
 
 const texts = (value: unknown): string[] => (Array.isArray(value) ? [...new Set(value.filter((one): one is string => typeof one === "string"))] : []);
+
+function weightsOf(value: unknown): Record<string, number> {
+  const entries = Object.entries(typeof value === "object" && value !== null ? value : {});
+  return Object.fromEntries(entries.filter((entry): entry is [string, number] => /^\d+$/.test(entry[0]) && Number.isInteger(entry[1]) && (entry[1] as number) >= 0 && (entry[1] as number) <= MAX_WEIGHT));
+}
+
+/** The weights as the recommendation requests take them; undefined when every library has one turn. */
+export function weightParams(weights: PageArrangement["weights"]): string[] | undefined {
+  const pairs = Object.entries(weights).filter(([, turns]) => turns !== 1).map(([library, turns]) => `${library}:${turns}`);
+  return pairs.length > 0 ? pairs : undefined;
+}
 
 /** A stored arrangement with whatever is not one dropped. */
 export function normaliseArrangement(stored: unknown): PageArrangement {
   const from = (stored ?? {}) as Partial<Record<keyof PageArrangement, unknown>>;
-  return { order: texts(from.order), hidden: texts(from.hidden) };
+  return { order: texts(from.order), hidden: texts(from.hidden), weights: weightsOf(from.weights) };
 }
 
 /** Which of the rows a page can have are shown, in order, and which were taken off it. A row new to the page shows. */

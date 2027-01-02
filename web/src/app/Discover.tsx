@@ -19,7 +19,8 @@ import { CustomizeControls, useCustomize, type Customizing } from "@/ui/Customiz
 import { Toolbar, ToolbarSearch, ToolbarSelect } from "@/ui/Toolbar";
 
 import { ArrangedRow } from "./discover/ArrangedRow";
-import { arrangedRows, DEFAULT_ARRANGEMENT, normaliseArrangement, reordered, withoutRow, withRow, type PageArrangement } from "./discover/pageRows";
+import { LibraryWeights } from "./discover/LibraryWeights";
+import { arrangedRows, DEFAULT_ARRANGEMENT, normaliseArrangement, reordered, weightParams, withoutRow, withRow, type PageArrangement } from "./discover/pageRows";
 import { useRecommendationDismissal } from "./recommendationActions";
 
 import { AddToLibrary } from "./work/AddToSolarr";
@@ -135,7 +136,7 @@ export function Discover() {
       </Toolbar>
       {hidden ? <HiddenList />
         : inRows ? <Rows libraries={all} library={current} customize={customize} onAll={(list) => change({ list })} />
-        : <Wall key={`${current?.category_id}:${search.list}`} libraries={all} library={current} search={search} />}
+        : <Wall key={`${current?.category_id}:${search.list}`} libraries={all} library={current} search={search} weight={current ? undefined : weightParams(customize.value.weights)} />}
     </div>
   );
 }
@@ -255,10 +256,11 @@ function Rows({ libraries, library, customize, onAll }: { libraries: DiscoverLib
   const actions = useCardActions(libraries);
   const { value: arrangement, editing } = customize;
   const { shown } = arrangedRows(rowIds(libraries, library), arrangement);
+  const weight = library ? undefined : weightParams(arrangement.weights);
   const rows = useQueries({
     queries: shown.map((type) => ({
-      queryKey: ["discover-recommendations", "row", library?.category_id, type],
-      queryFn: () => ok(api.GET("/discover/recommendations", { params: { query: { category_id: library?.category_id, type: type as never, limit: ROW_CARDS } } })),
+      queryKey: ["discover-recommendations", "row", library?.category_id, type, weight],
+      queryFn: () => ok(api.GET("/discover/recommendations", { params: { query: { category_id: library?.category_id, type: type as never, limit: ROW_CARDS, weight } } })),
     })),
   });
   if (!editing && rows.every((row) => !row.isPending && !row.data?.items.length)) {
@@ -267,6 +269,9 @@ function Rows({ libraries, library, customize, onAll }: { libraries: DiscoverLib
   return (
     <div className="page-body flex flex-1 flex-col gap-5 overflow-y-auto">
       {editing && <p className="text-xs text-ink-muted">{t("discover.editHint")}</p>}
+      {editing && !library && libraries.length > 1 && (
+        <LibraryWeights libraries={libraries} weights={arrangement.weights} onChange={(weights) => customize.change({ ...arrangement, weights })} />
+      )}
       {shown.map((type, index) => {
         const items = rows[index]?.data?.items ?? [];
         if (items.length === 0 && !editing) return null;
@@ -303,17 +308,17 @@ function Rows({ libraries, library, customize, onAll }: { libraries: DiscoverLib
   );
 }
 
-function Wall({ libraries, library, search }: { libraries: DiscoverLibrary[]; library: DiscoverLibrary | undefined; search: DiscoverSearch }) {
+function Wall({ libraries, library, search, weight }: { libraries: DiscoverLibrary[]; library: DiscoverLibrary | undefined; search: DiscoverSearch; weight: string[] | undefined }) {
   const queryClient = useQueryClient();
   const actions = useCardActions(libraries);
   const [scroller, setScroller] = useState<HTMLDivElement | null>(null);
   const [width, setWidth] = useState(0);
   const pages = useInfiniteQuery({
-    queryKey: ["discover-recommendations", library?.category_id, search.list, search.kind, search.genre, search.q],
+    queryKey: ["discover-recommendations", library?.category_id, search.list, search.kind, search.genre, search.q, weight],
     initialPageParam: undefined as string | undefined,
     queryFn: ({ pageParam }) =>
       ok(api.GET("/discover/recommendations", {
-        params: { query: { category_id: library?.category_id, type: search.list as never, kind: search.kind, genre: search.genre, q: search.q, cursor: pageParam, limit: 40 } },
+        params: { query: { category_id: library?.category_id, type: search.list as never, kind: search.kind, genre: search.genre, q: search.q, cursor: pageParam, limit: 40, weight } },
       })),
     getNextPageParam: (last) => last.next_cursor,
   });

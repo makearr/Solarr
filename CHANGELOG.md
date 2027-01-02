@@ -6,6 +6,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 - Two or more works can be merged by hand: "Merge with..." on a work's page, or tick them in a library and press Merge; you pick which one stays, see what moves first, and can undo it there.
 - A work the sources list twice (a scene once per shop, two entries for one album or book) is merged by itself when the facts are clear; doubtful pairs are listed on the Duplicates page to merge or mark "Not the same". Every merge can be undone.
+- Discover's page of all libraries takes titles from the libraries in turn, so one or two large ones no longer fill it. Under Customize each library can be given more turns or left out.
 - A file whose new name already holds something else is placed as "Name (1)", "Name (2)" and so on (moves, renames and imports, subtitles and nfo follow); nothing is overwritten, and an upgrade kept beside its file takes a number instead of "[upgrade]". A rename gives such a file its own name once that is free. A move whose file was renamed or removed in the meantime says that, not that the destination is occupied.
 - A collection's list and its own page count the same: works held plus works lacked. The counts are filled in for every collection in the background, not only once its page was opened; until one is counted it says only what you hold.
 - Discover has a Customize button like the dashboard's, on the page for all libraries and on each library's: drag its rows into order, take rows off and add them back. Saved per user and page.

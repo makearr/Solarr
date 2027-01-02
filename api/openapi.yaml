@@ -4547,8 +4547,14 @@ paths:
       parameters:
         - name: category_id
           in: query
-          description: One library; absent is every library the caller may see that has recommendations on.
+          description: One library; absent is every library the caller may see that has recommendations on, taken in turn.
           schema: { type: integer, format: int64 }
+        - name: weight
+          in: query
+          description: >-
+            Without a library: how many turns one library has in each round, as `category_id:turns` from 0 (left out) to 5.
+            A library not named has one. The same values go with every page of one feed.
+          schema: { type: array, items: { type: string }, maxItems: 100 }
         - name: kind
           in: query
           description: The add kind (an album, a performer); absent is every kind.
@@ -4641,6 +4647,12 @@ paths:
       tags: [discover]
       summary: One row for the dashboard, the caller's libraries interleaved, each one's most popular first.
       parameters:
+        - name: weight
+          in: query
+          description: >-
+            Without a library: how many turns one library has in each round, as `category_id:turns` from 0 (left out) to 5.
+            A library not named has one. The same values go with every page of one feed.
+          schema: { type: array, items: { type: string }, maxItems: 100 }
         - name: limit
           in: query
           schema: { type: integer, minimum: 1, maximum: 100, default: 20 }

@@ -25806,8 +25806,10 @@ export interface operations {
     listRecommendations: {
         parameters: {
             query?: {
-                /** @description One library; absent is every library the caller may see that has recommendations on. */
+                /** @description One library; absent is every library the caller may see that has recommendations on, taken in turn. */
                 category_id?: number;
+                /** @description Without a library: how many turns one library has in each round, as `category_id:turns` from 0 (left out) to 5. A library not named has one. The same values go with every page of one feed. */
+                weight?: string[];
                 /** @description The add kind (an album, a performer); absent is every kind. */
                 kind?: string;
                 /** @description One recommendation list; absent is all of them. */
@@ -25907,6 +25909,8 @@ export interface operations {
     getDiscoverDashboard: {
         parameters: {
             query?: {
+                /** @description Without a library: how many turns one library has in each round, as `category_id:turns` from 0 (left out) to 5. A library not named has one. The same values go with every page of one feed. */
+                weight?: string[];
                 limit?: number;
             };
             header?: never;

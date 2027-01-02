@@ -47,5 +47,5 @@ test("rows are taken off and put back, and Done keeps it for this page", async (
   expect(names()).toEqual(["Classics", "Trending"]);
   expect(saved).not.toHaveBeenCalled();
   await press("Done");
-  expect(saved).toHaveBeenCalledWith("discover.page.all", { order: ["classics", "trending"], hidden: [] });
+  expect(saved).toHaveBeenCalledWith("discover.page.all", { order: ["classics", "trending"], hidden: [], weights: {} });
 });
