@@ -59,3 +59,24 @@ test("the default layout fills its rows when a viewer may not see some widgets",
   expect([widths.libraries_count, widths.available, widths.wanted, widths.downloads, widths.recent]).toEqual([4, 4, 4, 12, 12]);
   expect(fillRows(DEFAULT_LAYOUT, () => true)).toEqual(DEFAULT_LAYOUT);
 });
+
+test("the default page has these rows, each filling the grid", () => {
+  const rows: Placed[][] = [];
+  for (const entry of DEFAULT_LAYOUT) {
+    const row = rows.at(-1);
+    if (row && row.reduce((sum, placed) => sum + placed.columns, 0) < 12) row.push(entry);
+    else rows.push([entry]);
+  }
+  expect(rows.map(ids)).toEqual([
+    ["libraries_count", "available", "wanted", "free_space"],
+    ["downloads", "transcoding", "attention"],
+    ["recent"],
+    ["coming_soon", "suggested"],
+    ["requests", "imports", "duplicates"],
+    ["nodes", "federation", "storage", "growth"],
+  ]);
+  for (const row of rows) {
+    expect(row.reduce((sum, entry) => sum + entry.columns, 0)).toBe(12);
+    expect(new Set(row.map((entry) => entry.rows)).size).toBe(1);
+  }
+});
