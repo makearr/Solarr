@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 
 import { t } from "@/lib/i18n";
 import { useDashboardLayout, useDashboardWidgets } from "@/lib/interfacePreferences";
+import { AddSelect } from "@/ui/Arrange";
 import { CustomizeControls, useCustomize } from "@/ui/Customize";
 
 import { customizeAsked, customizeHandled } from "./dashboard/customize";
@@ -51,16 +52,11 @@ export function Dashboard() {
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="mr-auto text-xl font-semibold">{t("dashboard.title")}</h2>
           <CustomizeControls customize={customize} disabled={!loaded} onReset={() => customize.change(byDefault())}>
-            <select
-              aria-label={t("dashboard.addWidget", { count: gallery.length })}
-              value=""
-              disabled={gallery.length === 0}
-              onChange={(event) => customize.change(add(layout, event.target.value as WidgetId))}
-              className="rounded-md border border-border-subtle bg-surface px-2 py-1.5 text-sm"
-            >
-              <option value="">{t("dashboard.addWidget", { count: gallery.length })}</option>
-              {gallery.map((id) => <option key={id} value={id}>{t(widgets.get(id)!.title)}</option>)}
-            </select>
+            <AddSelect
+              label={t("dashboard.addWidget", { count: gallery.length })}
+              options={gallery.map((id) => ({ id, name: t(widgets.get(id)!.title) }))}
+              onAdd={(id) => customize.change(add(layout, id as WidgetId))}
+            />
           </CustomizeControls>
         </div>
         {editing && <p className="text-xs text-ink-muted">{t("dashboard.editHint")}</p>}

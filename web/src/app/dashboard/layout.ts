@@ -1,4 +1,5 @@
 import type { DashboardEntry, DashboardWidget } from "@/lib/interfacePreferences";
+import { movedOnto } from "@/ui/Arrange";
 
 export const GRID_COLUMNS = 12;
 const MAX_ROWS = 20;
@@ -118,12 +119,7 @@ export function fillRows(layout: readonly Placed[], visible: (widget: WidgetId) 
 
 /** Moves a widget to where another one stands. */
 export function moveOnto(layout: readonly Placed[], widget: WidgetId, target: WidgetId): Placed[] {
-  const from = layout.findIndex((entry) => entry.widget === widget);
-  const to = layout.findIndex((entry) => entry.widget === target);
-  if (from < 0 || to < 0 || from === to) return [...layout];
-  const next = [...layout];
-  next.splice(to, 0, ...next.splice(from, 1));
-  return next;
+  return movedOnto(layout, layout.findIndex((entry) => entry.widget === widget), layout.findIndex((entry) => entry.widget === target));
 }
 
 /** One step earlier or later among the widgets the viewer can see. */

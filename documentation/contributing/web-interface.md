@@ -83,6 +83,10 @@ user in `list.look.<kind of list>`, one value for every library and single libra
 A click opens the title; "shows its overview at the side" is a choice on title lists. Where the opening view or order is
 fixed, switching in the toolbar holds for the visit only.
 
+Discover's rows are arranged with the same button (`src/app/discover/pageRows.ts`), one `discover.page.<all|library>`
+value per page. `src/ui/Arrange.tsx` holds what dashboard widgets and Discover rows share: dragging, the corner menu and
+the "add" drop-down.
+
 ## Navigation (ADR-54)
 
 `src/app/sections.ts` is the one model of the navigation: groups (Overview, Libraries, Tasks, System), one sidebar entry

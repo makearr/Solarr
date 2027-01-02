@@ -29,6 +29,11 @@ highest it answered, so the sources interleave in the poster wall instead of one
 A source that cannot be read (no key, source down) keeps its old items and says why under Settings, Discover, one line per
 list and source; the other sources of the list go on. Magazines have no feeds yet.
 
+## Arranging the page
+
+The page with all libraries and each library's page have a Customize button, like the dashboard's: drag the rows into
+order or take one off; "Add row" brings it back. Each person's arrangement is their own, one per page.
+
 ## What is kept out
 
 A recommendation is shown only if all of these hold, and the auto-add preview names each one that fails:
