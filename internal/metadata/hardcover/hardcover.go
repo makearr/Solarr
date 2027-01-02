@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/makearr/Solarr/internal/platform/httpx"
@@ -136,6 +137,46 @@ func (c Client) Search(ctx context.Context, title, author string, limit int) ([]
 		books = append(books, hit.Document)
 	}
 	return books, nil
+}
+
+// ByID answers the book of Hardcover's own id.
+func (c Client) ByID(ctx context.Context, id string) (Book, error) {
+	number, err := strconv.ParseInt(strings.TrimSpace(id), 10, 64)
+	if err != nil {
+		return Book{}, ErrNotFound
+	}
+	return c.one(ctx, map[string]any{"id": map[string]any{"_eq": number}})
+}
+
+// ByISBN answers the book one of whose editions carries the ISBN-13, which comes first among its ISBNs.
+func (c Client) ByISBN(ctx context.Context, isbn string) (Book, error) {
+	book, err := c.one(ctx, map[string]any{"editions": map[string]any{"isbn_13": map[string]any{"_eq": isbn}}})
+	if err != nil {
+		return Book{}, err
+	}
+	book.ISBNs = append([]string{isbn}, slices.DeleteFunc(book.ISBNs, func(one string) bool { return one == isbn })...)
+	return book, nil
+}
+
+func (c Client) one(ctx context.Context, where map[string]any) (Book, error) {
+	var found struct {
+		Books []struct {
+			ChartBook
+			Description string `json:"description"`
+		} `json:"books"`
+	}
+	const query = `query ($where: books_bool_exp!) { books(where: $where, limit: 1) { ` + chartFields + ` description } }`
+	if err := c.query(ctx, query, map[string]any{"where": where}, &found); err != nil {
+		return Book{}, err
+	}
+	if len(found.Books) == 0 {
+		return Book{}, ErrNotFound
+	}
+	in := found.Books[0]
+	return Book{
+		ID: strconv.FormatInt(in.ID, 10), Title: in.Title, Description: in.Description, ReleaseYear: in.ReleaseYear,
+		Rating: in.Rating, RatingsCount: in.RatingsCount, Authors: in.Authors(), ISBNs: in.ISBNs(), Image: in.Image,
+	}, nil
 }
 
 // ChartBook is one book of a chart, with the editions whose ISBNs name it elsewhere.

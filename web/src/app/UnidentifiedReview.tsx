@@ -10,6 +10,7 @@ import { attemptLabel, factsOf, outcomeLabel, passLabel } from "@/lib/identifica
 import { invalidateWorkLists, useLibraries, useRootFolders } from "@/lib/resources";
 import { useIsAdministrator } from "@/lib/useAdministrator";
 import { useMediaTypes } from "@/lib/useMediaTypes";
+import { problemText } from "@/lib/useNotifications";
 
 import { IdentificationCandidates, type IdentificationCandidateView } from "./IdentificationCandidates";
 import { IdentifyAs, type IdentityChoice, queryFromPath } from "./IdentifyAs";
@@ -191,7 +192,7 @@ export function UnidentifiedReview() {
           />
         )}
 
-        {choose.isError && <p className="text-xs text-danger">{t("unidentifiedReview.thatWorkCouldNotBe", { work: words.work ?? "" })}</p>}
+        {choose.isError && <p className="text-xs text-danger">{t("unidentifiedReview.thatWorkCouldNotBe", { work: words.work ?? "" })} {problemText(choose.error)}</p>}
         {notMedia.isError && <Failed error={notMedia.error}>{t("unidentifiedReview.theFileCouldNot")}</Failed>}
 
         {suggestions.length > 0 && library?.id === served[0]?.id && (

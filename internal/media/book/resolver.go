@@ -3,6 +3,7 @@ package book
 import (
 	"cmp"
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"maps"
@@ -70,6 +71,8 @@ var _ batch.WorkAdder = Resolver{}
 type NamedBook struct {
 	ids  IDs
 	hint Hint
+	// fallback is stored when no source answers: what a person saw of the book when picking it.
+	fallback *Book
 }
 
 // NewNamedBooks is the store a Resolver keeps what it read of the books it will add in.
@@ -380,17 +383,44 @@ func (r Resolver) warn(message, title string, err error) {
 	}
 }
 
-// ByIDs places a book a person named by its ids: the one held under any of them, else the one added from them.
-func (r Resolver) ByIDs(ctx context.Context, categoryID int64, ids IDs) int64 {
-	id, external := r.bookByIDs(ctx, ids, Hint{}, 1)
+// ByIDs places a book a person named by its ids: the one held under any of them, else the one added from them. seen is
+// what the person was shown of it ("Title by Author"), empty when nothing was: it finds and, with no source answering, names the book.
+func (r Resolver) ByIDs(ctx context.Context, categoryID int64, ids IDs, seen model.Seen) (int64, error) {
+	hint := seenAs(seen.Title)
+	id, external := r.bookByIDs(ctx, ids, hint, 1)
 	if external == nil {
-		return id
+		return id, nil
+	}
+	if hint.Title != "" && hint.Author != "" {
+		r.Named.Keep(*external, NamedBook{ids: ids, hint: hint, fallback: &Book{
+			IDs: ids, Title: hint.Title, Year: yearOf(seen.Date), Credits: []Credit{{Name: hint.Author, Role: RoleAuthor}},
+		}})
 	}
 	added, _, err := r.EnsureWork(ctx, categoryID, *external, "")
-	if err != nil {
-		return 0
+	if errors.Is(err, ErrNoSource) {
+		return 0, fmt.Errorf("%w: %w", media.ErrSourceUnavailable, err)
 	}
-	return added
+	return added, err
+}
+
+// seenAs reads a candidate's shown name, as shownAs writes it, back into title and author.
+func seenAs(shown string) Hint {
+	shown = strings.TrimSuffix(shown, " ("+readingExchanged+")")
+	if at := strings.LastIndex(shown, " by "); at > 0 {
+		return Hint{Title: shown[:at], Author: shown[at+len(" by "):]}
+	}
+	return Hint{Title: shown}
+}
+
+// shownAs is how a candidate is named to a person.
+func shownAs(title, author, reading string) string {
+	if author != "" {
+		title += " by " + author
+	}
+	if reading != "" {
+		title += " (" + reading + ")"
+	}
+	return title
 }
 
 // bookByIDs is the book held under any of the ids, Excluded for one a person removed, else the id to add it from.
@@ -514,7 +544,7 @@ func (r Resolver) EnsureWork(ctx context.Context, categoryID int64, external mod
 	var result AddResult
 	_, _, err := media.AddFast(ctx, r.Enrich, func(ctx context.Context) (int64, bool, error) {
 		var err error
-		result, err = r.Service.Add(ctx, AddRequest{IDs: named.ids, Hint: named.hint, CategoryID: categoryID, ProfileID: profile, Monitor: monitor})
+		result, err = r.Service.Add(ctx, AddRequest{IDs: named.ids, Hint: named.hint, CategoryID: categoryID, ProfileID: profile, Monitor: monitor, Fallback: named.fallback})
 		return result.WorkID, result.Created, err
 	})
 	if err != nil {
@@ -638,13 +668,7 @@ func (r Resolver) identifications(candidates []Candidate, reading string) []mode
 		if externalID == "" {
 			continue
 		}
-		detail := candidate.Title
-		if candidate.Author != "" {
-			detail += " by " + candidate.Author
-		}
-		if reading != "" {
-			detail += " (" + reading + ")"
-		}
+		detail := shownAs(candidate.Title, candidate.Author, reading)
 		out = append(out, model.Identification{
 			Strategy:   "parse",
 			ExternalID: &model.ExternalID{Provider: provider, ExternalID: externalID, Confidence: 1 - 0.05*float64(rank)},

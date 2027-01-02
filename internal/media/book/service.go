@@ -90,6 +90,8 @@ type ArchiveSource interface {
 type HardcoverSource interface {
 	Configured() bool
 	Search(ctx context.Context, title, author string, limit int) ([]hardcover.Book, error)
+	ByID(ctx context.Context, id string) (hardcover.Book, error)
+	ByISBN(ctx context.Context, isbn string) (hardcover.Book, error)
 }
 
 // IDBridge is Wikidata as a fetch asks it: the ids its item records for a book, and what it says of it.
@@ -505,7 +507,19 @@ func (s Service) askBookBrainz(ctx context.Context, ids IDs, hint Hint, report f
 }
 
 func (s Service) askHardcover(ctx context.Context, ids IDs, hint Hint, report func(string, error, error) bool) (Book, bool) {
-	if s.Hardcover == nil || !s.Hardcover.Configured() || hint.Title == "" {
+	if s.Hardcover == nil || !s.Hardcover.Configured() {
+		return Book{}, false
+	}
+	// A book named by its id alone is read by it; with a title known, one search answers and spares the small daily allowance.
+	switch {
+	case hint.Title != "":
+	case ids.Hardcover != "":
+		found, err := s.Hardcover.ByID(ctx, ids.Hardcover)
+		return FromHardcover(found), report(ids.Hardcover, err, hardcover.ErrNotFound)
+	case ids.ISBN != "":
+		found, err := s.Hardcover.ByISBN(ctx, ids.ISBN)
+		return FromHardcover(found), report(ids.ISBN, err, hardcover.ErrNotFound)
+	default:
 		return Book{}, false
 	}
 	hits, err := s.Hardcover.Search(ctx, hint.Title, hint.Author, 5)
@@ -863,13 +877,23 @@ func (s Service) Add(ctx context.Context, request AddRequest) (AddResult, error)
 		return AddResult{}, fmt.Errorf("book: unknown monitor option %q", monitor)
 	}
 	book, err := s.FetchFor(ctx, request.CategoryID, request.IDs, request.Hint)
-	if errors.Is(err, ErrNoSource) && request.Fallback != nil {
+	unread := errors.Is(err, ErrNoSource) && request.Fallback != nil
+	if unread {
 		book, err = *request.Fallback, nil
 	}
 	if err != nil {
 		return AddResult{}, err
 	}
-	return s.AddStored(ctx, request, book)
+	added, err := s.AddStored(ctx, request, book)
+	if err != nil || !unread || !added.Created {
+		return added, err
+	}
+	return added, s.readAgainSoon(ctx, added.WorkID)
+}
+
+// readAgainSoon makes a book stored without all its sources hold due for a refresh within a day.
+func (s Service) readAgainSoon(ctx context.Context, workID int64) error {
+	return s.Series.MarkRefreshAttempt(ctx, s.Clock.Now().Add(works.RetryUnavailableAfter-settledRefresh), workID)
 }
 
 // AddStored stores a book already read, with its one wanted item: the add of everything that is not looked up by id.
@@ -885,7 +909,7 @@ func (s Service) AddStored(ctx context.Context, request AddRequest, book Book) (
 	}
 	// Stored without what a source holding its id did not answer (an audiobook's narrators): read again within a day.
 	if _, down := failedSupplier(book.IDs, book.Failed); down {
-		if err := s.Series.MarkRefreshAttempt(ctx, now.Add(works.RetryUnavailableAfter-settledRefresh), stored.WorkID); err != nil {
+		if err := s.readAgainSoon(ctx, stored.WorkID); err != nil {
 			return AddResult{}, err
 		}
 	}

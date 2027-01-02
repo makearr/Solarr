@@ -8555,6 +8555,9 @@ paths:
         "404":
           $ref: "#/components/responses/Problem"
           description: No such queued file, or the caller cannot read its root folder.
+        "502":
+          $ref: "#/components/responses/Problem"
+          description: No metadata source answered for the work named.
 
   /library/unidentified/{mediaObjectId}/not-media:
     parameters:

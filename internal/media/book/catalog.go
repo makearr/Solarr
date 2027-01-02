@@ -181,7 +181,7 @@ func NewFiles(resolver Resolver, unidentified library.Unidentified, clock clock.
 			if !ok {
 				return 0, fmt.Errorf("%w: %s %q is not a book id", media.ErrInvalidAdd, placement.Provider, placement.ExternalID)
 			}
-			return resolver.ByIDs(ctx, categoryID, ids), nil
+			return resolver.ByIDs(ctx, categoryID, ids, placement.Seen)
 		},
 	}
 }

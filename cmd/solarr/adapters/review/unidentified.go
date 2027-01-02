@@ -14,6 +14,7 @@ import (
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/identify/findings"
 	"github.com/makearr/Solarr/internal/identify/learned"
+	"github.com/makearr/Solarr/internal/identify/model"
 	"github.com/makearr/Solarr/internal/media"
 	"github.com/makearr/Solarr/internal/moving/mover"
 	"github.com/makearr/Solarr/internal/moving/renamejob"
@@ -110,12 +111,16 @@ func (a UnidentifiedResolver) ResolveUnidentified(
 	}
 	workID, resolved, err = placing.PlaceFile(ctx, *categoryID, mediaObjectID, media.Placement{
 		Provider: placement.Provider, ExternalID: placement.ExternalID, Group: placement.Group, Parts: placement.Parts,
+		Seen: seenOf(entry.Candidates, placement.Provider, placement.ExternalID),
 	}, wholeFolder)
 	if errors.Is(err, media.ErrNotWired) {
 		return workID, resolved, apiserver.ErrNotBuiltForMediaType
 	}
 	if errors.Is(err, media.ErrInvalidAdd) {
 		return workID, resolved, fmt.Errorf("%w: %w", apiserver.ErrInvalidChoice, err)
+	}
+	if errors.Is(err, media.ErrSourceUnavailable) {
+		return workID, resolved, fmt.Errorf("%w: %w", apiserver.ErrSeriesSourceUnavailable, err)
 	}
 	if err == nil && workID != 0 {
 		shared := a.sharedFolder(ctx, workID, entry.RootFolderID)
@@ -404,6 +409,16 @@ func (a UnidentifiedResolver) IdentificationAttempts(
 		views[i] = apiserver.IdentificationAttempt{At: time.Unix(attempt.At, 0), Outcome: attempt.Outcome, Passes: passes}
 	}
 	return views, nil
+}
+
+// seenOf is what the stored suggestion of an id said of itself, empty when none names it.
+func seenOf(candidates []library.Candidate, provider, externalID string) model.Seen {
+	for _, candidate := range candidates {
+		if candidate.Provider == provider && candidate.ExternalID == externalID {
+			return model.Seen{Title: candidate.Title, Date: candidate.Date}
+		}
+	}
+	return model.Seen{}
 }
 
 func toCandidateRows(from []library.Candidate) []apiserver.UnidentifiedCandidate {

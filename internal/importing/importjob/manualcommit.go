@@ -309,6 +309,11 @@ func (m ManualCommitter) placeHeld(
 		request.As = &importbatch.Named{Provider: request.Top.ExternalID.Provider, ExternalID: request.Top.ExternalID.ExternalID}
 		request.Guess = max(request.Top.Confidence, minimumGuess)
 	}
+	if request.As != nil {
+		as := *request.As
+		as.Seen = seenOf(unit, as)
+		request.As = &as
+	}
 	if request.Guess > 0 && m.guessFloor != nil && request.Guess < m.guessFloor(categoryID) {
 		return library.Placement{}, fmt.Errorf("importjob: unit %d: %w", unit.ID, importbatch.ErrGuessTooWeak)
 	}
@@ -586,6 +591,20 @@ func placeable(session library.Session, units []library.Unit) ([]library.Unit, e
 		return nil, fmt.Errorf("importjob: session %d: %w", session.ID, ErrSessionHasNoCategory)
 	}
 	return routed, nil
+}
+
+// seenOf is what the unit's own suggestion of an id said of itself, empty when none names it.
+func seenOf(unit library.Unit, named importbatch.Named) model.Seen {
+	candidates, err := library.UnitCandidates(unit.CandidatesJSON)
+	if err != nil {
+		return model.Seen{}
+	}
+	for _, candidate := range candidates {
+		if id := candidate.ExternalID; id != nil && id.Provider == named.Provider && id.ExternalID == named.ExternalID {
+			return model.Seen{Title: candidate.Parsed(), Date: candidate.Dated()}
+		}
+	}
+	return model.Seen{}
 }
 
 // topCandidate decodes a unit's own ranked candidates (IDENTIFY's merged

@@ -30581,6 +30581,8 @@ export interface operations {
             401: components["responses"]["Problem"];
             /** @description No such queued file, or the caller cannot read its root folder. */
             404: components["responses"]["Problem"];
+            /** @description No metadata source answered for the work named. */
+            502: components["responses"]["Problem"];
         };
     };
     markUnidentifiedNotMedia: {

@@ -18,6 +18,9 @@ type ExternalID struct {
 	Picture string
 }
 
+// Seen is what a stored suggestion said of itself, for a person's pick of it; empty when they named an id no suggestion held.
+type Seen struct{ Title, Date string }
+
 // Described is the id with what a person sees of it, a blank Title falling back to fallback so a candidate is never nameless.
 func (id ExternalID) Described(fallback, date, creator string) ExternalID {
 	if id.Title == "" {

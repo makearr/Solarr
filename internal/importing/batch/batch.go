@@ -452,7 +452,11 @@ type AcquisitionSource interface {
 }
 
 // Named is the work a person said a unit is, by a provider's id.
-type Named struct{ Provider, ExternalID string }
+type Named struct {
+	Provider, ExternalID string
+	// Seen is what the suggestion the person picked said of itself.
+	Seen model.Seen
+}
 
 // HeldRequest is one unit a session held for a person, to be placed by hand.
 type HeldRequest struct {

@@ -143,7 +143,7 @@ func (p placing) ResolveNamed(ctx context.Context, categoryID int64, named batch
 			return 0, err
 		}
 	}
-	return p.config.Resolver.ByIDs(ctx, categoryID, ids), nil
+	return p.config.Resolver.ByIDs(ctx, categoryID, ids, named.Seen)
 }
 
 func (p placing) bookFiles(unit inspect.Unit) []inspect.File { return bookFilesOf(p.format(), unit) }

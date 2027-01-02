@@ -584,8 +584,10 @@ type Picturing interface {
 // group and parts it holds when its name does not say (no parts: read them from the name).
 type Placement struct {
 	Provider, ExternalID string
-	Group                int
-	Parts                []int
+	// Seen is what the suggestion the person picked said of itself.
+	Seen  model.Seen
+	Group int
+	Parts []int
 }
 
 // PlacingFiles is the capability of a media type whose library files nothing identified are placed by a person.
