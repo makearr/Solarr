@@ -57,6 +57,8 @@ type Service struct {
 	Logger     *slog.Logger
 	// Filled is told which library gained pictures or counts, so a page showing it can refresh; nil tells no one.
 	Filled func(categoryID int64)
+	// Again queues the next chunk of the first count, once this one ends; nil leaves the rest to the schedule.
+	Again func(context.Context) error
 }
 
 // Absent names the works a provider lists and the library lacks, as a collection's count keeps them.
@@ -68,9 +70,15 @@ func Absent(missing []media.FranchiseMember) []library.AbsentWork {
 	return out
 }
 
+// firstCount is the payload of a chunk the pass queued itself: only collections never asked about.
+const firstCount = `{"first":true}`
+
 // Run asks each library's media type for the facts and the lacked works of the collections not asked within RecheckAfter,
-// the longest unasked first, and stamps every one asked, so none is asked on every pass.
-func (s Service) Run(ctx context.Context, _ jobs.Job) error {
+// the longest unasked first, and stamps every one asked, so none is asked on every pass. Collections never asked about
+// are gone through chunk after chunk; the weekly re-check keeps to one chunk a run.
+func (s Service) Run(ctx context.Context, job jobs.Job) error {
+	onlyFirst := string(job.Payload) == firstCount
+	left, answered := 0, false
 	logger := s.Logger
 	if logger == nil {
 		logger = slog.Default()
@@ -91,8 +99,15 @@ func (s Service) Run(ctx context.Context, _ jobs.Job) error {
 		byID := map[int64]library.FranchiseRow{}
 		slices.SortStableFunc(rows, func(a, b library.FranchiseRow) int { return cmp.Compare(a.FactsCheckedAt, b.FactsCheckedAt) })
 		for _, row := range rows {
-			due := time.Unix(row.FactsCheckedAt, 0).Add(RecheckAfter).Before(now)
-			if row.Kind == library.FranchiseKind && due && len(asked) < PerLibrary {
+			never := row.FactsCheckedAt == 0 && !row.Counted
+			due := never || !onlyFirst && time.Unix(row.FactsCheckedAt, 0).Add(RecheckAfter).Before(now)
+			if row.Kind != library.FranchiseKind || !due {
+				continue
+			}
+			if never && len(asked) >= PerLibrary {
+				left++
+			}
+			if len(asked) < PerLibrary {
 				asked = append(asked, media.FranchiseRef{ID: row.ID, ExternalID: row.ExternalID})
 				byID[row.ID] = row
 			}
@@ -114,7 +129,7 @@ func (s Service) Run(ctx context.Context, _ jobs.Job) error {
 				}
 				continue
 			}
-			stored := 0
+			stored, unavailable := 0, false
 			var err error
 			if fact.Total > 0 && int64(fact.Total) != row.Total {
 				err = s.Franchises.SetTotal(ctx, ref.ID, int64(fact.Total))
@@ -126,7 +141,7 @@ func (s Service) Run(ctx context.Context, _ jobs.Job) error {
 			}
 			if err == nil {
 				var changed bool
-				changed, err = s.count(ctx, provider, category.ID, row)
+				changed, unavailable, err = s.count(ctx, provider, category.ID, row)
 				if changed {
 					stored++
 				}
@@ -144,7 +159,12 @@ func (s Service) Run(ctx context.Context, _ jobs.Job) error {
 				continue
 			}
 			filled += stored
-			if err := s.Franchises.SetFactsChecked(ctx, ref.ID, now.Unix()); err != nil {
+			stamp := now
+			if unavailable {
+				stamp = now.Add(failureRetryAfter - RecheckAfter)
+			}
+			answered = answered || !unavailable
+			if err := s.Franchises.SetFactsChecked(ctx, ref.ID, stamp.Unix()); err != nil {
 				logger.WarnContext(ctx, "collection facts check not stamped", slog.Int64("franchise_id", ref.ID), slog.Any("error", err))
 			}
 		}
@@ -152,21 +172,28 @@ func (s Service) Run(ctx context.Context, _ jobs.Job) error {
 			s.Filled(category.ID)
 		}
 	}
-	logger.Info("collection facts pass finished", slog.Int("filled", filled))
+	logger.Info("collection facts pass finished", slog.Int("filled", filled), slog.Int("never_asked", left))
+	// A chunk no provider answered ends the run of chunks; the schedule takes it up again.
+	if left > 0 && answered && s.Again != nil {
+		return s.Again(ctx)
+	}
 	return nil
 }
 
 // count stores how many works the collection has; a provider that cannot be asked leaves the count as it was.
-func (s Service) count(ctx context.Context, provider media.Franchising, categoryID int64, row library.FranchiseRow) (bool, error) {
+func (s Service) count(ctx context.Context, provider media.Franchising, categoryID int64, row library.FranchiseRow) (changed, unavailable bool, err error) {
 	missing, err := provider.MissingFranchiseMembers(ctx, categoryID, row.ID)
-	if errors.Is(err, media.ErrNotWired) || errors.Is(err, media.ErrSourceUnavailable) || (err == nil && missing == nil) {
-		return false, nil
+	if errors.Is(err, media.ErrSourceUnavailable) {
+		return false, true, nil
+	}
+	if errors.Is(err, media.ErrNotWired) || (err == nil && missing == nil) {
+		return false, false, nil
 	}
 	if err != nil {
-		return false, err
+		return false, false, err
 	}
 	total, err := s.Franchises.SetAbsent(ctx, row.ID, len(row.Members), Absent(missing))
-	return total != row.Total, err
+	return total != row.Total || !row.Counted, false, err
 }
 
 // failureRetryAfter is how soon a franchise whose provider could not be asked is asked again.
@@ -175,4 +202,11 @@ const failureRetryAfter = time.Hour
 // Enqueue submits the pass.
 func Enqueue(ctx context.Context, queue *jobs.Queue) (jobs.EnqueueResult, error) {
 	return queue.Enqueue(ctx, jobs.Request{Type: JobType, ActionKey: ActionKey, Priority: jobs.PriorityLow})
+}
+
+// EnqueueNextChunk queues the next chunk of the first count behind the one running, at the lowest priority, so other
+// work has its turn between.
+func EnqueueNextChunk(ctx context.Context, queue *jobs.Queue) error {
+	_, err := queue.Enqueue(ctx, jobs.Request{Type: JobType, ActionKey: ActionKey, Priority: jobs.PriorityLow, Payload: []byte(firstCount), Repeat: true})
+	return err
 }

@@ -34,6 +34,7 @@ func (p *process) registerFranchiseExpandJob(registry *jobs.Registry, executor *
 	executor.Handle(franchisefacts.JobType, franchisefacts.Service{
 		Libraries: cacheLibraries{cache: p.cache}, Franchises: library.NewFranchises(p.library), Media: p.media,
 		Clock: clock.NewSystem(), Logger: p.logger, Filled: p.franchisesFilled,
+		Again: func(ctx context.Context) error { return franchisefacts.EnqueueNextChunk(ctx, p.queue) },
 	})
 	if err := registry.Register(franchiselink.Definition); err != nil {
 		return err

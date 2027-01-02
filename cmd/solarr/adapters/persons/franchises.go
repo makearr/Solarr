@@ -125,6 +125,7 @@ func (a LibraryFranchises) Get(ctx context.Context, categoryID, franchiseID int6
 			if row.Total, err = a.Store.SetAbsent(ctx, row.ID, len(row.Members), franchisefacts.Absent(missing)); err != nil {
 				return gen.Franchise{}, err
 			}
+			row.Counted = true
 		}
 		detail, err := a.Store.Get(ctx, franchiseID)
 		if err != nil {
@@ -445,7 +446,8 @@ func franchiseView(row library.FranchiseRow, missing []media.FranchiseMember, no
 		ids := row.ExternalIDs
 		view.ExternalIds = &ids
 	}
-	if row.Total > 0 {
+	// A total nobody counted is not claimed: the list then says what is held and no more.
+	if row.Total > 0 && row.Counted {
 		total := int(row.Total)
 		view.Total = &total
 	}

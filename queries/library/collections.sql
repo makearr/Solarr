@@ -745,7 +745,7 @@ DELETE FROM collection_member_origin WHERE collection_id = ? AND work_id = ?;
 -- name: ListLinkedCollectionCounts :many
 SELECT CAST(x.id AS INTEGER) AS id,
        CAST((SELECT COUNT(*) FROM collection_member m WHERE m.collection_id = x.other_id AND m.part_id = 0) AS INTEGER) AS other_held,
-       CAST(COALESCE(o.complete_at, 0) AS INTEGER) AS other_total
+       CAST(CASE WHEN EXISTS (SELECT 1 FROM collection_absent a WHERE a.collection_id = o.id) THEN COALESCE(o.complete_at, 0) ELSE 0 END AS INTEGER) AS other_total
 FROM (
   SELECT from_id AS id, to_id AS other_id FROM relationship
   WHERE kind = 'linked_collection' AND from_type = 'collection' AND to_type = 'collection'

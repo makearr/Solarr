@@ -197,3 +197,83 @@ func TestRun_ACollectionThatCouldNotBeStoredIsAskedAboutAgain(t *testing.T) {
 		t.Errorf("checked = %v, want no stamp for a collection whose facts were not stored", rows.checked)
 	}
 }
+
+// answering counts one lacked work for every collection, or says its source is unreachable.
+type answering struct {
+	factsType
+	down bool
+}
+
+func (a answering) MissingFranchiseMembers(context.Context, int64, int64) ([]media.FranchiseMember, error) {
+	if a.down {
+		return nil, media.ErrSourceUnavailable
+	}
+	return []media.FranchiseMember{{Provider: "p", ExternalID: "1"}}, nil
+}
+
+func TestRun_NeverCountedCollectionsAreCountedChunkAfterChunkAndTheWeeklyRecheckIsNot(t *testing.T) {
+	var asked [][]int64
+	registry, err := media.NewRegistry(answering{factsType: factsType{asked: &asked}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	fake := clock.NewFakeAtEpoch()
+	fake.Advance(30 * 24 * time.Hour)
+	rows := &store{totals: map[int64]int64{}, posters: map[int64]string{}, checked: map[int64]int64{}}
+	// One counted long ago, due for its weekly look, and more never asked about than two chunks hold.
+	rows.rows = []library.FranchiseRow{{ID: 100, Kind: library.FranchiseKind, Counted: true, FactsCheckedAt: 1}}
+	for id := int64(1); id <= 2*franchisefacts.PerLibrary+3; id++ {
+		rows.rows = append(rows.rows, library.FranchiseRow{ID: id, Kind: library.FranchiseKind})
+	}
+	again := 0
+	service := franchisefacts.Service{Libraries: libraries{{ID: 1, MediaType: "fake"}}, Franchises: rows, Media: registry, Clock: fake,
+		Logger: slog.New(slog.DiscardHandler), Again: func(context.Context) error { again++; return nil }}
+
+	job := jobs.Job{}
+	var chunks []int
+	for run := 1; run <= 5; run++ {
+		asked, again = nil, 0
+		if err := service.Run(t.Context(), job); err != nil {
+			t.Fatal(err)
+		}
+		chunks = append(chunks, len(asked[0]))
+		for index := range rows.rows {
+			if at, ok := rows.checked[rows.rows[index].ID]; ok {
+				rows.rows[index].FactsCheckedAt, rows.rows[index].Counted = at, true
+			}
+		}
+		if again == 0 {
+			break
+		}
+		job.Payload = []byte(`{"first":true}`)
+	}
+	if want := []int{15, 15, 3}; !reflect.DeepEqual(chunks, want) {
+		t.Errorf("chunks = %v, want %v and then no more", chunks, want)
+	}
+	if rows.checked[100] != 0 {
+		t.Error("the run of chunks re-checked a collection counted before")
+	}
+}
+
+func TestRun_AnUnreachableSourceEndsTheChunksAndIsRetriedWithinTheHour(t *testing.T) {
+	var asked [][]int64
+	registry, err := media.NewRegistry(answering{factsType: factsType{asked: &asked}, down: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	fake := clock.NewFakeAtEpoch()
+	fake.Advance(30 * 24 * time.Hour)
+	rows := &store{totals: map[int64]int64{}, posters: map[int64]string{}, checked: map[int64]int64{}}
+	for id := int64(1); id <= franchisefacts.PerLibrary+1; id++ {
+		rows.rows = append(rows.rows, library.FranchiseRow{ID: id, Kind: library.FranchiseKind})
+	}
+	again := 0
+	service := franchisefacts.Service{Libraries: libraries{{ID: 1, MediaType: "fake"}}, Franchises: rows, Media: registry, Clock: fake,
+		Logger: slog.New(slog.DiscardHandler), Again: func(context.Context) error { again++; return nil }}
+	if err := service.Run(t.Context(), jobs.Job{}); err != nil {
+		t.Fatal(err)
+	}
+	if want := fake.Now().Add(time.Hour - franchisefacts.RecheckAfter).Unix(); again != 0 || rows.checked[1] != want || len(rows.totals) != 0 {
+		t.Errorf("again %d, checked %d, totals %v: want no more chunks, a retry within the hour and no count", again, rows.checked[1], rows.totals)
+	}
+}

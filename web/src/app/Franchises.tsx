@@ -75,10 +75,11 @@ function missingOf(franchise: Franchise): number {
   return Math.max((franchise.total ?? held) - held, 0) + Math.max((franchise.linked_total ?? 0) - (franchise.linked_held ?? 0), 0);
 }
 
-/** "3 / 7 in your library": what the library holds of the works that exist, as far as the providers say (held / held when they say nothing). */
+/** "3 / 7 in your library": what the library holds of the works that exist; "3 in your library" until they are counted. */
 export function heldLabel(franchise: Franchise): string {
   const own = franchise.members.filter((member) => member.work_id).length;
   const held = own + (franchise.linked_held ?? 0);
+  if (franchise.total === undefined) return t("franchise.heldOnly", { held });
   return t("franchise.held", { held, total: Math.max(franchise.total ?? 0, own) + Math.max(franchise.linked_total ?? 0, franchise.linked_held ?? 0) });
 }
 
@@ -88,7 +89,8 @@ function CoverageBar({ franchise }: { franchise: Franchise }) {
   const away = franchise.members.filter((member) => !member.has_file && member.status === "elsewhere").length;
   const present = here + away;
   const required = Math.max(franchise.total ?? 0, franchise.members.length);
-  if (required === 0) return null;
+  // An uncounted collection would show a full bar, as if nothing were lacking.
+  if (required === 0 || (franchise.total === undefined && franchise.kind !== "custom")) return null;
   return <AvailabilityBar status={present < required ? "incomplete" : away > 0 ? "elsewhere" : "complete"} present={present} required={required} />;
 }
 

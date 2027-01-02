@@ -140,7 +140,9 @@ type FranchiseRow struct {
 	// FactsCheckedAt is when a provider was last asked for the picture and count, unix seconds, 0 never.
 	FactsCheckedAt int64
 	// Total is the works the provider says the franchise has, 0 when unknown.
-	Total   int64
+	Total int64
+	// Counted says the works it lacks were asked for, so Total is what the list and the page may claim.
+	Counted bool
 	Members []FranchiseMember
 }
 
@@ -244,6 +246,13 @@ func (f Franchises) collections(ctx context.Context, scopes []FranchiseScope, on
 				out[index].Aliases = append(out[index].Aliases, row.Alias)
 			}
 		}
+	}
+	counted, err := f.absentRows(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	for index := range out {
+		_, out[index].Counted = counted[out[index].ID]
 	}
 	members, err := queries.ListCollectionMembersInCategory(ctx, librarydb.ListCollectionMembersInCategoryParams{CollectionIds: string(idList), CategoryIds: string(categoryList)})
 	if err != nil {

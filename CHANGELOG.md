@@ -5,7 +5,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 ## Unreleased
 
 - A file whose new name already holds something else is placed as "Name (1)", "Name (2)" and so on (moves, renames and imports, subtitles and nfo follow); nothing is overwritten, and an upgrade kept beside its file takes a number instead of "[upgrade]". A rename gives such a file its own name once that is free. A move whose file was renamed or removed in the meantime says that, not that the destination is occupied.
-- A collection's list and its own page count the same: works held plus works lacked. The counts are filled in for every collection in the background, not only once its page was opened.
+- A collection's list and its own page count the same: works held plus works lacked. The counts are filled in for every collection in the background, not only once its page was opened; until one is counted it says only what you hold.
 - Review: picking a suggested book that only Hardcover knows no longer fails with "That book could not be applied". It is looked up by its ISBN or Hardcover id, and while no source answers it is added with the title, author and year shown and completed within a day. A pick that still fails says why.
 - Charts of library sizes, item and file counts, conversion totals, cache sizes and folder watches keep the last known figure while nothing was measured, instead of dropping to zero.
 - The default dashboard is rearranged: Coming soon and Suggested for you stand above Requests (new on the default page), Import and Duplicates, and Library growth shares the last row with Nodes, Federation and Storage. A dashboard you arranged yourself stays as it is.

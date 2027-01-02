@@ -69,6 +69,13 @@ func TestTheListAndThePageOfACollectionCountTheSame(t *testing.T) {
 	}
 	pass := franchisefacts.Service{Libraries: oneLibrary{songs}, Franchises: store, Media: registry, Clock: clock.NewFakeAtEpoch()}
 	franchises := persons.LibraryFranchises{Cache: cache, Registry: registry, Store: store, Clock: clock.NewFakeAtEpoch()}
+	// Until it is counted the list claims no total, a provider's own included.
+	if err := store.SetTotal(t.Context(), collection, 9); err != nil {
+		t.Fatal(err)
+	}
+	if before, err := franchises.List(t.Context(), []int64{songs.ID}, paginate.TextCursor{}, 10); err != nil || len(before) != 1 || before[0].Total != nil || len(before[0].Members) != 1 {
+		t.Fatalf("List before counting = %+v, %v, want the held work and no total", before, err)
+	}
 	if err := pass.Run(t.Context(), jobs.Job{}); err != nil {
 		t.Fatal(err)
 	}
