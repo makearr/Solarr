@@ -406,12 +406,12 @@ func upsertSeriesWork(ctx context.Context, queries *librarydb.Queries, at time.T
 		case err != nil && !errors.Is(err, sql.ErrNoRows):
 			return 0, false, 0, fmt.Errorf("library: look up work %s:%s: %w", id.Provider, id.ExternalID, err)
 		}
-		// Linking a folded record's id afresh would make it the work's own again.
-		folded, err := foldedRecord(ctx, queries, workID, []ExternalIDWrite{id})
+		// Linking a merged record's id afresh would make it the work's own again.
+		merged, err := mergedID(ctx, queries, workID, id)
 		if err != nil {
 			return 0, false, 0, err
 		}
-		if folded {
+		if merged {
 			continue
 		}
 		confidence := id.Confidence
@@ -447,7 +447,8 @@ func holdsOtherID(ctx context.Context, queries *librarydb.Queries, workID int64,
 	return other, nil
 }
 
-// foldedRecord says the write reads a record folded into the work: another id of its provider is the work's own.
+// foldedRecord says the write reads a record merged into the work: another id of its first provider is the work's own,
+// or every id the work knows it by is a lesser one beside a surer id it does not name.
 func foldedRecord(ctx context.Context, queries *librarydb.Queries, workID int64, ids []ExternalIDWrite) (bool, error) {
 	if len(ids) == 0 {
 		return false, nil
@@ -457,16 +458,44 @@ func foldedRecord(ctx context.Context, queries *librarydb.Queries, workID int64,
 		return false, fmt.Errorf("library: read work ids: %w", err)
 	}
 	own, best := 0.0, 0.0
+	named, surer := 0.0, 0.0
 	for _, id := range held {
+		if id.Provider == ids[0].Provider {
+			if id.ExternalID == ids[0].ExternalID {
+				own = id.Confidence
+			} else {
+				best = max(best, id.Confidence)
+			}
+		}
 		switch {
-		case id.Provider != ids[0].Provider:
-		case id.ExternalID == ids[0].ExternalID:
-			own = id.Confidence
-		default:
-			best = max(best, id.Confidence)
+		case slices.ContainsFunc(ids, func(write ExternalIDWrite) bool {
+			return write.Provider == id.Provider && write.ExternalID == id.ExternalID
+		}):
+			named = max(named, id.Confidence)
+		// A folder's own name for a work says nothing about which record is its own.
+		case !strings.HasPrefix(id.Provider, "local:"):
+			surer = max(surer, id.Confidence)
 		}
 	}
-	return own > 0 && best > own, nil
+	return own > 0 && best > own || named > 0 && named <= aliasConfidence && surer > aliasConfidence, nil
+}
+
+// mergedID says an id the work holds as a lesser one beside a surer one: a merge left it there.
+func mergedID(ctx context.Context, queries *librarydb.Queries, workID int64, id ExternalIDWrite) (bool, error) {
+	held, err := queries.ListWorkExternalIDs(ctx, workID)
+	if err != nil {
+		return false, fmt.Errorf("library: read work ids: %w", err)
+	}
+	lesser, surer := false, false
+	for _, other := range held {
+		switch {
+		case other.Provider == id.Provider && other.ExternalID == id.ExternalID:
+			lesser = other.Confidence <= aliasConfidence
+		case !strings.HasPrefix(other.Provider, "local:"):
+			surer = surer || other.Confidence > aliasConfidence
+		}
+	}
+	return lesser && surer, nil
 }
 
 // addSeriesRecord adds what a folded record names and replaces nothing of the work's own.

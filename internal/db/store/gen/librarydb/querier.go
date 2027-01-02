@@ -1755,8 +1755,8 @@ type Querier interface {
 	// Every work still without a cover that carries a release-group id, for the
 	// Cover Art Archive's release-group endpoint: a wanted album with no edition
 	// has nothing else to look up by, and a release with no art of its own may
-	// still have a sibling release that does. MIN picks one id for a work
-	// carrying several after a merge. 'musicbrainz:release-group' must match
+	// still have a sibling release that does. A work carrying several ids after a merge
+	// is asked by its own. 'musicbrainz:release-group' must match
 	// internal/media/music.ProviderReleaseGroup.
 	ListWorksNeedingReleaseGroupArtwork(ctx context.Context, arg ListWorksNeedingReleaseGroupArtworkParams) ([]ListWorksNeedingReleaseGroupArtworkRow, error)
 	// How many files the library actually holds for one work. Removing an album

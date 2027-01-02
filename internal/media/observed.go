@@ -42,6 +42,8 @@ func observed[T any](o observer, capability T) T {
 		*slot = observedRefreshing{*slot, o}
 	case *Merging:
 		*slot = observedMerging{*slot, o}
+	case *Detailing:
+		*slot = observedDetailing{*slot, o}
 	case *Renumbering:
 		*slot = observedRenumbering{*slot, o}
 	case *Franchising:
@@ -136,6 +138,15 @@ type observedMerging struct {
 
 func (w observedMerging) AfterMerge(ctx context.Context, keepID int64) error {
 	return w.o.run("merge", func() error { return w.Merging.AfterMerge(ctx, keepID) })
+}
+
+type observedDetailing struct {
+	Detailing
+	o observer
+}
+
+func (w observedDetailing) ReadDetails(ctx context.Context, workID int64) error {
+	return w.o.run("details", func() error { return w.Detailing.ReadDetails(ctx, workID) })
 }
 
 type observedRenumbering struct {

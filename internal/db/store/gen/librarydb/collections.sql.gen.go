@@ -861,7 +861,9 @@ func (q *Queries) ListAllDeclaredKeys(ctx context.Context) ([]CollectionDeclared
 }
 
 const listAnimeWithoutRelationCheck = `-- name: ListAnimeWithoutRelationCheck :many
-SELECT w.id AS work_id, CAST(MIN(e.external_id) AS TEXT) AS anilist
+SELECT w.id AS work_id,
+       CAST((SELECT s.external_id FROM work_external_id s WHERE s.work_id = w.id AND s.provider = 'anilist'
+                 ORDER BY s.confidence DESC, s.external_id LIMIT 1) AS TEXT) AS anilist
 FROM work w JOIN work_external_id e ON e.work_id = w.id AND e.provider = 'anilist'
 WHERE w.media_type = ? AND NOT EXISTS (SELECT 1 FROM work_anime_check c WHERE c.work_id = w.id)
 GROUP BY w.id
@@ -2693,8 +2695,8 @@ func (q *Queries) ListSameContentSuggestions(ctx context.Context, arg ListSameCo
 
 const listSeriesProviderIDs = `-- name: ListSeriesProviderIDs :many
 SELECT w.id AS work_id,
-       CAST(COALESCE((SELECT e.external_id FROM work_external_id e WHERE e.work_id = w.id AND e.provider = 'tvdb' LIMIT 1), '') AS TEXT) AS tvdb,
-       CAST(COALESCE((SELECT e.external_id FROM work_external_id e WHERE e.work_id = w.id AND e.provider = 'tmdb' LIMIT 1), '') AS TEXT) AS tmdb
+       CAST(COALESCE((SELECT e.external_id FROM work_external_id e WHERE e.work_id = w.id AND e.provider = 'tvdb' ORDER BY e.confidence DESC, e.external_id LIMIT 1), '') AS TEXT) AS tvdb,
+       CAST(COALESCE((SELECT e.external_id FROM work_external_id e WHERE e.work_id = w.id AND e.provider = 'tmdb' ORDER BY e.confidence DESC, e.external_id LIMIT 1), '') AS TEXT) AS tmdb
 FROM work w
 WHERE w.media_type = ?
 ORDER BY w.id
@@ -3025,7 +3027,9 @@ func (q *Queries) ListWorksNeedingEmbeddedArtwork(ctx context.Context, arg ListW
 }
 
 const listWorksNeedingReleaseGroupArtwork = `-- name: ListWorksNeedingReleaseGroupArtwork :many
-SELECT x.work_id AS work_id, CAST(MIN(x.external_id) AS TEXT) AS release_group_mbid
+SELECT x.work_id AS work_id,
+       CAST((SELECT s.external_id FROM work_external_id s WHERE s.work_id = x.work_id AND s.provider = x.provider
+                 ORDER BY s.confidence DESC, s.external_id LIMIT 1) AS TEXT) AS release_group_mbid
 FROM work_external_id x
 WHERE x.provider = 'musicbrainz:release-group'
   AND x.work_id > ?1
@@ -3056,8 +3060,8 @@ type ListWorksNeedingReleaseGroupArtworkRow struct {
 // Every work still without a cover that carries a release-group id, for the
 // Cover Art Archive's release-group endpoint: a wanted album with no edition
 // has nothing else to look up by, and a release with no art of its own may
-// still have a sibling release that does. MIN picks one id for a work
-// carrying several after a merge. 'musicbrainz:release-group' must match
+// still have a sibling release that does. A work carrying several ids after a merge
+// is asked by its own. 'musicbrainz:release-group' must match
 // internal/media/music.ProviderReleaseGroup.
 func (q *Queries) ListWorksNeedingReleaseGroupArtwork(ctx context.Context, arg ListWorksNeedingReleaseGroupArtworkParams) ([]ListWorksNeedingReleaseGroupArtworkRow, error) {
 	rows, err := q.db.QueryContext(ctx, listWorksNeedingReleaseGroupArtwork,
@@ -3088,7 +3092,9 @@ func (q *Queries) ListWorksNeedingReleaseGroupArtwork(ctx context.Context, arg L
 }
 
 const listWorksToCheckForCollections = `-- name: ListWorksToCheckForCollections :many
-SELECT w.id AS work_id, CAST(MIN(e.external_id) AS TEXT) AS external_id,
+SELECT w.id AS work_id,
+       CAST((SELECT s.external_id FROM work_external_id s WHERE s.work_id = w.id AND s.provider = ?1
+                 ORDER BY s.confidence DESC, s.external_id LIMIT 1) AS TEXT) AS external_id,
        CAST(COALESCE((SELECT d.label FROM edition d WHERE d.work_id = w.id AND d.kind NOT IN ('unknown', 'withdrawn')
                  ORDER BY d.is_default DESC, d.id LIMIT 1), '') AS TEXT) AS edition_label
 FROM work w JOIN work_external_id e ON e.work_id = w.id AND e.provider = ?1

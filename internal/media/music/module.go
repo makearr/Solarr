@@ -43,6 +43,8 @@ type Module struct {
 	CutoffJob
 	// Following is music's part of a follow.
 	Following
+	// Details reads what an album held without year and form is.
+	Details Details
 	// Passes are the type's periodic metadata passes.
 	media.Passes
 	// Searching is music's part of a search a person asks for.

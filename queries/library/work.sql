@@ -93,7 +93,8 @@ FROM work_external_id WHERE work_id IN (SELECT value FROM json_each(sqlc.arg(wor
 
 -- name: GetWorkExternalIDByProvider :one
 SELECT provider, external_id, work_id, confidence, first_seen_at
-FROM work_external_id WHERE work_id = ? AND provider = ?;
+FROM work_external_id WHERE work_id = ? AND provider = ?
+ORDER BY confidence DESC, external_id LIMIT 1;
 
 -- A work's year is never overwritten once set -- by a person, or by an earlier
 -- enrichment pass -- so this is conditional rather than a plain UPDATE.
@@ -348,7 +349,9 @@ WHERE p.work_id = sqlc.arg(work_id)
 -- failed to resolve leaves behind. A placeholder edition is the sweep's own. 'musicbrainz:release-group' must match
 -- internal/media/music.ProviderReleaseGroup.
 -- name: ListUnenrichedWorks :many
-SELECT x.work_id AS work_id, CAST(MIN(x.external_id) AS TEXT) AS release_group_mbid,
+SELECT x.work_id AS work_id,
+       CAST((SELECT s.external_id FROM work_external_id s WHERE s.work_id = x.work_id AND s.provider = x.provider
+                 ORDER BY s.confidence DESC, s.external_id LIMIT 1) AS TEXT) AS release_group_mbid,
        CAST(EXISTS (SELECT 1 FROM edition e WHERE e.work_id = x.work_id) AS INTEGER) AS has_edition
 FROM work_external_id x
 JOIN work w ON w.id = x.work_id

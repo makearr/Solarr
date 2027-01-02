@@ -848,6 +848,7 @@ func (q *Queries) GetWorkByExternalID(ctx context.Context, arg GetWorkByExternal
 const getWorkExternalIDByProvider = `-- name: GetWorkExternalIDByProvider :one
 SELECT provider, external_id, work_id, confidence, first_seen_at
 FROM work_external_id WHERE work_id = ? AND provider = ?
+ORDER BY confidence DESC, external_id LIMIT 1
 `
 
 type GetWorkExternalIDByProviderParams struct {
@@ -1584,7 +1585,9 @@ func (q *Queries) ListPlaceholderEditions(ctx context.Context, arg ListPlacehold
 }
 
 const listUnenrichedWorks = `-- name: ListUnenrichedWorks :many
-SELECT x.work_id AS work_id, CAST(MIN(x.external_id) AS TEXT) AS release_group_mbid,
+SELECT x.work_id AS work_id,
+       CAST((SELECT s.external_id FROM work_external_id s WHERE s.work_id = x.work_id AND s.provider = x.provider
+                 ORDER BY s.confidence DESC, s.external_id LIMIT 1) AS TEXT) AS release_group_mbid,
        CAST(EXISTS (SELECT 1 FROM edition e WHERE e.work_id = x.work_id) AS INTEGER) AS has_edition
 FROM work_external_id x
 JOIN work w ON w.id = x.work_id

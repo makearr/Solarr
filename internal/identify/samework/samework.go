@@ -162,6 +162,11 @@ func Keys(title string, makers []string) (strong, weak, base string) {
 	return strong, weak, base
 }
 
+// Unstated says neither work states the year or form that would tell a release from another of its title.
+func Unstated(policy Policy, a, b Facts) bool {
+	return policy.ReleasesRepeatTitles && a.Year == 0 && b.Year == 0 && a.Kind == "" && b.Kind == ""
+}
+
 // Judge says whether a and b, whose titles share a key, are one work. group is how many works carry that title.
 func Judge(policy Policy, a, b Facts, group int) Verdict {
 	aStrong, aWeak, aBase := Keys(a.Title, a.MakerNames)

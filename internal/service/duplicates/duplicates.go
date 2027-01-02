@@ -147,7 +147,13 @@ func (s Service) judge(ctx context.Context, id int64, policies map[string]samewo
 	}
 	var suggested []library.DoubledWork
 	for _, other := range candidates {
-		verdict := samework.Judge(policies[self.MediaType], self.Facts, other.Facts, group)
+		policy := policies[self.MediaType]
+		verdict := samework.Judge(policy, self.Facts, other.Facts, group)
+		if verdict.Level >= samework.Version && samework.Unstated(policy, self.Facts, other.Facts) {
+			if self, other, verdict, err = s.judgeRead(ctx, policy, self, other, group, verdict); err != nil {
+				return false, err
+			}
+		}
 		if verdict.Level == samework.Other {
 			continue
 		}
@@ -172,6 +178,38 @@ func (s Service) judge(ctx context.Context, id int64, policies map[string]samewo
 		})
 	}
 	return false, s.Works.SetJudged(ctx, id, suggested)
+}
+
+// judgeRead reads both records from their source and judges them again. A source that could not be asked leaves the
+// pair to a person until the weekly comparison asks again.
+func (s Service) judgeRead(
+	ctx context.Context, policy samework.Policy, self, other library.DuplicateWork, group int, verdict samework.Verdict,
+) (library.DuplicateWork, library.DuplicateWork, samework.Verdict, error) {
+	module, ok := media.Capability[media.Detailing](s.Media, media.Key(self.MediaType))
+	if !ok {
+		return self, other, verdict, nil
+	}
+	for _, id := range []int64{self.ID, other.ID} {
+		if err := module.ReadDetails(ctx, id); err != nil {
+			if ctx.Err() != nil {
+				return self, other, verdict, ctx.Err()
+			}
+			s.logger().WarnContext(ctx, "work details not read", slog.Int64("work_id", id), slog.Any("error", err))
+			return self, other, samework.Verdict{Level: samework.Weak, Reasons: append(verdict.Reasons, samework.OtherYear)}, nil
+		}
+	}
+	works, err := s.Works.DuplicateWorks(ctx, []int64{self.ID, other.ID})
+	if err != nil {
+		return self, other, verdict, err
+	}
+	// One that is gone meanwhile has nothing to be judged with.
+	if len(works) != 2 {
+		return self, other, samework.Verdict{}, nil
+	}
+	if works[0].ID != self.ID {
+		works[0], works[1] = works[1], works[0]
+	}
+	return works[0], works[1], samework.Judge(policy, works[0].Facts, works[1].Facts, group), nil
 }
 
 // Order says which of two works is folded into which: the one with files is kept, then the monitored one, then the

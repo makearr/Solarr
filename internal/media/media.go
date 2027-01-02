@@ -463,6 +463,13 @@ type Deduplicating interface {
 	DuplicatePolicy() samework.Policy
 }
 
+// Detailing is the capability of a media type whose works can be held without the facts that tell two of one title
+// apart: it reads them from the work's own record before the two are judged.
+type Detailing interface {
+	// ReadDetails stores what the source states of the work; one with nothing to ask is no error.
+	ReadDetails(ctx context.Context, workID int64) error
+}
+
 // Renumbering is the capability of a media type whose works can be numbered by another of their sources' lists (a
 // series by TheTVDB's DVD or absolute order): the parts move, keeping their files and history.
 type Renumbering interface {

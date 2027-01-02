@@ -485,13 +485,7 @@ func (i Identity) ExternalIDsOf(ctx context.Context, workID int64) (map[string]s
 	if err != nil {
 		return nil, fmt.Errorf("library: work %d ids: %w", workID, err)
 	}
-	ids := make(map[string]string, len(rows))
-	for _, row := range rows {
-		if _, have := ids[row.Provider]; !have {
-			ids[row.Provider] = row.ExternalID
-		}
-	}
-	return ids, nil
+	return ownIDs(rows), nil
 }
 
 // FileRoot is one file of a work and the root folder it lives on.

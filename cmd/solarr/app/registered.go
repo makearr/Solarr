@@ -167,18 +167,20 @@ func (p *process) musicModule() music.Module {
 	}
 	return music.Module{Identifying: p.musicImporter(), Feeds: p.musicFeeds(), AcoustIDConfigured: func() bool { return p.cache.Snapshot().AcoustIDConfigured() }, AcoustIDUserKeyMissing: func() bool {
 		return *p.cache.Snapshot().MetadataSettings().AcoustID && !p.cache.Snapshot().AcoustIDUserKeyStored()
-	}, Registrations: p.musicJobs(), Realign: realign, Files: p.musicFiles(), Passes: passes, Feed: feed, CutoffJob: check, Following: following, Searching: searching, Rename: &rename, Sweep: scan.Sweep{
-		Consumer: consumer,
-		Include:  music.IsMusicFile,
-		Housekeeping: music.NewHousekeeping(music.HousekeepingConfig{
-			FS: p.fsys, Categories: settingsview.Categories{Cache: p.cache}, Roots: settingsview.DrainRoots{Cache: p.cache},
-			Affinity: p.cache, Desired: &desired, Subscriptions: library.NewSubscriptions(p.library),
-			People: library.NewPeople(p.library), GroupID: lookupGroupID,
-		}),
-		// Enrichment follows at once, not at the next hourly run: a new library had no tracklists,
-		// photos or Wanted for up to an hour (found 2026-09-28).
-		OnSwept: func(ctx context.Context) { p.afterSweep(ctx); _, _ = p.enrichmentPass(ctx, false) },
-	},
+	}, Registrations: p.musicJobs(), Realign: realign, Files: p.musicFiles(), Passes: passes, Feed: feed, CutoffJob: check, Following: following,
+		Details:   music.Details{Albums: p.musicBrainzProvider(), Identity: library.NewIdentity(p.library), Clock: clock.NewSystem()},
+		Searching: searching, Rename: &rename, Sweep: scan.Sweep{
+			Consumer: consumer,
+			Include:  music.IsMusicFile,
+			Housekeeping: music.NewHousekeeping(music.HousekeepingConfig{
+				FS: p.fsys, Categories: settingsview.Categories{Cache: p.cache}, Roots: settingsview.DrainRoots{Cache: p.cache},
+				Affinity: p.cache, Desired: &desired, Subscriptions: library.NewSubscriptions(p.library),
+				People: library.NewPeople(p.library), GroupID: lookupGroupID,
+			}),
+			// Enrichment follows at once, not at the next hourly run: a new library had no tracklists,
+			// photos or Wanted for up to an hour (found 2026-09-28).
+			OnSwept: func(ctx context.Context) { p.afterSweep(ctx); _, _ = p.enrichmentPass(ctx, false) },
+		},
 		Wiring: media.Wiring{Hunt: p.musicHunt, Refresh: refresh, Adder: p.musicAdder(), Pictures: p.musicPictures()},
 	}
 }
