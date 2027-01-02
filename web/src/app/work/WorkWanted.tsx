@@ -16,14 +16,14 @@ import { InteractiveSearch } from "../InteractiveSearch";
 import { grabNote } from "./grabNote";
 import { causeTotals, useWantedCauses, WantedCauses, type Cause } from "./WantedCauses";
 import {
-  DEFAULT_POSTER_OPTIONS, IndexViewToggle, OverviewRows, PosterOptionsMenu, PosterWall, workEntry, type IndexView,
-  type PosterOptions,
+  IndexViewToggle, OverviewRows, PosterWall, workEntry, type IndexView,
 } from "../IndexViews";
-import { usePreference } from "@/lib/usePreference";
 import { SectionHeader } from "./SectionHeader";
 import { SearchingLink } from "./SearchingLink";
 import { NearMisses } from "./NearMisses";
 import { Button } from "@/ui/Button";
+import { useListLook } from "@/list/useListLook";
+import { ListCustomizeButton, ListCustomizePanel } from "../ListCustomize";
 import { EmptyState } from "@/ui/EmptyState";
 import { PageMessage } from "@/ui/Message";
 import { Failed } from "@/ui/Failed";
@@ -96,8 +96,7 @@ export function WorkWanted({ info, libraryId, all = false, view: fixed, embedded
   const layout: IndexView = search.layout === "poster" || search.layout === "overview" ? search.layout : "list";
   const cause = view === "missing" ? search.cause : undefined;
   const causes = useWantedCauses(categoryId);
-  const [storedOptions, setOptions] = usePreference<PosterOptions>("posters.options", DEFAULT_POSTER_OPTIONS);
-  const posterOptions = { ...DEFAULT_POSTER_OPTIONS, ...storedOptions };
+  const looking = useListLook({ kind: "wanted", id: categoryId ?? "all" });
 
   // Cursor paging (never OFFSET): the cursor that opened each page seen so far.
   // Kept per view, so the first fetch after a sort or view change already starts over rather than sending the old cursor.
@@ -210,8 +209,8 @@ export function WorkWanted({ info, libraryId, all = false, view: fixed, embedded
         actions={
         <span className="flex flex-wrap items-center gap-2 text-xs text-ink-muted">
           <SearchingLink />
-          {layout === "poster" && <PosterOptionsMenu options={posterOptions} onChange={setOptions} />}
           <IndexViewToggle view={layout} onChange={(next) => setView({ layout: next })} />
+          {layout === "poster" && <ListCustomizeButton looking={looking} />}
           {searchLibrary.isSuccess &&
             (searchLibrary.data?.duplicate ? t("workWanted.thatSearchIsAlreadyRunning") : t("personPage.searchingInTheBackground"))}
           {searchLibrary.isError && <Failed error={searchLibrary.error} inline className="text-danger">{t("workWanted.theSearchCouldNot")}</Failed>}
@@ -243,6 +242,8 @@ export function WorkWanted({ info, libraryId, all = false, view: fixed, embedded
       />
       </div>
 
+      <ListCustomizePanel looking={looking} offered={{ poster: ["size", "showTitle", "showMonitored", "showAvailability", "showSearch"] }} />
+
       {view === "missing" && !whole && <WantedCauses categoryId={categoryId} selected={cause} onSelect={(next) => setView({ cause: next })} />}
 
       {layout !== "list" && (
@@ -253,7 +254,7 @@ export function WorkWanted({ info, libraryId, all = false, view: fixed, embedded
             <EmptyState icon={<Search aria-hidden className="size-6" />} title={t("workWanted.nothingWanted", { work: words.work ?? "" })} />
           )}
           {layout === "poster" ? (
-            <PosterWall entries={items.map((work) => workEntry(work, linked, info, kind))} options={posterOptions} />
+            <PosterWall entries={items.map((work) => workEntry(work, linked, info, kind))} options={looking.look} />
           ) : (
             <OverviewRows entries={items.map((work) => workEntry(work, linked, info, kind))} />
           )}

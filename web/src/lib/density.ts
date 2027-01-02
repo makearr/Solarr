@@ -15,8 +15,10 @@ export function useDensity(): [Density, (value: Density) => void] {
 
 /** The factor row heights and poster widths are multiplied by. */
 export function useDensityScale(): number {
-  return useDensity()[0] === "compact" ? COMPACT_SCALE : 1;
+  return scaleOf(useDensity()[0]);
 }
+
+export const scaleOf = (density: Density): number => (density === "compact" ? COMPACT_SCALE : 1);
 
 /** Puts the density on <html> so plain CSS can follow it too (data-density, --density-scale). */
 export function useApplyDensity(): void {

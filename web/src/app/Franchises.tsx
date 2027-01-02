@@ -32,13 +32,17 @@ import { AddToLibrary } from "./work/AddToSolarr";
 import { VirtualWall } from "./VirtualWall";
 import { ExternalTitle } from "./ExternalItem";
 import { CoverArt } from "./CoverArt";
-import { DEFAULT_POSTER_OPTIONS, IndexPoster, type IndexEntry } from "./IndexViews";
+import { IndexPoster, type IndexEntry } from "./IndexViews";
+import { DEFAULT_LOOK } from "@/list/look";
 import { usePreference } from "@/lib/usePreference";
 import { useRouteView } from "@/list/useRouteView";
 import { LetterRail } from "@/ui/LetterRail";
 import { HeartButton } from "@/ui/HeartButton";
 import { IgnoreButton } from "@/ui/IgnoreButton";
 import { ToolbarFavorites } from "@/ui/Toolbar";
+import { orderOf } from "@/list/look";
+import { useListLook, useListView } from "@/list/useListLook";
+import { ListCustomizeButton, ListCustomizePanel } from "./ListCustomize";
 import { useFavoriteIds } from "@/lib/useFavorites";
 import { inputStyle } from "@/ui/form";
 import { useNavigate } from "@tanstack/react-router";
@@ -55,6 +59,7 @@ interface SavedView {
 type Sort = "name" | "items" | "missing" | "newest" | "monitored";
 const SORTS: readonly Sort[] = ["name", "items", "missing", "newest", "monitored"];
 const COLLECTION_FILTER_KEYS: readonly string[] = ["q", "favorites", "show"];
+const COLLECTION_WIDTHS = { small: 112, medium: 144, large: 192 } as const;
 /** The chip that shows the library's crossovers in place of its collections. */
 const CROSSOVERS = "crossovers";
 
@@ -128,16 +133,20 @@ export function FranchiseIndex({ crossoversFirst = false }: { crossoversFirst?: 
   const { categoryId } = useParams({ strict: false }) as { categoryId: string };
   const administrator = useIsAdministrator();
   const queryClient = useQueryClient();
-  const [view, setView] = usePreference<View>(`franchises.view.${categoryId}`, "poster");
+  const scope = { kind: "collections", id: categoryId };
+  const looking = useListLook(scope);
+  const { look } = looking;
+  const [lastView, rememberView] = usePreference<View>(`franchises.view.${categoryId}`, "poster");
+  const [view, setView] = useListView(looking, scope, lastView, (next) => rememberView(next === "list" ? "list" : "poster"));
   // In the URL and remembered per list like every other list, so sort and filters survive leaving and coming back.
-  const { query: view_, setQuery } = useRouteView(COLLECTION_FILTER_KEYS);
+  const { query: view_, setQuery } = useRouteView(COLLECTION_FILTER_KEYS, { fixedSort: look.sort !== "" });
   const filter = view_.filters.q ?? "";
   const onlyFavorites = view_.filters.favorites === "1";
-  const sort: Sort = SORTS.find((entry) => entry === view_.sort) ?? "name";
+  const sort = orderOf(view_, look, SORTS, { sort: "name", direction: "asc" }).sort as Sort;
   const setFilters = (change: Record<string, string>) => setQuery({ ...view_, filters: { ...view_.filters, ...change } });
   const setFilter = (value: string) => setFilters({ q: value });
   const setOnlyFavorites = (value: boolean) => setFilters({ favorites: value ? "1" : "" });
-  const setSort = (value: Sort) => setQuery({ ...view_, sort: value === "name" ? null : value, direction: "asc" });
+  const setSort = (value: Sort) => setQuery({ ...view_, sort: value === "name" && look.sort === "" ? null : value, direction: "asc" });
   const favorites = useFavoriteIds("collection");
   const navigate = useNavigate();
   const [jump, setJump] = useState("");
@@ -289,8 +298,12 @@ export function FranchiseIndex({ crossoversFirst = false }: { crossoversFirst?: 
             <Button variant="icon" aria-label={t("franchise.view.list")} aria-pressed={view === "list"} onClick={() => setView("list")}>
               <List aria-hidden className="size-4" />
             </Button>
+            <ListCustomizeButton looking={looking} />
           </span>
         </div>
+        <ListCustomizePanel looking={looking} offered={{
+          poster: ["size"], views: ["poster", "list"], sorts: SORTS.map((entry) => [entry, t(`franchise.sort.${entry}`)] as const), ascendingOnly: true,
+        }} />
         {creating && <NewCollection categoryId={target} onClose={() => setCreating(false)} onCreated={(id) => { setCreating(false); void navigate({ to: "/library/$categoryId/collections/$franchiseId", params: { categoryId: target, franchiseId: String(id) } }); }} />}
         {merging && <DuplicatesDialog categoryId={target} onClose={() => setMerging(false)} />}
         {shown.length === 0 && <EmptyState title={t("franchise.none")} />}
@@ -298,8 +311,8 @@ export function FranchiseIndex({ crossoversFirst = false }: { crossoversFirst?: 
           <VirtualWall
             items={shown}
             itemKey={(franchise) => String(franchise.id)}
-            estimate={280}
-            columnWidth={144}
+            estimate={Math.round((280 * COLLECTION_WIDTHS[look.size]) / COLLECTION_WIDTHS.medium)}
+            columnWidth={COLLECTION_WIDTHS[look.size] * looking.scale}
             maxHeight="calc(100dvh - 14rem)"
             jumpTo={jumpTarget}
             render={(franchise) => {
@@ -686,7 +699,7 @@ function MemberPoster({ member, categoryId, note, onTake, takeLabel }: { member:
   };
   return (
     <div className="flex flex-col gap-1">
-      <IndexPoster entry={entry} options={DEFAULT_POSTER_OPTIONS} />
+      <IndexPoster entry={entry} options={DEFAULT_LOOK} />
       {note && <span className="truncate text-[11px] text-ink-muted" title={note}>{note}</span>}
       {onTake && (
         <button type="button" className="w-fit rounded p-0.5 text-ink-muted hover:text-ink" title={takeLabel} aria-label={takeLabel} onClick={onTake}>

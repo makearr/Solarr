@@ -1,4 +1,3 @@
-import { useDensityScale } from "@/lib/density";
 import { LetterRail } from "@/ui/LetterRail";
 import { NarrowedViewChip } from "@/ui/NarrowedViewChip";
 import { useMemo, useRef } from "react";
@@ -21,14 +20,16 @@ import { PosterGrid } from "@/list/PosterGrid";
 import { useGridMetrics } from "@/list/useGridMetrics";
 import { useLibraryList } from "@/list/useLibraryList";
 import { useRouteView } from "@/list/useRouteView";
+import { orderOf } from "@/list/look";
+import { useListLook, useListView } from "@/list/useListLook";
+import { ListCustomizeButton, ListCustomizePanel } from "./ListCustomize";
 import { statusFilter } from "@/lib/statusPresets";
 import { StatusPresetSelect } from "./StatusPresetSelect";
 import { Toolbar, ToolbarAdd, ToolbarFavorites, ToolbarSearch, ToolbarSelect, ToolbarSort } from "@/ui/Toolbar";
 import { HeartButton } from "@/ui/HeartButton";
 
 import {
-  DEFAULT_POSTER_OPTIONS, IndexViewToggle, OVERVIEW_ROW_HEIGHT, POSTER_GAP, POSTER_PADDING, POSTER_WIDTHS, PosterOptionsMenu, posterRowHeight,
-  type IndexView, type PosterOptions,
+  IndexViewToggle, OVERVIEW_ROW_HEIGHT, POSTER_GAP, POSTER_PADDING, POSTER_WIDTHS, posterRowHeight, type IndexView,
 } from "./IndexViews";
 import { CoverArt } from "./CoverArt";
 import { CustomFilterMenu } from "./CustomFilterMenu";
@@ -93,19 +94,20 @@ export function PeopleIndex() {
   const levelled = roles.find((role) => role.key === levelRole);
   const leads = categoryId ? (levelled ? [levelled.key] : leadRoles(types, memberTypes)) : [];
   const lead = roles.find((role) => role.key === leads[0]) ?? (categoryId ? roles[0] : undefined);
-  const view = useRouteView(FILTER_KEYS);
+  const listScope = { kind: "people", id: categoryId ?? "all" };
+  const looking = useListLook(listScope);
+  const { look } = looking;
+  const view = useRouteView(FILTER_KEYS, { fixedSort: look.sort !== "" });
   const chosen = view.query.filters.role || leads.join(",") || (lead ? lead.key : EVERYONE);
   const role = chosen === EVERYONE ? "" : chosen;
   const scope = categoryId ?? "all";
   const [storedMode, setMode] = usePreference<IndexView>(`people.view.${scope}`, "poster");
-  const mode: IndexView = storedMode === "list" || storedMode === "overview" ? storedMode : "poster";
-  const sort: SortKey = (["works", "latest", "added"] as const).find((key) => key === view.query.sort) ?? "name";
-  const direction = view.query.direction;
-  const [storedOptions, setOptions] = usePreference<PosterOptions>("posters.options", DEFAULT_POSTER_OPTIONS);
-  const options = { ...DEFAULT_POSTER_OPTIONS, ...storedOptions };
+  const [mode, chooseMode] = useListView(looking, listScope, storedMode === "list" || storedMode === "overview" ? storedMode : "poster", setMode);
+  const order = orderOf(view.query, look, Object.keys(SORT_LABEL), { sort: "name", direction: view.query.direction });
+  const sort = order.sort as SortKey;
+  const direction = order.direction;
   const frameRef = useRef<HTMLDivElement>(null);
-  const densityScale = useDensityScale();
-  const metrics = useGridMetrics(frameRef, POSTER_WIDTHS[options.size], POSTER_GAP, POSTER_PADDING);
+  const metrics = useGridMetrics(frameRef, POSTER_WIDTHS[look.size], POSTER_GAP, POSTER_PADDING, looking.scale);
   const works = categoryId ? (type?.work.many ?? "works").toLowerCase() : "works";
   const workOne = categoryId ? (type?.work.one ?? "work").toLowerCase() : "work";
 
@@ -141,10 +143,10 @@ export function PeopleIndex() {
       idOf: (person) => person.id,
       rowHeight:
         mode === "poster"
-          ? posterRowHeight(options, metrics.cellWidth)
+          ? posterRowHeight(look, metrics.cellWidth)
           : mode === "overview"
             ? OVERVIEW_ROW_HEIGHT / 1.6
-            : Math.round(44 * densityScale),
+            : Math.round(44 * looking.scale),
       itemsPerRow: mode === "poster" ? metrics.columns : 1,
       fetchPage: async ({ cursor, query, signal }) => {
         const filters = query.filters;
@@ -170,7 +172,7 @@ export function PeopleIndex() {
         }));
       },
     },
-    view,
+    { ...view, query: { ...view.query, sort, direction } },
   );
 
   const label = (key: string) => roles.find((entry) => entry.key === key)?.label ?? key.replace(/_/g, " ");
@@ -248,9 +250,14 @@ export function PeopleIndex() {
           onSort={(next) => view.setQuery({ ...view.query, sort: next, direction: next === "name" ? "asc" : "desc" })}
           onTurn={() => view.setQuery({ ...view.query, sort, direction: direction === "asc" ? "desc" : "asc" })}
         />
-        {mode === "poster" && <PosterOptionsMenu options={options} onChange={setOptions} />}
-        <IndexViewToggle view={mode} onChange={setMode} />
+        <IndexViewToggle view={mode} onChange={chooseMode} />
+        <ListCustomizeButton looking={looking} />
       </Toolbar>
+      <ListCustomizePanel looking={looking} offered={{
+        poster: ["size", "showTitle", "showAvailability"], views: ["poster", "overview", "list"],
+        sorts: (Object.keys(SORT_LABEL) as SortKey[]).map((key) => [key, key === "works" ? (type?.work.many ?? SORT_LABEL[key]) : SORT_LABEL[key]] as const),
+        columns: columns.filter((column) => column.key !== "name").map((column) => [column.key, column.header] as const), hidden: look.hidden ?? [], density: true,
+      }} />
       <NarrowedViewChip filters={view.query.filters} onClear={() => view.setQuery({ ...view.query, filters: { ...view.query.filters, from: "", status: "" } })} />
       <div className="relative min-h-0 flex-1 pr-6">
         {sort === "name" && direction !== "desc" && <LetterRail value={view.query.filters.from ?? ""} onChange={(letter) => setFilter("from", letter)} />}
@@ -269,7 +276,7 @@ export function PeopleIndex() {
                   : t("peopleIndex.nobodyHereYetPeopleArrive")} />
           </div>
         )}
-        {list.items.length > 0 && mode === "list" && <ListTable list={list} columns={columns} idOf={(person) => person.id} />}
+        {list.items.length > 0 && mode === "list" && <ListTable list={list} columns={columns.filter((column) => !(look.hidden ?? []).includes(column.key))} idOf={(person) => person.id} />}
         {list.items.length > 0 && mode === "overview" && (
           <div ref={scrollRef} className="h-full overflow-auto">
             <div style={{ height: list.totalSize, position: "relative" }}>
@@ -322,8 +329,8 @@ export function PeopleIndex() {
                 subtitle={[what(person), count(person)].filter(Boolean).join(" · ")}
                 link={linkOf(person)}
                 round
-                showTitle={options.showTitle}
-                status={options.showAvailability ? statusOf(person) : undefined}
+                showTitle={look.showTitle}
+                status={look.showAvailability ? statusOf(person) : undefined}
                 presentCount={person.complete}
                 requiredCount={person.wanted}
                 heart={<HeartButton subject="person" id={person.id} name={person.name} />}

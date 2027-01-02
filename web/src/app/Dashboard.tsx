@@ -1,9 +1,8 @@
 import { useEffect, useState } from "react";
-import { Check, LayoutGrid, RotateCcw } from "lucide-react";
 
 import { t } from "@/lib/i18n";
 import { useDashboardLayout, useDashboardWidgets } from "@/lib/interfacePreferences";
-import { Button } from "@/ui/Button";
+import { CustomizeControls, useCustomize } from "@/ui/Customize";
 
 import { customizeAsked, customizeHandled } from "./dashboard/customize";
 import { Grid } from "./dashboard/Grid";
@@ -19,38 +18,25 @@ export function Dashboard() {
   const off = useSwitchedOff();
   const [stored, save, loaded] = useDashboardLayout();
   const [sections] = useDashboardWidgets();
-  const [draft, setDraft] = useState<readonly Placed[]>();
   const [asked] = useState(customizeAsked);
 
   const widgets = visibleWidgets(viewer, off);
   // Only the layout nobody arranged is widened; an arranged one stays as it was left.
   const byDefault = () => fillRows(DEFAULT_LAYOUT, (id) => widgets.has(id));
-  const layout = draft ?? (stored ? normaliseLayout(stored) : sections.length > 0 ? fromSections(sections) : byDefault());
+  const saved = stored ? normaliseLayout(stored) : sections.length > 0 ? fromSections(sections) : byDefault();
+  const customize = useCustomize<readonly Placed[]>(saved, (next) => save([...next]));
+  const { value: layout, editing } = customize;
   // The checklist was a section of the released dashboard; whoever switched it off there does not get it back.
   const setupHidden = !stored && sections.some((entry) => entry.widget === "setup" && !entry.shown);
 
   const [opened, setOpened] = useState(false);
   if (asked && loaded && !opened) {
     setOpened(true);
-    setDraft(layout);
+    customize.start();
   }
-  const editing = draft !== undefined;
   useEffect(customizeHandled, []);
-  useEffect(() => {
-    if (!editing) return;
-    const onKey = (event: KeyboardEvent) => {
-      // An open menu takes its own Escape first and marks it handled.
-      if (event.key === "Escape" && !event.defaultPrevented) setDraft(undefined);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [editing]);
 
   const gallery = notPlaced(layout).filter((id) => widgets.has(id));
-  const done = () => {
-    save([...layout]);
-    setDraft(undefined);
-  };
 
   return (
     <div className="h-full overflow-y-auto">
@@ -64,29 +50,22 @@ export function Dashboard() {
 
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="mr-auto text-xl font-semibold">{t("dashboard.title")}</h2>
-          {editing ? (
-            <>
-              <select
-                aria-label={t("dashboard.addWidget", { count: gallery.length })}
-                value=""
-                disabled={gallery.length === 0}
-                onChange={(event) => setDraft(add(layout, event.target.value as WidgetId))}
-                className="rounded-md border border-border-subtle bg-surface px-2 py-1.5 text-sm"
-              >
-                <option value="">{t("dashboard.addWidget", { count: gallery.length })}</option>
-                {gallery.map((id) => <option key={id} value={id}>{t(widgets.get(id)!.title)}</option>)}
-              </select>
-              <Button onClick={() => setDraft(byDefault())}><RotateCcw aria-hidden className="size-4" />{t("dashboard.reset")}</Button>
-              <Button onClick={() => setDraft(undefined)}>{t("action.cancel")}</Button>
-              <Button variant="primary" onClick={done}><Check aria-hidden className="size-4" />{t("dashboard.done")}</Button>
-            </>
-          ) : (
-            <Button disabled={!loaded} onClick={() => setDraft(layout)}><LayoutGrid aria-hidden className="size-4" />{t("dashboard.customise")}</Button>
-          )}
+          <CustomizeControls customize={customize} disabled={!loaded} onReset={() => customize.change(byDefault())}>
+            <select
+              aria-label={t("dashboard.addWidget", { count: gallery.length })}
+              value=""
+              disabled={gallery.length === 0}
+              onChange={(event) => customize.change(add(layout, event.target.value as WidgetId))}
+              className="rounded-md border border-border-subtle bg-surface px-2 py-1.5 text-sm"
+            >
+              <option value="">{t("dashboard.addWidget", { count: gallery.length })}</option>
+              {gallery.map((id) => <option key={id} value={id}>{t(widgets.get(id)!.title)}</option>)}
+            </select>
+          </CustomizeControls>
         </div>
         {editing && <p className="text-xs text-ink-muted">{t("dashboard.editHint")}</p>}
 
-        {loaded && <Grid layout={layout} widgets={widgets} editing={editing} onChange={setDraft} />}
+        {loaded && <Grid layout={layout} widgets={widgets} editing={editing} onChange={customize.change} />}
       </div>
     </div>
   );
