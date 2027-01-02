@@ -25,9 +25,13 @@ type config struct {
 	// disabled are the provider keys switched off.
 	disabled     []string
 	librariesErr error
+	autoRows     []settings.DiscoverAutoRow
 }
 
 func (c config) Global() settings.DiscoverGlobal { return c.global }
+func (c config) AutoRows(context.Context) ([]settings.DiscoverAutoRow, error) {
+	return c.autoRows, nil
+}
 func (c config) Libraries(context.Context) ([]settings.LibraryDiscover, error) {
 	return c.libraries, c.librariesErr
 }
@@ -50,6 +54,18 @@ type pool struct {
 	appended []replaced
 	// held is what FeedKeys answers.
 	held map[string]bool
+	// scales is what FeedScales answers; pruned is what PruneFeeds was asked for.
+	scales map[string]float64
+	pruned []string
+}
+
+func (p *pool) FeedScales(context.Context, int64) (map[string]float64, error) { return p.scales, nil }
+
+func (p *pool) PruneFeeds(_ context.Context, _ int64, prefix string, before int64) error {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.pruned = append(p.pruned, fmt.Sprintf("%s %d", prefix, before))
+	return nil
 }
 
 func (p *pool) FeedKeys(context.Context, library.FeedRef) (map[string]bool, error) {

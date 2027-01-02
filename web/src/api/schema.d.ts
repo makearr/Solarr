@@ -3345,6 +3345,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/discover/rows/fields": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What an own row of a library can be built from; what its sources cannot answer is not named. */
+        get: operations["getDiscoverRowFields"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/discover/rows/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Choices for a field only a source knows. An empty q names the followed and favourite people for `person`, and titles the library holds for `similar`. */
+        get: operations["listDiscoverRowOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/discover/rows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** A page of an own row of one library, its sources read first when what the pool holds is old. */
+        post: operations["readDiscoverRow"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/discover/genres": {
         parameters: {
             query?: never;
@@ -6957,9 +7008,10 @@ export interface paths {
             };
             cookie?: never;
         };
-        get?: never;
+        /** The works the check was told are in the right library, newest decision first. Administrator only. */
+        get: operations["listKeptWorks"];
         put?: never;
-        /** Tell the check a work belongs where it is; its files are not suggested for another library again. Administrator only. */
+        /** Tell the check works are in the right library, so a move is never suggested for them again, or take that back. Administrator only. */
         post: operations["keepWorkInLibrary"];
         delete?: never;
         options?: never;
@@ -7570,6 +7622,60 @@ export interface paths {
         /** What auto-add would add now with these unsaved settings, and why it holds the rest back. Adds nothing. Administrator only. */
         post: operations["previewLibraryDiscoverAutoAdd"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/discover/rows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The own rows that add their new matches by themselves, and what they added. Administrator only. */
+        get: operations["getDiscoverAutoRows"];
+        /** Add a row (no id) or change one; the library is refreshed, which adds what it matches. Administrator only. */
+        put: operations["setDiscoverAutoRow"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/discover/rows/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** What a row would add now, and why it holds the rest back. Adds nothing. Administrator only. */
+        post: operations["previewDiscoverAutoRow"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/discover/rows/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Stop a row from adding; what it added stays. Administrator only. */
+        delete: operations["deleteDiscoverAutoRow"];
         options?: never;
         head?: never;
         patch?: never;
@@ -16133,6 +16239,16 @@ export interface components {
             misplaced: components["schemas"]["MisplacedWork"][];
             missing_kinds: components["schemas"]["MissingKind"][];
         };
+        KeptWork: {
+            /** Format: int64 */
+            work_id: number;
+            /** Format: int64 */
+            category_id: number;
+            title: string;
+            media_type: string;
+            /** Format: date-time */
+            kept_at: string;
+        };
         MisplacedWork: {
             /** Format: int64 */
             work_id: number;
@@ -18715,9 +18831,88 @@ export interface components {
             types: string[];
             /**
              * Format: int64
+             * @description The new season of a held work.
+             */
+            season?: number;
+            /** @description When that season starts; absent when no date is announced. */
+            season_date?: string;
+            /**
+             * Format: int64
              * @description The work already held for it
              */
             library_id?: number;
+        };
+        DiscoverOption: {
+            id: string;
+            name: string;
+            detail: string;
+        };
+        DiscoverRowFields: {
+            /** @description genre, years, language, country, rating, votes, recent, person, studio, service, similar, sort_rating, sort_newest, sort_revenue */
+            fields: string[];
+            genres: components["schemas"]["DiscoverOption"][];
+        };
+        /** @description What an own row asks for; an absent field does not narrow. `similar` takes no other field. */
+        DiscoverRowFilter: {
+            genre?: string;
+            year_from?: number;
+            year_to?: number;
+            language?: string;
+            country?: string;
+            min_rating?: number;
+            /** Format: int64 */
+            min_votes?: number;
+            /** Format: int64 */
+            max_votes?: number;
+            /** @description Released within this many days up to today. */
+            recent_days?: number;
+            person?: string;
+            studio?: string;
+            service?: string;
+            region?: string;
+            similar?: string;
+            /** @description The source's id of a TV network. */
+            network?: string;
+            /** @description Held works with a new or announced season, from the library itself. Takes no other filter. */
+            new_season?: boolean;
+            /** @enum {string} */
+            sort?: "rating" | "newest" | "revenue";
+        };
+        DiscoverAutoRow: {
+            /**
+             * Format: int64
+             * @description Absent for a new row.
+             */
+            id?: number;
+            /** Format: int64 */
+            category_id: number;
+            name: string;
+            /** @description The own row of the Discover page it was made from. */
+            row_key?: string;
+            filter: components["schemas"]["DiscoverRowFilter"];
+            /** @description The most it adds in a day. */
+            per_day: number;
+            /** @description Adds only what is rated at least this; 0 for any. */
+            min_rating: number;
+            /** @description Search for what it adds at once. */
+            search: boolean;
+        };
+        DiscoverRowAddition: {
+            /** Format: int64 */
+            row_id: number;
+            /** Format: int64 */
+            category_id: number;
+            title: string;
+            /** Format: int64 */
+            work_id: number;
+            /** Format: int64 */
+            added_at: number;
+            /** @description The work is still in the library. */
+            held: boolean;
+        };
+        DiscoverAutoRows: {
+            rows: components["schemas"]["DiscoverAutoRow"][];
+            added: components["schemas"]["DiscoverRowAddition"][];
         };
         RecommendationPage: {
             items: components["schemas"]["Recommendation"][];
@@ -25807,8 +26002,10 @@ export interface operations {
     listRecommendations: {
         parameters: {
             query?: {
-                /** @description One library; absent is every library the caller may see that has recommendations on. */
+                /** @description One library; absent is every library the caller may see that has recommendations on, taken in turn. */
                 category_id?: number;
+                /** @description Without a library: how many turns one library has in each round, as `category_id:turns` from 0 (left out) to 5. A library not named has one. The same values go with every page of one feed. */
+                weight?: string[];
                 /** @description The add kind (an album, a performer); absent is every kind. */
                 kind?: string;
                 /** @description One recommendation list; absent is all of them. */
@@ -25825,6 +26022,92 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description One page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecommendationPage"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    getDiscoverRowFields: {
+        parameters: {
+            query: {
+                category_id: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The fields and the genres to choose from. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiscoverRowFields"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    listDiscoverRowOptions: {
+        parameters: {
+            query: {
+                category_id: number;
+                field: "person" | "studio" | "service" | "similar" | "network";
+                q?: string;
+                /** @description The country of a streaming service (ISO 3166-1). */
+                region?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The choices. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiscoverOption"][];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    readDiscoverRow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: int64 */
+                    category_id: number;
+                    filter: components["schemas"]["DiscoverRowFilter"];
+                    cursor?: string;
+                    limit?: number;
+                };
+            };
+        };
         responses: {
             /** @description One page. */
             200: {
@@ -25908,6 +26191,8 @@ export interface operations {
     getDiscoverDashboard: {
         parameters: {
             query?: {
+                /** @description Without a library: how many turns one library has in each round, as `category_id:turns` from 0 (left out) to 5. A library not named has one. The same values go with every page of one feed. */
+                weight?: string[];
                 limit?: number;
             };
             header?: never;
@@ -32559,6 +32844,38 @@ export interface operations {
             404: components["responses"]["Problem"];
         };
     };
+    listKeptWorks: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["KeptWork"][];
+                        next_cursor?: string;
+                    };
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
     keepWorkInLibrary: {
         parameters: {
             query?: never;
@@ -32571,8 +32888,17 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    /** Format: int64 */
-                    work_id: number;
+                    /**
+                     * Format: int64
+                     * @description One work; work_ids names several.
+                     */
+                    work_id?: number;
+                    work_ids?: number[];
+                    /**
+                     * @description False takes the decision back.
+                     * @default true
+                     */
+                    keep?: boolean;
                 };
             };
         };
@@ -32584,6 +32910,7 @@ export interface operations {
                 };
                 content?: never;
             };
+            400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];
             403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
@@ -33763,6 +34090,106 @@ export interface operations {
             401: components["responses"]["Problem"];
             403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
+        };
+    };
+    getDiscoverAutoRows: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The rows and their latest additions. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiscoverAutoRows"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    setDiscoverAutoRow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DiscoverAutoRow"];
+            };
+        };
+        responses: {
+            /** @description The row as saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiscoverAutoRow"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    previewDiscoverAutoRow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DiscoverAutoRow"];
+            };
+        };
+        responses: {
+            /** @description Every item of the row with the verdict. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiscoverAutoAddPreview"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    deleteDiscoverAutoRow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Stopped. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
         };
     };
     getSubtitleSettings: {

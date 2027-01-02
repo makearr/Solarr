@@ -83,6 +83,7 @@ func (f Feeds) RecommendationFeeds(context.Context, int64) ([]media.Recommendati
 		feed(KindArtist, media.RecommendTrending), feed(KindAlbum, media.RecommendTrending),
 		feed(KindArtist, media.RecommendHighestRated), feed(KindAlbum, media.RecommendHighestRated),
 		feed(KindAlbum, media.RecommendClassics),
+		{Type: media.RecommendFiltered, Kind: KindAlbum, Source: "Last.fm", SourceKey: sourceKey, Fields: media.RowGenre},
 	}
 	unavailable := map[media.RecommendationFeed]string{
 		feed(KindArtist, media.RecommendUpcoming): NoCalendarNote, feed(KindAlbum, media.RecommendUpcoming): NoCalendarNote,
@@ -104,6 +105,9 @@ func (f Feeds) Recommend(ctx context.Context, query media.RecommendQuery) ([]med
 		err   error
 	)
 	switch {
+	case query.Feed.Type == media.RecommendFiltered:
+		items, more, err = f.tagAlbums(ctx, query, query.Filter.Genre, query.Page)
+		more = more && len(items) > 0
 	case query.Feed.Kind == KindArtist && query.Feed.Type == media.RecommendTrending:
 		items, more, err = f.trendingArtists(ctx, query)
 	case query.Feed.Kind == KindArtist && query.Feed.Type == media.RecommendHighestRated:
@@ -241,7 +245,13 @@ func (f Feeds) genreAlbums(ctx context.Context, query media.RecommendQuery) ([]m
 		return nil, false, nil
 	}
 	genre, tagPage := genres[(query.Page-1)%len(genres)], (query.Page-1)/len(genres)+1
-	entries, _, err := f.Charts.TagTopAlbums(ctx, genre, tagPage, pageSize)
+	items, _, err := f.tagAlbums(ctx, query, genre, tagPage)
+	return items, query.Page < len(genres)*tagPages, err
+}
+
+// tagAlbums reads one page of the top albums of one genre; more says whether the tag has another.
+func (f Feeds) tagAlbums(ctx context.Context, query media.RecommendQuery, genre string, page int) ([]media.Recommendation, bool, error) {
+	entries, more, err := f.Charts.TagTopAlbums(ctx, genre, page, pageSize)
 	if err != nil {
 		return nil, false, err
 	}
@@ -260,5 +270,26 @@ func (f Feeds) genreAlbums(ctx context.Context, query media.RecommendQuery) ([]m
 		item.Traits.Genres = []string{genre}
 		items = append(items, item)
 	}
-	return items, query.Page < len(genres)*tagPages, nil
+	return items, more, nil
+}
+
+var _ media.RowOptioning = Feeds{}
+
+// maxGenreChoices is how many of the library's genres an own row offers; any other tag can be typed.
+const maxGenreChoices = 40
+
+// RowOptions implements media.RowOptioning: the genres the library holds most of.
+func (f Feeds) RowOptions(ctx context.Context, categoryID int64, field media.RowField, _, _ string) ([]media.RowOption, error) {
+	if field != media.RowGenre {
+		return nil, nil
+	}
+	genres, err := f.Taste.Genres(ctx, categoryID, maxGenreChoices)
+	if err != nil {
+		return nil, err
+	}
+	options := make([]media.RowOption, len(genres))
+	for index, genre := range genres {
+		options[index] = media.RowOption{ID: genre, Name: genre}
+	}
+	return options, nil
 }

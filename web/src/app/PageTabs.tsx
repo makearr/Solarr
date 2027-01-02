@@ -104,7 +104,7 @@ function EntryTabs({ viewer, setSlot }: { viewer: Viewer; setSlot: (slot: HTMLEl
   return (
     <>
       <Heading setSlot={setSlot} name={title ?? entry.label} />
-      {entry.key === "review" ? <ReviewTabs viewer={viewer} label={entry.label} items={items} /> : <TabRow label={entry.label} items={items} />}
+      {entry.key === "review" || entry.key === "files" ? <ReviewTabs viewer={viewer} label={entry.label} items={items} /> : <TabRow label={entry.label} items={items} />}
     </>
   );
 }
@@ -112,7 +112,7 @@ function EntryTabs({ viewer, setSlot }: { viewer: Viewer; setSlot: (slot: HTMLEl
 function ReviewTabs({ viewer, label, items }: { viewer: Viewer; label: string; items: TabRowItem[] }) {
   const { category_id: categoryId } = useSearch({ strict: false }) as { category_id?: string | number };
   const { byPath } = useReviewCounts(viewer, categoryId);
-  return <TabRow label={label} items={items.map((item) => ({ ...item, badge: byPath[item.to] }))} />;
+  return <TabRow label={label} items={items.map((item) => ({ ...item, badge: byPath[item.to] ?? byPath[item.to.replace(/^\/files\//, "/review/")] }))} />;
 }
 
 function LibraryPageTabs({ categoryId, viewer, setSlot }: { categoryId: string; viewer: Viewer; setSlot: (slot: HTMLElement | null) => void }) {

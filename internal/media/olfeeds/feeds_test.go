@@ -14,6 +14,7 @@ import (
 )
 
 type charts struct {
+	rows  []openlibrary.RowQuery
 	docs  []openlibrary.Doc
 	years []int
 	min   []int64
@@ -25,6 +26,11 @@ func (c *charts) Trending(context.Context, int) ([]openlibrary.Doc, bool, error)
 }
 func (c *charts) RatedBefore(_ context.Context, year int, minRatings int64, _ int) ([]openlibrary.Doc, bool, error) {
 	c.years, c.min = append(c.years, year), append(c.min, minRatings)
+	return c.docs, false, c.err
+}
+
+func (c *charts) Filtered(_ context.Context, row openlibrary.RowQuery, _ int) ([]openlibrary.Doc, bool, error) {
+	c.rows = append(c.rows, row)
 	return c.docs, false, c.err
 }
 
@@ -42,7 +48,7 @@ func TestOnlyTheRatedListsClaimRatingsAndUpcomingSaysWhyNot(t *testing.T) {
 	for _, one := range usable {
 		rated[one.Type] = one.HasRating
 	}
-	want := map[media.RecommendationType]bool{media.RecommendTrending: false, media.RecommendHighestRated: true, media.RecommendClassics: true}
+	want := map[media.RecommendationType]bool{media.RecommendTrending: false, media.RecommendHighestRated: true, media.RecommendClassics: true, media.RecommendFiltered: true}
 	if !reflect.DeepEqual(rated, want) {
 		t.Errorf("usable %v, want %v", rated, want)
 	}
@@ -94,5 +100,18 @@ func TestAFailureNamesTheListAndUpcomingIsNotWired(t *testing.T) {
 	}
 	if _, _, err := feeds(&charts{}).Recommend(t.Context(), ask(media.RecommendUpcoming, 1)); !errors.Is(err, media.ErrNotWired) {
 		t.Errorf("upcoming err = %v", err)
+	}
+}
+
+func TestAnOwnRowAsksOpenLibraryForItsFilter(t *testing.T) {
+	c := &charts{}
+	query := ask(media.RecommendFiltered, 1)
+	query.Filter = media.RowFilter{Genre: "Fantasy", YearFrom: 1990, Person: "A. Writer", Studio: "A Press", Language: "de", Sort: media.RowByRating}
+	if _, _, err := feeds(c).Recommend(t.Context(), query); err != nil {
+		t.Fatal(err)
+	}
+	want := openlibrary.RowQuery{Subject: "Fantasy", Author: "A. Writer", Publisher: "A Press", Language: "de", Sort: "rating", YearFrom: 1990, MinRatings: 100}
+	if len(c.rows) != 1 || c.rows[0] != want {
+		t.Errorf("asked %+v, want %+v", c.rows, want)
 	}
 }

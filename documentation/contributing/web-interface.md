@@ -71,7 +71,21 @@ every 15 s, and only while shown, since that asks the download clients.
 
 A list's filters and sort are stored per user and list route (`list.view.<route with dots>`, `useRouteView`); a list
 reached with a bare URL, from the sidebar or a typed address, gets its last view back, as the *Arrs do. A URL that
-carries a view wins and becomes the remembered one. The title search is not kept.
+carries a view wins and becomes the remembered one. The title search is not kept. A list with a fixed opening order
+(Customize) gets its filters back but not the order.
+
+## Customize
+
+`src/ui/Customize.tsx` is the one Customize button: a draft shows at once, Done saves it, Cancel and Escape drop it,
+Reset goes back to the built-in arrangement. The dashboard and every library list use it. A list's look (`src/list/look.ts`:
+poster size and what a poster shows, view and order it opens in, density, table columns, what a click does) is kept per
+user in `list.look.<kind of list>`, one value for every library and single libraries' own, holding only what differs.
+A click opens the title; "shows its overview at the side" is a choice on title lists. Where the opening view or order is
+fixed, switching in the toolbar holds for the visit only.
+
+Discover's rows are arranged with the same button (`src/app/discover/pageRows.ts`), one `discover.page.<all|library>`
+value per page. `src/ui/Arrange.tsx` holds what dashboard widgets and Discover rows share: dragging, the corner menu and
+the "add" drop-down.
 
 ## Navigation (ADR-54)
 
@@ -91,7 +105,7 @@ and breadcrumbs as their head.
 
 A grid of widgets (`src/app/dashboard/`: `widgets.tsx` declares each with its default size and whether it needs an
 administrator, `DashboardGrid.tsx` places them). The layout is kept per person in `ui.dashboard_layout`; Customize
-moves, resizes, hides and adds widgets by pointer or by each widget's menu. An earlier `ui.dashboard_widgets` value is
+(see Customize below) moves, resizes, hides and adds widgets by pointer or by each widget's menu. An earlier `ui.dashboard_widgets` value is
 still read.
 
 The sidebar reads `GET /libraries`: each category the caller may see, with the entity levels

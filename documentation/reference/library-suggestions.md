@@ -93,7 +93,7 @@ AniList are not known at this point, and a held unit is not routed: nothing is p
   The check reads the whole library (minutes on a large one), so `GET /categories/{id}/check` answers from the last result
   (`checked_at`, `checking`) and the server recomputes it in the background, one library at a time (`slowChecks` in
   `internal/api/apiserver/slowcheck.go`, reusable for any check of that kind): when missing, older than 15 minutes, or asked
-  for with `refresh`. Keep here edits the cached result at once. The duplicate report (`GET /categories/{id}/duplicates`) is kept the same way
+  for with `refresh`. "This is the right library" edits the cached result at once. The duplicate report (`GET /categories/{id}/duplicates`) is kept the same way
   (`duplicateScans`); a resolution removes its groups from the cached report.
 - The Review tabs show how many files wait (Unidentified, Duplicates, Defective, Belongs elsewhere) from counters, never a live count:
   the category-counter sweep (`library.reconcile_category_counts`) keeps `files_unidentified` and `files_defective` per library and records
@@ -101,8 +101,10 @@ AniList are not known at this point, and a held unit is not routed: nothing is p
   sums them. A figure not counted yet shows none. Defective is one list over every library (`GET /library/defects`, library filter).
   or all (L3), and a kind of library none exists of although works here would go there ("No Documentary library").
 
-## Keep here
+## This is the right library
 
-`POST /categories/{id}/check/keep {work_id}` records the work in `check_kept` (library database); `Suggester.Check`
-drops kept works from `misplaced`. A move back (`restoreType`) keeps the work its files are filed as again, so the
-check does not suggest the move that was just undone. A kept work is never un-kept: remove the row to see it again.
+Per work, for the ticked ones, or for a whole group. `POST /categories/{id}/check/keep {work_ids, keep}` records the
+works in `check_kept` (library database); `Suggester.Check` drops them from `misplaced`, whatever files are added to
+them later. A move back (`restoreType`) records the work its files are filed as again, so the check does not suggest the
+move that was just undone. `GET /categories/{id}/check/keep` lists the decisions, newest first, and `keep: false` takes
+one back, after which the library is checked again. Both are under Review → Wrong library and Files → Wrong library.

@@ -9,6 +9,7 @@ import (
 	"github.com/makearr/Solarr/internal/api/apiserver/gen"
 	"github.com/makearr/Solarr/internal/api/authz"
 	"github.com/makearr/Solarr/internal/db/settings"
+	"github.com/makearr/Solarr/internal/platform/paginate"
 )
 
 // LibraryCheckStore keeps a library check's last answer across restarts.
@@ -49,14 +50,23 @@ type TypeSuggestion struct {
 	Works, Files int64
 }
 
+// KeptWork is one work the check was told is in the right library.
+type KeptWork struct {
+	WorkID, CategoryID, KeptAt int64
+	Title, MediaType           string
+}
+
 // LibrarySuggester checks a library's works and names a type's kinds' rules. Defined here, implemented by the caller.
 type LibrarySuggester interface {
 	Check(ctx context.Context, categoryID int64) (LibraryCheck, error)
 	// SuggestTypes names the media types a library could also hold, from the works other libraries have that match its rules.
 	SuggestTypes(ctx context.Context, libraryID int64) ([]TypeSuggestion, error)
 	KindRules(mediaType, kind string) []settings.LibraryRule
-	// Keep records that a work of the library stays where it is, so Check no longer lists it.
-	Keep(ctx context.Context, categoryID, workID int64) error
+	// Keep records that works are in the right library, so Check no longer lists them; Unkeep takes that back.
+	Keep(ctx context.Context, workIDs []int64) error
+	Unkeep(ctx context.Context, workIDs []int64) error
+	// Kept answers a page of those decisions for a library's works, newest first.
+	Kept(ctx context.Context, libraryID int64, after paginate.Cursor, limit int64) ([]KeptWork, error)
 }
 
 // GetLibraryRules answers a library's rules: its own, else its kind's.
@@ -171,7 +181,10 @@ func (s *Server) CheckLibrary(w http.ResponseWriter, r *http.Request, id int64, 
 	writeJSON(w, s.logger, http.StatusOK, view)
 }
 
-// KeepWorkInLibrary records that a work belongs in the library it is in; administrator only.
+// maxKeep bounds one request's works, as the request body's schema says.
+const maxKeep = 500
+
+// KeepWorkInLibrary records that works are in the right library, or takes that back; administrator only.
 func (s *Server) KeepWorkInLibrary(w http.ResponseWriter, r *http.Request, id int64) {
 	if !s.requireAdministrator(w, r) {
 		return
@@ -180,18 +193,73 @@ func (s *Server) KeepWorkInLibrary(w http.ResponseWriter, r *http.Request, id in
 	if !s.decodeBody(w, r, maxImportBody, &body, "the request body could not be read") {
 		return
 	}
+	ids := derefOr(body.WorkIds, nil)
+	if body.WorkId != nil {
+		ids = append(ids, *body.WorkId)
+	}
+	if len(ids) == 0 || len(ids) > maxKeep {
+		s.badRequest(w, "name 1 to 500 works")
+		return
+	}
 	if s.librarySuggester == nil {
 		s.unavailable(w, "checking a library is not available")
 		return
 	}
-	if err := s.librarySuggester.Keep(r.Context(), id, body.WorkId); err != nil {
+	if !derefOr(body.Keep, true) {
+		if err := s.librarySuggester.Unkeep(r.Context(), ids); err != nil {
+			writeError(w, s.logger, err)
+			return
+		}
+		// The stored answer never listed them, so the library is checked again.
+		s.libraryChecks.Get(id, true)
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+	if err := s.librarySuggester.Keep(r.Context(), ids); err != nil {
 		writeError(w, s.logger, err)
 		return
 	}
 	s.libraryChecks.Edit(func(check *LibraryCheck) {
-		check.Misplaced = slices.DeleteFunc(slices.Clone(check.Misplaced), func(work MisplacedWork) bool { return work.WorkID == body.WorkId })
+		check.Misplaced = slices.DeleteFunc(slices.Clone(check.Misplaced), func(work MisplacedWork) bool { return slices.Contains(ids, work.WorkID) })
 	})
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// ListKeptWorks answers the works the check was told are in the right library; administrator only.
+func (s *Server) ListKeptWorks(w http.ResponseWriter, r *http.Request, id int64, params gen.ListKeptWorksParams) {
+	if !s.requireAdministrator(w, r) {
+		return
+	}
+	if s.librarySuggester == nil {
+		s.unavailable(w, "checking a library is not available")
+		return
+	}
+	after, err := paginate.Decode(derefOr(params.Cursor, ""))
+	if err != nil {
+		s.badRequest(w, "cursor is not one this server gave")
+		return
+	}
+	limit := int64(min(max(derefOr(params.Limit, 100), 1), 200))
+	works, err := s.librarySuggester.Kept(r.Context(), id, after, limit+1)
+	if err != nil {
+		writeError(w, s.logger, err)
+		return
+	}
+	page := struct {
+		Items      []gen.KeptWork `json:"items"`
+		NextCursor string         `json:"next_cursor,omitempty"`
+	}{Items: []gen.KeptWork{}}
+	if int64(len(works)) > limit {
+		works = works[:limit]
+		last := works[len(works)-1]
+		page.NextCursor = paginate.Cursor{Sort: last.KeptAt, ID: last.WorkID}.Encode()
+	}
+	for _, work := range works {
+		page.Items = append(page.Items, gen.KeptWork{
+			WorkId: work.WorkID, CategoryId: work.CategoryID, Title: work.Title, MediaType: work.MediaType, KeptAt: time.Unix(work.KeptAt, 0).UTC(),
+		})
+	}
+	writeJSON(w, s.logger, http.StatusOK, page)
 }
 
 func suggestionView(suggestion LibrarySuggestion) gen.LibrarySuggestion {

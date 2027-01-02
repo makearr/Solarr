@@ -100,6 +100,57 @@ type DiscoverQuery struct {
 	Language string
 	// OriginCountry is one country of origin (ISO 3166-1); empty is any.
 	OriginCountry string
+	// MinRating and MaxVotes narrow by the vote average and count; 0 is open.
+	MinRating float64
+	MaxVotes  int
+	// Network narrows shows to one TV network.
+	Network int64
+	// Person, Company and Provider are TMDB ids, 0 for any; a provider is a streaming service of WatchRegion.
+	Person, Company, Provider int64
+	WatchRegion               string
+}
+
+// Recommendations reads one page of what TMDB suggests to someone who liked one film or show.
+func (c Client) Recommendations(ctx context.Context, media string, id int64, page int) (ListPage, error) {
+	return c.chart(ctx, "/"+url.PathEscape(media)+"/"+strconv.FormatInt(id, 10)+"/recommendations", media, page)
+}
+
+// Named is a company or a streaming service by TMDB id.
+type Named struct {
+	ID   int64
+	Name string
+}
+
+// SearchCompanies finds studios and production companies by name.
+func (c Client) SearchCompanies(ctx context.Context, name string) ([]Named, error) {
+	var answer struct {
+		Results []struct {
+			ID   int64  `json:"id"`
+			Name string `json:"name"`
+		} `json:"results"`
+	}
+	err := c.get(ctx, "/search/company", url.Values{"query": {name}}, &answer)
+	out := make([]Named, len(answer.Results))
+	for index, one := range answer.Results {
+		out[index] = Named{ID: one.ID, Name: one.Name}
+	}
+	return out, err
+}
+
+// WatchProviders are the streaming services TMDB knows in a region (ISO 3166-1) for films or shows.
+func (c Client) WatchProviders(ctx context.Context, media, region string) ([]Named, error) {
+	var answer struct {
+		Results []struct {
+			ID   int64  `json:"provider_id"`
+			Name string `json:"provider_name"`
+		} `json:"results"`
+	}
+	err := c.get(ctx, "/watch/providers/"+url.PathEscape(media), url.Values{"watch_region": {region}}, &answer)
+	out := make([]Named, len(answer.Results))
+	for index, one := range answer.Results {
+		out[index] = Named{ID: one.ID, Name: one.Name}
+	}
+	return out, err
 }
 
 // Discover reads one page of the discover chart of a kind (MediaTV, MediaMovie).
@@ -111,6 +162,25 @@ func (c Client) Discover(ctx context.Context, media string, query DiscoverQuery,
 	values := url.Values{"page": {strconv.Itoa(page)}, "include_adult": {"false"}, "sort_by": {query.SortBy}}
 	if query.MinVotes > 0 {
 		values.Set("vote_count.gte", strconv.Itoa(query.MinVotes))
+	}
+	if query.MaxVotes > 0 {
+		values.Set("vote_count.lte", strconv.Itoa(query.MaxVotes))
+	}
+	if query.MinRating > 0 {
+		values.Set("vote_average.gte", strconv.FormatFloat(query.MinRating, 'f', -1, 64))
+	}
+	if query.Network > 0 {
+		values.Set("with_networks", strconv.FormatInt(query.Network, 10))
+	}
+	if query.Person > 0 {
+		values.Set("with_people", strconv.FormatInt(query.Person, 10))
+	}
+	if query.Company > 0 {
+		values.Set("with_companies", strconv.FormatInt(query.Company, 10))
+	}
+	if query.Provider > 0 {
+		values.Set("with_watch_providers", strconv.FormatInt(query.Provider, 10))
+		values.Set("watch_region", query.WatchRegion)
 	}
 	if query.ReleasedFrom != "" {
 		values.Set(dateField+".gte", query.ReleasedFrom)

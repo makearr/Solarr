@@ -18,7 +18,7 @@ export function usePreference<T>(key: string, fallback: T): [T, (value: T) => vo
   });
   // Keep the optimistic value until the cache's raw value advances, avoiding
   // a one-render flicker between the click and the optimistic cache update.
-  const [justSet, setJustSet] = useState<{ value: T; over: string | undefined; token: number }>();
+  const [justSet, setJustSet] = useState<{ key: string; value: T; over: string | undefined; token: number }>();
   const optimisticID = useRef(0);
 
   const save = useMutation({
@@ -55,7 +55,7 @@ export function usePreference<T>(key: string, fallback: T): [T, (value: T) => vo
   const set = useCallback(
     (next: T) => {
       const token = ++optimisticID.current;
-      setJustSet({ value: next, over: raw, token });
+      setJustSet({ key, value: next, over: raw, token });
       // Before the first read the cache stays empty: holding this one key alone, every other preference would read as unset.
       const unread = queryClient.getQueryData(KEY) === undefined;
       if (!unread) {
@@ -69,5 +69,5 @@ export function usePreference<T>(key: string, fallback: T): [T, (value: T) => vo
 
   // The value just set, until the stored one moves (the query's own update arrives a tick later), so a checkbox does not
   // flick back for a frame.
-  return [justSet && justSet.over === raw ? justSet.value : value, set, stored.isSuccess];
+  return [justSet && justSet.key === key && justSet.over === raw ? justSet.value : value, set, stored.isSuccess];
 }

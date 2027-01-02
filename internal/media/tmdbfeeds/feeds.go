@@ -21,6 +21,12 @@ const sourceKey = "tmdb"
 type Charts interface {
 	Discover(ctx context.Context, media string, query tmdb.DiscoverQuery, page int) (tmdb.ListPage, error)
 	Trending(ctx context.Context, media, window string, page int) (tmdb.ListPage, error)
+	Recommendations(ctx context.Context, media string, id int64, page int) (tmdb.ListPage, error)
+	SearchPeople(ctx context.Context, name string) ([]tmdb.PersonHit, error)
+	SearchCompanies(ctx context.Context, name string) ([]tmdb.Named, error)
+	WatchProviders(ctx context.Context, media, region string) ([]tmdb.Named, error)
+	SearchMovies(ctx context.Context, term string, year, page int) ([]tmdb.MovieHit, error)
+	Search(ctx context.Context, term string, year int) ([]tmdb.Hit, error)
 }
 
 // Detail is what a chart row lacks: the networks or studios and the certification.
@@ -76,6 +82,13 @@ func (f Feeds) RecommendationFeeds(context.Context, int64) ([]media.Recommendati
 	for index, one := range feedTypes {
 		feeds[index] = media.RecommendationFeed{Type: one, Source: "TMDB", SourceKey: sourceKey, HasRating: true}
 	}
+	titles, networks := tmdb.KeyMovie, ""
+	if f.Media == tmdb.MediaTV {
+		// A network's id is stored under the source's bare name.
+		titles, networks = tmdb.KeySeries, sourceKey
+	}
+	feeds = append(feeds, media.RecommendationFeed{Type: media.RecommendFiltered, Source: "TMDB", SourceKey: sourceKey, HasRating: true,
+		Fields: f.rowFields(), PersonIDs: sourceKey, TitleIDs: titles, NetworkIDs: networks})
 	if f.Configured != nil && !f.Configured() {
 		unavailable := map[media.RecommendationFeed]string{}
 		for _, feed := range feeds {
@@ -140,6 +153,8 @@ func (f Feeds) read(ctx context.Context, query media.RecommendQuery) (tmdb.ListP
 		discover.SortBy, discover.MinVotes = tmdb.SortRating, votesRated
 	case media.RecommendUpcoming:
 		discover.SortBy, discover.ReleasedFrom = tmdb.SortPopularity, today.Format(day)
+	case media.RecommendFiltered:
+		return f.filtered(ctx, query, discover)
 	case media.RecommendClassics:
 		discover.SortBy, discover.MinVotes = tmdb.SortRating, votesClassic
 		discover.ReleasedTo = today.AddDate(-query.ClassicAgeYears, 0, 0).Format(day)

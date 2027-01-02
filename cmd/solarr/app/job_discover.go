@@ -44,6 +44,9 @@ func (c discoverConfiguration) Libraries(ctx context.Context) ([]settings.Librar
 func (c discoverConfiguration) Category(id int64) (settings.Category, bool) {
 	return c.cache.Snapshot().Category(id)
 }
+func (c discoverConfiguration) AutoRows(ctx context.Context) ([]settings.DiscoverAutoRow, error) {
+	return c.cache.DiscoverAutoRows(ctx)
+}
 func (c discoverConfiguration) ProviderEnabled(key string) bool {
 	return c.cache.Snapshot().ProviderEnabled(key)
 }
@@ -75,6 +78,13 @@ func (g searchedLibrariesOnly) RecommendationFeeds(ctx context.Context, category
 		return nil, nil
 	}
 	return g.inner.RecommendationFeeds(ctx, categoryID)
+}
+
+func (g searchedLibrariesOnly) RowOptions(ctx context.Context, categoryID int64, field media.RowField, query, region string) ([]media.RowOption, error) {
+	if category, found := g.category(categoryID); found && g.unsearched(category) {
+		return nil, nil
+	}
+	return media.RowOptionsOf(ctx, g.inner, categoryID, field, query, region)
 }
 
 func (g searchedLibrariesOnly) Recommend(ctx context.Context, query media.RecommendQuery) ([]media.Recommendation, bool, error) {
@@ -272,6 +282,10 @@ func (f seriesFeeds) RecommendationFeeds(ctx context.Context, categoryID int64) 
 	return f.of(categoryID).RecommendationFeeds(ctx, categoryID)
 }
 
+func (f seriesFeeds) RowOptions(ctx context.Context, categoryID int64, field media.RowField, query, region string) ([]media.RowOption, error) {
+	return media.RowOptionsOf(ctx, f.of(categoryID), categoryID, field, query, region)
+}
+
 func (f seriesFeeds) Recommend(ctx context.Context, query media.RecommendQuery) ([]media.Recommendation, bool, error) {
 	return f.of(query.CategoryID).Recommend(ctx, query)
 }
@@ -293,6 +307,10 @@ func (r discoverPreviewer) PreviewDiscoverAutoAdd(ctx context.Context, one setti
 	if err != nil {
 		return nil, err
 	}
+	return previewItems(verdicts), nil
+}
+
+func previewItems(verdicts []discover.PreviewItem) []apiserver.DiscoverPreviewItem {
 	out := make([]apiserver.DiscoverPreviewItem, 0, len(verdicts))
 	for _, verdict := range verdicts {
 		item := apiserver.DiscoverPreviewItem{
@@ -303,5 +321,5 @@ func (r discoverPreviewer) PreviewDiscoverAutoAdd(ctx context.Context, one setti
 		}
 		out = append(out, item)
 	}
-	return out, nil
+	return out
 }

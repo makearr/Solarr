@@ -20,6 +20,7 @@ type AutoAddPool interface {
 	List(ctx context.Context, query library.RecommendationQuery) ([]library.PoolRecommendation, error)
 	RecordAutoAdd(ctx context.Context, record library.AutoAddRecord) error
 	AutoAddedSince(ctx context.Context, categoryID, since int64) (int64, error)
+	AutoAddedOfTypeSince(ctx context.Context, categoryID int64, listType string, since int64) (int64, error)
 	// AutoAddedKeys is every item ever auto-added to the library, by library.AutoAddKey.
 	AutoAddedKeys(ctx context.Context, categoryID int64) (map[string]bool, error)
 }
@@ -89,14 +90,19 @@ func (s Service) runAutoAdd(ctx context.Context, global settings.DiscoverGlobal,
 		s.logger().WarnContext(ctx, "auto-add", slog.Int64("category_id", category.ID), slog.Any("error", err))
 		return
 	}
-	search := lib.AutoAddSearch && (s.AutoAdd.SearchAllowed == nil || s.AutoAdd.SearchAllowed())
+	s.addAdmitted(ctx, adder, category, verdicts, addedToday, lib.AutoAddPerDay, lib.AutoAddSearch)
+}
+
+// addAdmitted adds the admitted items in their order until the day's ceiling (0 for none) is spent, and records each.
+func (s Service) addAdmitted(ctx context.Context, adder media.Adding, category settings.Category, verdicts []PreviewItem, addedToday, perDay int64, searchAsked bool) {
+	search := searchAsked && (s.AutoAdd.SearchAllowed == nil || s.AutoAdd.SearchAllowed())
 	added := false
 	for _, verdict := range verdicts {
 		if !verdict.Decision.Admitted {
 			continue
 		}
 		// Only what was really added spends the day's budget; a candidate the adder refuses spends nothing.
-		if lib.AutoAddPerDay > 0 && addedToday >= lib.AutoAddPerDay {
+		if perDay > 0 && addedToday >= perDay {
 			break
 		}
 		item := verdict.Item

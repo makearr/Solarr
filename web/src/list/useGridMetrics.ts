@@ -20,8 +20,10 @@ export function useGridMetrics(
   minWidth: number,
   gap: number,
   padding: number,
+  scale?: number,
 ): GridMetrics {
-  const wanted = minWidth * useDensityScale();
+  const appScale = useDensityScale();
+  const wanted = minWidth * (scale ?? appScale);
   const [metrics, setMetrics] = useState<GridMetrics>({ columns: 1, cellWidth: wanted });
 
   useEffect(() => {

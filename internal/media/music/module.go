@@ -266,6 +266,11 @@ func (m Module) RecommendationFeeds(ctx context.Context, categoryID int64) ([]me
 	return m.Feeds.RecommendationFeeds(ctx, categoryID)
 }
 
+// RowOptions implements media.RowOptioning through the module's feeds.
+func (m Module) RowOptions(ctx context.Context, categoryID int64, field media.RowField, query, region string) ([]media.RowOption, error) {
+	return media.RowOptionsOf(ctx, m.Feeds, categoryID, field, query, region)
+}
+
 // Recommend implements media.Recommending.
 func (m Module) Recommend(ctx context.Context, query media.RecommendQuery) ([]media.Recommendation, bool, error) {
 	if m.Feeds == nil {

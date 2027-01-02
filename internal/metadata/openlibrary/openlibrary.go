@@ -234,6 +234,69 @@ func (c Client) RatedBefore(ctx context.Context, year int, minRatings int64, pag
 	return found.Docs, max(page, 1)*ChartPageSize < found.NumFound, nil
 }
 
+// marcLanguages are the catalogue codes Open Library files languages under, by two letter code.
+var marcLanguages = map[string]string{"en": "eng", "de": "ger", "fr": "fre", "es": "spa", "it": "ita", "nl": "dut", "pt": "por", "ru": "rus",
+	"sv": "swe", "pl": "pol", "ja": "jpn", "zh": "chi", "ko": "kor", "da": "dan", "no": "nor", "fi": "fin", "cs": "cze", "hu": "hun", "tr": "tur"}
+
+func marcLanguage(code string) string {
+	if marc, known := marcLanguages[code]; known {
+		return marc
+	}
+	return code
+}
+
+// RowQuery narrows a chart of works: zero fields leave their filter off. Sort is "rating", "new" or "" for the most rated.
+type RowQuery struct {
+	Subject, Author, Publisher, Language, Sort string
+	YearFrom, YearTo                           int
+	MinRatings                                 int64
+}
+
+// Filtered reads one page of the works a row asks for.
+func (c Client) Filtered(ctx context.Context, row RowQuery, page int) (docs []Doc, more bool, err error) {
+	var terms []string
+	quoted := func(field, value string) {
+		if value = strings.TrimSpace(strings.ReplaceAll(value, `"`, " ")); value != "" {
+			terms = append(terms, field+`:"`+value+`"`)
+		}
+	}
+	quoted("subject", row.Subject)
+	quoted("author", row.Author)
+	quoted("publisher", row.Publisher)
+	quoted("language", marcLanguage(row.Language))
+	if row.YearFrom > 0 || row.YearTo > 0 {
+		from, to := "*", "*"
+		if row.YearFrom > 0 {
+			from = strconv.Itoa(row.YearFrom)
+		}
+		if row.YearTo > 0 {
+			to = strconv.Itoa(row.YearTo)
+		}
+		terms = append(terms, "first_publish_year:["+from+" TO "+to+"]")
+	}
+	// Ranking by rating needs readers behind it, or one vote tops the chart.
+	minimum := row.MinRatings
+	if minimum <= 0 {
+		minimum = 1
+	}
+	terms = append(terms, "ratings_count:["+strconv.FormatInt(minimum, 10)+" TO *]")
+	sort := row.Sort
+	if sort == "" {
+		sort = "readinglog"
+	}
+	query := url.Values{
+		"fields": {searchFields}, "q": {strings.Join(terms, " AND ")}, "sort": {sort}, "limit": {strconv.Itoa(ChartPageSize)}, "page": {strconv.Itoa(max(page, 1))},
+	}
+	var found struct {
+		NumFound int   `json:"numFound"`
+		Docs     []Doc `json:"docs"`
+	}
+	if err := c.get(ctx, "/search.json?"+query.Encode(), &found); err != nil {
+		return nil, false, err
+	}
+	return found.Docs, max(page, 1)*ChartPageSize < found.NumFound, nil
+}
+
 // ByAuthor finds the works an author wrote, the most published first.
 func (c Client) ByAuthor(ctx context.Context, author string, limit int) ([]Doc, error) {
 	if limit <= 0 || limit > 100 {

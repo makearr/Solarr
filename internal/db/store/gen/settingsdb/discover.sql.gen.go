@@ -30,6 +30,17 @@ func (q *Queries) AddCategoryDiscoverType(ctx context.Context, arg AddCategoryDi
 	return err
 }
 
+const countDiscoverAutoRowsOfCategory = `-- name: CountDiscoverAutoRowsOfCategory :one
+SELECT CAST(COUNT(*) AS INTEGER) FROM discover_auto_row WHERE category_id = ?
+`
+
+func (q *Queries) CountDiscoverAutoRowsOfCategory(ctx context.Context, categoryID int64) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countDiscoverAutoRowsOfCategory, categoryID)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const deleteCategoryDiscoverTypes = `-- name: DeleteCategoryDiscoverTypes :exec
 DELETE FROM category_discover_type WHERE category_id = ?
 `
@@ -37,6 +48,44 @@ DELETE FROM category_discover_type WHERE category_id = ?
 func (q *Queries) DeleteCategoryDiscoverTypes(ctx context.Context, categoryID int64) error {
 	_, err := q.db.ExecContext(ctx, deleteCategoryDiscoverTypes, categoryID)
 	return err
+}
+
+const deleteDiscoverAutoRow = `-- name: DeleteDiscoverAutoRow :exec
+DELETE FROM discover_auto_row WHERE id = ?
+`
+
+func (q *Queries) DeleteDiscoverAutoRow(ctx context.Context, id int64) error {
+	_, err := q.db.ExecContext(ctx, deleteDiscoverAutoRow, id)
+	return err
+}
+
+const insertDiscoverAutoRow = `-- name: InsertDiscoverAutoRow :one
+INSERT INTO discover_auto_row (category_id, name, row_key, filter_json, per_day, min_rating, search) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id
+`
+
+type InsertDiscoverAutoRowParams struct {
+	CategoryID int64
+	Name       string
+	RowKey     string
+	FilterJson string
+	PerDay     int64
+	MinRating  float64
+	Search     int64
+}
+
+func (q *Queries) InsertDiscoverAutoRow(ctx context.Context, arg InsertDiscoverAutoRowParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, insertDiscoverAutoRow,
+		arg.CategoryID,
+		arg.Name,
+		arg.RowKey,
+		arg.FilterJson,
+		arg.PerDay,
+		arg.MinRating,
+		arg.Search,
+	)
+	var id int64
+	err := row.Scan(&id)
+	return id, err
 }
 
 const listCategoryDiscover = `-- name: ListCategoryDiscover :many
@@ -115,6 +164,74 @@ func (q *Queries) ListCategoryDiscoverTypes(ctx context.Context) ([]CategoryDisc
 		return nil, err
 	}
 	return items, nil
+}
+
+const listDiscoverAutoRows = `-- name: ListDiscoverAutoRows :many
+SELECT id, category_id, name, row_key, filter_json, per_day, min_rating, search FROM discover_auto_row ORDER BY category_id, id
+`
+
+func (q *Queries) ListDiscoverAutoRows(ctx context.Context) ([]DiscoverAutoRow, error) {
+	rows, err := q.db.QueryContext(ctx, listDiscoverAutoRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []DiscoverAutoRow{}
+	for rows.Next() {
+		var i DiscoverAutoRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.CategoryID,
+			&i.Name,
+			&i.RowKey,
+			&i.FilterJson,
+			&i.PerDay,
+			&i.MinRating,
+			&i.Search,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const updateDiscoverAutoRow = `-- name: UpdateDiscoverAutoRow :execrows
+UPDATE discover_auto_row SET category_id = ?, name = ?, row_key = ?, filter_json = ?, per_day = ?, min_rating = ?, search = ? WHERE id = ?
+`
+
+type UpdateDiscoverAutoRowParams struct {
+	CategoryID int64
+	Name       string
+	RowKey     string
+	FilterJson string
+	PerDay     int64
+	MinRating  float64
+	Search     int64
+	ID         int64
+}
+
+func (q *Queries) UpdateDiscoverAutoRow(ctx context.Context, arg UpdateDiscoverAutoRowParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, updateDiscoverAutoRow,
+		arg.CategoryID,
+		arg.Name,
+		arg.RowKey,
+		arg.FilterJson,
+		arg.PerDay,
+		arg.MinRating,
+		arg.Search,
+		arg.ID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
 
 const upsertCategoryDiscover = `-- name: UpsertCategoryDiscover :exec

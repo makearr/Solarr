@@ -29,6 +29,59 @@ highest it answered, so the sources interleave in the poster wall instead of one
 A source that cannot be read (no key, source down) keeps its old items and says why under Settings, Discover, one line per
 list and source; the other sources of the list go on. Magazines have no feeds yet.
 
+## Arranging the page
+
+The page with all libraries and each library's page have a Customize button, like the dashboard's: drag the rows into
+order or take one off; "Add row" brings it back. Each person's arrangement is their own, one per page.
+
+On the page of all libraries titles come from the libraries in turn, each library's own ranking kept, so a library with
+long lists does not flood the others. Customize has a number of turns per library (left out, or 1 to 5); the dashboard's
+suggestions follow it. A library you may not see is never in the mix.
+
+## Own rows
+
+Customize, New row, builds a row over one library from filters: genre, years, released in the last days, original
+language, country, minimum rating, minimum and maximum votes, a person or author, a studio or publisher, a streaming
+service, "because you have" a title, and the order. Only what the library's sources can answer is offered:
+
+| Source | Can narrow by |
+|---|---|
+| TMDB films | everything above, ordered by popularity, rating, release or box office |
+| TMDB series | all but person and box office, and by TV network (those of series you hold) |
+| Anime (AniList and TMDB) | genre, years, rating; TMDB's also recent, votes and studio |
+| Manga (AniList) | genre, years, rating |
+| Open Library | genre (subject), years, language, author, publisher, votes |
+| Last.fm | genre |
+| every library | genre, years, language, rating and votes over what is already recommended |
+| Series libraries, from the library itself | New season of something you have |
+
+Ready-made starts: In cinemas, Box office now, Hidden gems, New season of something you have, 25 years old this
+year. Before anything is typed, "person"
+offers the people you favourited or follow and "because you have" the latest titles the library holds. There is no
+source for critics' awards, so there is no such row. A row's sources are read when it is opened and then kept for 12
+hours; a row nobody opens for 14 days is dropped from the pool (never from your page). What only a row read does not
+show in the other lists. The usual exclusions apply to rows too.
+
+**New season of something you have** takes no other filter and asks no source: series in the library whose season
+(from the second on) started in the last 90 days or is announced; a season without a date counts while the series
+aired something in the last two years. Announced first, then the latest. The card leads to the series; the row cannot
+add by itself, since everything in it is held already. The API is `GET /discover/rows/fields`,
+`GET /discover/rows/options` and `POST /discover/rows`.
+
+## Rows that add by themselves
+
+An administrator can let an own row add its new matches to its library: Customize, the row's menu, **Add
+automatically**. It is off until saved, and Save waits for a preview of exactly those settings. The row has its own
+limit per day (1 to 100), a minimum rating (an unrated title does not pass one) and whether to search when added. The
+library's exclusions apply, a title added before is never added again, and nothing is searched while the mode stops
+automatic searches. The row is judged at each Discover refresh of its library; its limit is apart from the library's
+own. At most 20 rows per library.
+
+**Added by rows**, in the Customize bar, lists those rows with **Stop adding** and what each added with **Undo**
+(removes the title and cancels its downloads; files stay on disk). The settings are kept for the instance, not in the
+page: deleting the row from your page stops it, and editing it asks you to preview and save again. The other rows'
+menus lead to the library's own automatic adding. The API is `/settings/discover/rows`.
+
 ## What is kept out
 
 A recommendation is shown only if all of these hold, and the auto-add preview names each one that fails:

@@ -1,3 +1,4 @@
+import { useListLook } from "@/list/useListLook";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useLocation, useNavigate, useSearch } from "@tanstack/react-router";
 import { Inbox } from "lucide-react";
@@ -7,14 +8,13 @@ import { t } from "@/lib/i18n";
 import type { components } from "@/api/schema";
 import { useLibraries, useLibraryTree } from "@/lib/resources";
 import { useLibraryLabel } from "@/lib/libraryLabel";
-import { usePreference } from "@/lib/usePreference";
 import { useMediaTypes } from "@/lib/useMediaTypes";
 import { EmptyState } from "@/ui/EmptyState";
 import { ReadFailed } from "@/ui/Failed";
 import { PageHeader } from "@/ui/PageHeader";
 import { chipStyle } from "@/ui/ChipLinks";
 
-import { DEFAULT_POSTER_OPTIONS, PosterWall, workEntry, type PosterOptions } from "../IndexViews";
+import { PosterWall, workEntry } from "../IndexViews";
 import { LibraryChips } from "../LibraryChips";
 import { IncompleteDiscographies } from "./IncompleteDiscographies";
 import { NearMisses } from "./NearMisses";
@@ -141,8 +141,7 @@ export function RecentlyAddedPage() {
 }
 
 function RecentlyAdded({ libraryId }: { libraryId?: string }) {
-  const [stored] = usePreference<PosterOptions>("posters.options", DEFAULT_POSTER_OPTIONS);
-  const options = { ...DEFAULT_POSTER_OPTIONS, ...stored };
+  const { look: options } = useListLook({ kind: "wanted", id: libraryId ?? "all" });
   const pages = useInfiniteQuery({
     queryKey: ["works", "recent", libraryId ?? "all"],
     initialPageParam: "",

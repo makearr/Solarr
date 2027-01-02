@@ -24,6 +24,9 @@ type DiscoverItem struct {
 	Genres, Types []string
 	// Age is the age the item is rated for, -1 when it is unrated.
 	Age int64
+	// Season and SeasonDate are the new season of a held work.
+	Season     int64
+	SeasonDate string
 }
 
 // DiscoverQuery asks one page of the pool for one person.
@@ -34,6 +37,8 @@ type DiscoverQuery struct {
 	HasCursor                bool
 	AfterRank                float64
 	AfterID                  int64
+	// Row narrows to one own row; nil is the library's lists.
+	Row *DiscoverPoolRow
 }
 
 // DiscoverFeedState is how far a feed was read and how its last read ended.
@@ -105,7 +110,13 @@ func recommendationView(item DiscoverItem) gen.Recommendation {
 	view := gen.Recommendation{
 		Id: item.ID, CategoryId: item.CategoryID, Kind: item.Kind, Provider: item.Provider, ExternalId: item.ExternalID, Title: item.Title,
 		Subtitle: item.Subtitle, Overview: item.Overview, PosterUrl: item.PosterURL, Year: item.Year, Rating: item.Rating, Votes: item.Votes,
-		Genres: nonNil(item.Genres), Types: nonNil(item.Types),
+		Genres: nonNil(item.Genres), Types: listTypes(item.Types),
+	}
+	if item.Season != 0 {
+		view.Season = &item.Season
+	}
+	if item.SeasonDate != "" {
+		view.SeasonDate = &item.SeasonDate
 	}
 	if item.WorkID != 0 {
 		view.LibraryId = &item.WorkID
@@ -180,12 +191,21 @@ func (s *Server) ListRecommendations(w http.ResponseWriter, r *http.Request, par
 		}
 	}
 	limit := int64(min(max(derefOr(params.Limit, 40), 1), 100))
+	weights, valid := parseMixWeights(derefOr(params.Weight, nil))
+	if !valid {
+		s.badRequest(w, "weight is category_id:turns with 0 to 5 turns")
+		return
+	}
 	query := DiscoverQuery{
 		CategoryIDs: categories, Kind: derefOr(params.Kind, ""), Genre: derefOr(params.Genre, ""), Title: derefOr(params.Q, ""),
 		UserID: access.UserID(),
 	}
 	if params.Type != nil {
 		query.Type = string(*params.Type)
+	}
+	if params.CategoryId == nil {
+		s.listMixedRecommendations(w, r, access, query, categories, weights, derefOr(params.Cursor, ""), limit)
+		return
 	}
 	if params.Cursor != nil && *params.Cursor != "" {
 		cursor, valid := decodeDiscoverCursor(*params.Cursor)
@@ -203,6 +223,34 @@ func (s *Server) ListRecommendations(w http.ResponseWriter, r *http.Request, par
 	page := gen.RecommendationPage{Items: []gen.Recommendation{}}
 	if resume != nil {
 		next := encodeDiscoverCursor(*resume)
+		page.NextCursor = &next
+	}
+	for _, item := range items {
+		page.Items = append(page.Items, recommendationView(item))
+	}
+	writeJSON(w, s.logger, http.StatusOK, page)
+}
+
+// listMixedRecommendations answers a page of every library's recommendations, taken in turn.
+func (s *Server) listMixedRecommendations(w http.ResponseWriter, r *http.Request, access authz.Access, query DiscoverQuery,
+	categories []int64, weights map[int64]int, text string, limit int64) {
+	from := mixCursor{}
+	if text != "" {
+		cursor, valid := decodeMixCursor(text)
+		if !valid {
+			s.badRequest(w, "cursor is not one this server gave")
+			return
+		}
+		from = cursor
+	}
+	items, resume, err := s.mixedRecommendations(r.Context(), viewerAgeOf(access), query, categories, weights, from, limit)
+	if err != nil {
+		writeError(w, s.logger, err)
+		return
+	}
+	page := gen.RecommendationPage{Items: []gen.Recommendation{}}
+	if resume != nil {
+		next := encodeMixCursor(*resume)
 		page.NextCursor = &next
 	}
 	for _, item := range items {
@@ -284,36 +332,25 @@ func (s *Server) GetDiscoverDashboard(w http.ResponseWriter, r *http.Request, pa
 	if !ok {
 		return
 	}
-	configured, err := s.auth.Settings.LibraryDiscovers(r.Context())
+	weights, valid := parseMixWeights(derefOr(params.Weight, nil))
+	if !valid {
+		s.badRequest(w, "weight is category_id:turns with 0 to 5 turns")
+		return
+	}
+	categories, err := s.discoverCategories(r.Context(), access)
 	if err != nil {
 		writeError(w, s.logger, err)
 		return
 	}
-	limit := min(max(derefOr(params.Limit, 20), 1), 100)
-	var lists [][]DiscoverItem
-	for _, one := range configured {
-		if !one.Enabled || !access.CanSee(one.CategoryID) {
-			continue
-		}
-		items, _, err := s.visibleRecommendations(r.Context(), viewerAgeOf(access), DiscoverQuery{CategoryIDs: []int64{one.CategoryID}, UserID: access.UserID()}, int64(limit))
-		if err != nil {
-			writeError(w, s.logger, err)
-			return
-		}
-		lists = append(lists, items)
+	limit := int64(min(max(derefOr(params.Limit, 20), 1), 100))
+	items, _, err := s.mixedRecommendations(r.Context(), viewerAgeOf(access), DiscoverQuery{UserID: access.UserID()}, categories, weights, mixCursor{}, limit)
+	if err != nil {
+		writeError(w, s.logger, err)
+		return
 	}
 	out := []gen.Recommendation{}
-	for round := 0; len(out) < limit; round++ {
-		took := false
-		for _, list := range lists {
-			if round < len(list) && len(out) < limit {
-				out = append(out, recommendationView(list[round]))
-				took = true
-			}
-		}
-		if !took {
-			break
-		}
+	for _, item := range items {
+		out = append(out, recommendationView(item))
 	}
 	writeJSON(w, s.logger, http.StatusOK, out)
 }

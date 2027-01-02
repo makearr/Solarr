@@ -1,18 +1,17 @@
 import { ageLabel, shownAge } from "@/lib/ageBadge";
 import type { LinkProps } from "@tanstack/react-router";
 import { Link } from "@tanstack/react-router";
-import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import { LayoutGrid, Rows3, Settings2, StretchHorizontal } from "lucide-react";
+import { LayoutGrid, Rows3, StretchHorizontal } from "lucide-react";
 
 import { albumStatusFill, useStatusLabel, type AlbumStatus } from "@/lib/albumStatus";
 import type { components } from "@/api/schema";
 import type { useLibraryList } from "@/list/useLibraryList";
+import type { ListLook, LookView } from "@/list/look";
 import { t, vocabularyOf } from "@/lib/i18n";
 import { remoteImage } from "@/lib/remoteImage";
 import { useLibrary } from "@/lib/useLibrary";
 import { useMediaTypes, type MediaTypeInfo } from "@/lib/useMediaTypes";
 import { HeartButton } from "@/ui/HeartButton";
-import { MenuCheck } from "@/ui/MenuCheck";
 
 import { CoverArt } from "./CoverArt";
 import { ActionButtons, MonitorToggle, useItemActions } from "./LevelItemActions";
@@ -49,7 +48,7 @@ export interface IndexEntry {
   link: LinkProps | null;
 }
 
-export type IndexView = "poster" | "overview" | "list";
+export type IndexView = LookView;
 
 type Work = components["schemas"]["Work"];
 
@@ -84,7 +83,6 @@ function LogoBadge({ src, title }: { src: string; title?: string }) {
 }
 
 export const POSTER_WIDTHS = { small: 128, medium: 168, large: 224 } as const;
-export type PosterSize = keyof typeof POSTER_WIDTHS;
 export const POSTER_GAP = 16;
 export const POSTER_PADDING = 24;
 export const OVERVIEW_ROW_HEIGHT = 168;
@@ -92,17 +90,8 @@ const POSTER_LABEL_HEIGHT = 46;
 const POSTER_BAR_HEIGHT = 10;
 const POSTER_SEARCH_HEIGHT = 34;
 
-/** Radarr's poster Options: size and what each tile shows, remembered per person. */
-export interface PosterOptions {
-  size: PosterSize;
-  showTitle: boolean;
-  showMonitored: boolean;
-  showAvailability: boolean;
-  showSearch: boolean;
-}
-export const DEFAULT_POSTER_OPTIONS: PosterOptions = {
-  size: "medium", showTitle: true, showMonitored: true, showAvailability: true, showSearch: false,
-};
+/** What each tile shows, and how big: part of a list's look. */
+export type PosterOptions = Pick<ListLook, "size" | "showTitle" | "showMonitored" | "showAvailability" | "showSearch">;
 
 /** A poster row's height for the options chosen: the cover (square, or taller by imageRatio), then what is shown under it. */
 export function posterRowHeight(options: PosterOptions, cellWidth: number, imageRatio = 1): number {
@@ -163,51 +152,6 @@ export function IndexPoster({ entry, options }: { entry: IndexEntry; options: Po
         </button>
       )}
     </div>
-  );
-}
-
-const menuItem = "flex cursor-default items-center gap-2 rounded px-2 py-1 outline-none data-[highlighted]:bg-canvas";
-
-/** Radarr's poster Options menu. */
-export function PosterOptionsMenu({ options, onChange }: { options: PosterOptions; onChange: (next: PosterOptions) => void }) {
-  const toggles: readonly { key: "showTitle" | "showMonitored" | "showAvailability" | "showSearch"; label: string }[] = [
-    { key: "showTitle", label: t("indexViews.showTitle") },
-    { key: "showMonitored", label: t("indexViews.showMonitored") },
-    { key: "showAvailability", label: t("indexViews.showAvailabilityBar") },
-    { key: "showSearch", label: t("indexViews.showSearchButton") },
-  ];
-  return (
-    <DropdownMenu.Root>
-      <DropdownMenu.Trigger aria-label={t("indexViews.posterOptions")} title={t("indexViews.posterOptions")} className="rounded-md border border-border-subtle p-1.5 text-ink-muted hover:text-ink">
-        <Settings2 aria-hidden className="size-4" />
-      </DropdownMenu.Trigger>
-      <DropdownMenu.Portal>
-        <DropdownMenu.Content align="end" sideOffset={4} className="z-50 min-w-48 rounded-md border border-border-subtle bg-surface p-1 text-sm shadow-lg">
-          <DropdownMenu.Label className="px-2 py-1 text-xs text-ink-muted">{t("indexViews.posterSize")}</DropdownMenu.Label>
-          <DropdownMenu.RadioGroup value={options.size} onValueChange={(size) => onChange({ ...options, size: size as PosterSize })}>
-            {(Object.keys(POSTER_WIDTHS) as PosterSize[]).map((size) => (
-              <DropdownMenu.RadioItem key={size} value={size} onSelect={(event) => event.preventDefault()} className={`${menuItem} capitalize`}>
-                <MenuCheck />
-                {size}
-              </DropdownMenu.RadioItem>
-            ))}
-          </DropdownMenu.RadioGroup>
-          <DropdownMenu.Separator className="my-1 h-px bg-border-subtle" />
-          {toggles.map((toggle) => (
-            <DropdownMenu.CheckboxItem
-              key={toggle.key}
-              checked={options[toggle.key]}
-              onSelect={(event) => event.preventDefault()}
-              onCheckedChange={(checked) => onChange({ ...options, [toggle.key]: checked })}
-              className={menuItem}
-            >
-              <MenuCheck />
-              {toggle.label}
-            </DropdownMenu.CheckboxItem>
-          ))}
-        </DropdownMenu.Content>
-      </DropdownMenu.Portal>
-    </DropdownMenu.Root>
   );
 }
 

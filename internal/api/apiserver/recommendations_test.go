@@ -227,8 +227,11 @@ func TestRecommendations_WithoutALibraryTheFeedSpansEveryLibraryWithDiscoverOn(t
 	if recorder.Code != http.StatusOK {
 		t.Fatalf("GET = %d, %s", recorder.Code, recorder.Body)
 	}
-	query := fixture.discoverPool.queries[len(fixture.discoverPool.queries)-1]
-	if want := []int64{movies.ID, series.ID}; !reflect.DeepEqual(query.CategoryIDs, want) {
-		t.Errorf("libraries asked = %v, want %v", query.CategoryIDs, want)
+	var asked []int64
+	for _, query := range fixture.discoverPool.queries {
+		asked = append(asked, query.CategoryIDs...)
+	}
+	if want := []int64{movies.ID, series.ID}; !reflect.DeepEqual(asked, want) {
+		t.Errorf("libraries asked = %v, want %v", asked, want)
 	}
 }

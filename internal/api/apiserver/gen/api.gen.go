@@ -769,6 +769,27 @@ func (e DefectResolveRequestAction) Valid() bool {
 	}
 }
 
+// Defines values for DiscoverRowFilterSort.
+const (
+	DiscoverRowFilterSortNewest  DiscoverRowFilterSort = "newest"
+	DiscoverRowFilterSortRating  DiscoverRowFilterSort = "rating"
+	DiscoverRowFilterSortRevenue DiscoverRowFilterSort = "revenue"
+)
+
+// Valid indicates whether the value is a known member of the DiscoverRowFilterSort enum.
+func (e DiscoverRowFilterSort) Valid() bool {
+	switch e {
+	case DiscoverRowFilterSortNewest:
+		return true
+	case DiscoverRowFilterSortRating:
+		return true
+	case DiscoverRowFilterSortRevenue:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DiscoverTypeSettingsType.
 const (
 	DiscoverTypeSettingsTypeClassics     DiscoverTypeSettingsType = "classics"
@@ -6478,6 +6499,33 @@ func (e ListRecommendationsParamsType) Valid() bool {
 	}
 }
 
+// Defines values for ListDiscoverRowOptionsParamsField.
+const (
+	ListDiscoverRowOptionsParamsFieldNetwork ListDiscoverRowOptionsParamsField = "network"
+	ListDiscoverRowOptionsParamsFieldPerson  ListDiscoverRowOptionsParamsField = "person"
+	ListDiscoverRowOptionsParamsFieldService ListDiscoverRowOptionsParamsField = "service"
+	ListDiscoverRowOptionsParamsFieldSimilar ListDiscoverRowOptionsParamsField = "similar"
+	ListDiscoverRowOptionsParamsFieldStudio  ListDiscoverRowOptionsParamsField = "studio"
+)
+
+// Valid indicates whether the value is a known member of the ListDiscoverRowOptionsParamsField enum.
+func (e ListDiscoverRowOptionsParamsField) Valid() bool {
+	switch e {
+	case ListDiscoverRowOptionsParamsFieldNetwork:
+		return true
+	case ListDiscoverRowOptionsParamsFieldPerson:
+		return true
+	case ListDiscoverRowOptionsParamsFieldService:
+		return true
+	case ListDiscoverRowOptionsParamsFieldSimilar:
+		return true
+	case ListDiscoverRowOptionsParamsFieldStudio:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ResolveDuplicateWorksJSONBodyAction.
 const (
 	ResolveDuplicateWorksJSONBodyActionMerge    ResolveDuplicateWorksJSONBodyAction = "merge"
@@ -9450,6 +9498,36 @@ type DiscoverAutoAddPreviewItem struct {
 	Year     *int   `json:"year,omitempty"`
 }
 
+// DiscoverAutoRow defines model for DiscoverAutoRow.
+type DiscoverAutoRow struct {
+	CategoryId int64 `json:"category_id"`
+
+	// Filter What an own row asks for; an absent field does not narrow. `similar` takes no other field.
+	Filter DiscoverRowFilter `json:"filter"`
+
+	// Id Absent for a new row.
+	Id *int64 `json:"id,omitempty"`
+
+	// MinRating Adds only what is rated at least this; 0 for any.
+	MinRating float32 `json:"min_rating"`
+	Name      string  `json:"name"`
+
+	// PerDay The most it adds in a day.
+	PerDay int `json:"per_day"`
+
+	// RowKey The own row of the Discover page it was made from.
+	RowKey *string `json:"row_key,omitempty"`
+
+	// Search Search for what it adds at once.
+	Search bool `json:"search"`
+}
+
+// DiscoverAutoRows defines model for DiscoverAutoRows.
+type DiscoverAutoRows struct {
+	Added []DiscoverRowAddition `json:"added"`
+	Rows  []DiscoverAutoRow     `json:"rows"`
+}
+
 // DiscoverFeed defines model for DiscoverFeed.
 type DiscoverFeed struct {
 	// Exhausted The source has no further page to read.
@@ -9511,12 +9589,68 @@ type DiscoverLibrary struct {
 	Types []string `json:"types"`
 }
 
+// DiscoverOption defines model for DiscoverOption.
+type DiscoverOption struct {
+	Detail string `json:"detail"`
+	Id     string `json:"id"`
+	Name   string `json:"name"`
+}
+
 // DiscoverRejection defines model for DiscoverRejection.
 type DiscoverRejection struct {
 	// Reason A code: below_rating, below_votes, daily_cap, already_auto_added, excluded, genre_excluded, network_excluded, network_unknown, language_unwanted, above_rating, held_monitored, other_library.
 	Reason string  `json:"reason"`
 	Value  *string `json:"value,omitempty"`
 }
+
+// DiscoverRowAddition defines model for DiscoverRowAddition.
+type DiscoverRowAddition struct {
+	AddedAt    int64 `json:"added_at"`
+	CategoryId int64 `json:"category_id"`
+
+	// Held The work is still in the library.
+	Held   bool   `json:"held"`
+	RowId  int64  `json:"row_id"`
+	Title  string `json:"title"`
+	WorkId int64  `json:"work_id"`
+}
+
+// DiscoverRowFields defines model for DiscoverRowFields.
+type DiscoverRowFields struct {
+	// Fields genre, years, language, country, rating, votes, recent, person, studio, service, similar, sort_rating, sort_newest, sort_revenue
+	Fields []string         `json:"fields"`
+	Genres []DiscoverOption `json:"genres"`
+}
+
+// DiscoverRowFilter What an own row asks for; an absent field does not narrow. `similar` takes no other field.
+type DiscoverRowFilter struct {
+	Country   *string  `json:"country,omitempty"`
+	Genre     *string  `json:"genre,omitempty"`
+	Language  *string  `json:"language,omitempty"`
+	MaxVotes  *int64   `json:"max_votes,omitempty"`
+	MinRating *float32 `json:"min_rating,omitempty"`
+	MinVotes  *int64   `json:"min_votes,omitempty"`
+
+	// Network The source's id of a TV network.
+	Network *string `json:"network,omitempty"`
+
+	// NewSeason Held works with a new or announced season, from the library itself. Takes no other filter.
+	NewSeason *bool   `json:"new_season,omitempty"`
+	Person    *string `json:"person,omitempty"`
+
+	// RecentDays Released within this many days up to today.
+	RecentDays *int                   `json:"recent_days,omitempty"`
+	Region     *string                `json:"region,omitempty"`
+	Service    *string                `json:"service,omitempty"`
+	Similar    *string                `json:"similar,omitempty"`
+	Sort       *DiscoverRowFilterSort `json:"sort,omitempty"`
+	Studio     *string                `json:"studio,omitempty"`
+	YearFrom   *int                   `json:"year_from,omitempty"`
+	YearTo     *int                   `json:"year_to,omitempty"`
+}
+
+// DiscoverRowFilterSort defines model for DiscoverRowFilter.Sort.
+type DiscoverRowFilterSort string
 
 // DiscoverSettings defines model for DiscoverSettings.
 type DiscoverSettings struct {
@@ -12108,6 +12242,15 @@ type JobPool string
 
 // JobState defines model for JobState.
 type JobState string
+
+// KeptWork defines model for KeptWork.
+type KeptWork struct {
+	CategoryId int64     `json:"category_id"`
+	KeptAt     time.Time `json:"kept_at"`
+	MediaType  string    `json:"media_type"`
+	Title      string    `json:"title"`
+	WorkId     int64     `json:"work_id"`
+}
 
 // KnownFor defines model for KnownFor.
 type KnownFor struct {
@@ -15432,9 +15575,15 @@ type Recommendation struct {
 	Provider  string `json:"provider"`
 
 	// Rating 0 to 10
-	Rating   float64 `json:"rating"`
-	Subtitle string  `json:"subtitle"`
-	Title    string  `json:"title"`
+	Rating float64 `json:"rating"`
+
+	// Season The new season of a held work.
+	Season *int64 `json:"season,omitempty"`
+
+	// SeasonDate When that season starts; absent when no date is announced.
+	SeasonDate *string `json:"season_date,omitempty"`
+	Subtitle   string  `json:"subtitle"`
+	Title      string  `json:"title"`
 
 	// Types The lists that name it.
 	Types []string `json:"types"`
@@ -18809,9 +18958,20 @@ type CheckLibraryParams struct {
 	Refresh *bool `form:"refresh,omitempty" json:"refresh,omitempty"`
 }
 
+// ListKeptWorksParams defines parameters for ListKeptWorks.
+type ListKeptWorksParams struct {
+	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Limit  *int    `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
 // KeepWorkInLibraryJSONBody defines body for KeepWorkInLibrary for application/json ContentType.
 type KeepWorkInLibraryJSONBody struct {
-	WorkId int64 `json:"work_id"`
+	// Keep False takes the decision back.
+	Keep *bool `json:"keep,omitempty"`
+
+	// WorkId One work; work_ids names several.
+	WorkId  *int64   `json:"work_id,omitempty"`
+	WorkIds *[]int64 `json:"work_ids,omitempty"`
 }
 
 // ListCategoryDefectsParams defines parameters for ListCategoryDefects.
@@ -18947,7 +19107,9 @@ type MonitorCrossoverJSONBody struct {
 
 // GetDiscoverDashboardParams defines parameters for GetDiscoverDashboard.
 type GetDiscoverDashboardParams struct {
-	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
+	// Weight Without a library: how many turns one library has in each round, as `category_id:turns` from 0 (left out) to 5. A library not named has one. The same values go with every page of one feed.
+	Weight *[]string `form:"weight,omitempty" json:"weight,omitempty"`
+	Limit  *int      `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
 // RestoreRecommendationParams defines parameters for RestoreRecommendation.
@@ -18980,8 +19142,11 @@ type LoadMoreRecommendationsJSONBodyType string
 
 // ListRecommendationsParams defines parameters for ListRecommendations.
 type ListRecommendationsParams struct {
-	// CategoryId One library; absent is every library the caller may see that has recommendations on.
+	// CategoryId One library; absent is every library the caller may see that has recommendations on, taken in turn.
 	CategoryId *int64 `form:"category_id,omitempty" json:"category_id,omitempty"`
+
+	// Weight Without a library: how many turns one library has in each round, as `category_id:turns` from 0 (left out) to 5. A library not named has one. The same values go with every page of one feed.
+	Weight *[]string `form:"weight,omitempty" json:"weight,omitempty"`
 
 	// Kind The add kind (an album, a performer); absent is every kind.
 	Kind *string `form:"kind,omitempty" json:"kind,omitempty"`
@@ -19000,6 +19165,34 @@ type ListRecommendationsParams struct {
 
 // ListRecommendationsParamsType defines parameters for ListRecommendations.
 type ListRecommendationsParamsType string
+
+// ReadDiscoverRowJSONBody defines body for ReadDiscoverRow for application/json ContentType.
+type ReadDiscoverRowJSONBody struct {
+	CategoryId int64   `json:"category_id"`
+	Cursor     *string `json:"cursor,omitempty"`
+
+	// Filter What an own row asks for; an absent field does not narrow. `similar` takes no other field.
+	Filter DiscoverRowFilter `json:"filter"`
+	Limit  *int              `json:"limit,omitempty"`
+}
+
+// GetDiscoverRowFieldsParams defines parameters for GetDiscoverRowFields.
+type GetDiscoverRowFieldsParams struct {
+	CategoryId int64 `form:"category_id" json:"category_id"`
+}
+
+// ListDiscoverRowOptionsParams defines parameters for ListDiscoverRowOptions.
+type ListDiscoverRowOptionsParams struct {
+	CategoryId int64                             `form:"category_id" json:"category_id"`
+	Field      ListDiscoverRowOptionsParamsField `form:"field" json:"field"`
+	Q          *string                           `form:"q,omitempty" json:"q,omitempty"`
+
+	// Region The country of a streaming service (ISO 3166-1).
+	Region *string `form:"region,omitempty" json:"region,omitempty"`
+}
+
+// ListDiscoverRowOptionsParamsField defines parameters for ListDiscoverRowOptions.
+type ListDiscoverRowOptionsParamsField string
 
 // UpdateDownloaderParams defines parameters for UpdateDownloader.
 type UpdateDownloaderParams struct {
@@ -20920,6 +21113,9 @@ type SetDefaultLanguagesJSONRequestBody = DefaultLanguages
 // LoadMoreRecommendationsJSONRequestBody defines body for LoadMoreRecommendations for application/json ContentType.
 type LoadMoreRecommendationsJSONRequestBody LoadMoreRecommendationsJSONBody
 
+// ReadDiscoverRowJSONRequestBody defines body for ReadDiscoverRow for application/json ContentType.
+type ReadDiscoverRowJSONRequestBody ReadDiscoverRowJSONBody
+
 // AddDownloaderJSONRequestBody defines body for AddDownloader for application/json ContentType.
 type AddDownloaderJSONRequestBody = AddDownloaderRequest
 
@@ -21349,6 +21545,12 @@ type SetLibraryDiscoverSettingsJSONRequestBody = LibraryDiscoverSettings
 // PreviewLibraryDiscoverAutoAddJSONRequestBody defines body for PreviewLibraryDiscoverAutoAdd for application/json ContentType.
 type PreviewLibraryDiscoverAutoAddJSONRequestBody = LibraryDiscoverSettings
 
+// SetDiscoverAutoRowJSONRequestBody defines body for SetDiscoverAutoRow for application/json ContentType.
+type SetDiscoverAutoRowJSONRequestBody = DiscoverAutoRow
+
+// PreviewDiscoverAutoRowJSONRequestBody defines body for PreviewDiscoverAutoRow for application/json ContentType.
+type PreviewDiscoverAutoRowJSONRequestBody = DiscoverAutoRow
+
 // SetDiskOverridesJSONRequestBody defines body for SetDiskOverrides for application/json ContentType.
 type SetDiskOverridesJSONRequestBody = DiskOverrides
 
@@ -21723,7 +21925,10 @@ type ServerInterface interface {
 	// CheckLibrary The library's works whose rules point to another library, and the kinds of library that do not exist yet although some of its works would go there: the last check at once, recomputed in the background when it is old, missing or asked for (refresh), one library at a time.
 	// (GET /categories/{id}/check)
 	CheckLibrary(w http.ResponseWriter, r *http.Request, id int64, params CheckLibraryParams)
-	// KeepWorkInLibrary Tell the check a work belongs where it is; its files are not suggested for another library again. Administrator only.
+	// ListKeptWorks The works the check was told are in the right library, newest decision first. Administrator only.
+	// (GET /categories/{id}/check/keep)
+	ListKeptWorks(w http.ResponseWriter, r *http.Request, id int64, params ListKeptWorksParams)
+	// KeepWorkInLibrary Tell the check works are in the right library, so a move is never suggested for them again, or take that back. Administrator only.
 	// (POST /categories/{id}/check/keep)
 	KeepWorkInLibrary(w http.ResponseWriter, r *http.Request, id int64)
 	// ListCategoryDefects Files of one library the scan found broken or incomplete (read only).
@@ -21909,6 +22114,15 @@ type ServerInterface interface {
 	// DismissRecommendation Hide a recommendation from the caller only, in every library of theirs.
 	// (POST /discover/recommendations/{id}/dismiss)
 	DismissRecommendation(w http.ResponseWriter, r *http.Request, id int64)
+	// ReadDiscoverRow A page of an own row of one library, its sources read first when what the pool holds is old.
+	// (POST /discover/rows)
+	ReadDiscoverRow(w http.ResponseWriter, r *http.Request)
+	// GetDiscoverRowFields What an own row of a library can be built from; what its sources cannot answer is not named.
+	// (GET /discover/rows/fields)
+	GetDiscoverRowFields(w http.ResponseWriter, r *http.Request, params GetDiscoverRowFieldsParams)
+	// ListDiscoverRowOptions Choices for a field only a source knows. An empty q names the followed and favourite people for `person`, and titles the library holds for `similar`.
+	// (GET /discover/rows/options)
+	ListDiscoverRowOptions(w http.ResponseWriter, r *http.Request, params ListDiscoverRowOptionsParams)
 	// ListDownloaders Every configured download client connection (stage 5, ADR-46/57). Administrator only.
 	// (GET /downloaders)
 	ListDownloaders(w http.ResponseWriter, r *http.Request)
@@ -23052,6 +23266,18 @@ type ServerInterface interface {
 	// PreviewLibraryDiscoverAutoAdd What auto-add would add now with these unsaved settings, and why it holds the rest back. Adds nothing. Administrator only.
 	// (POST /settings/discover/libraries/{category_id}/preview)
 	PreviewLibraryDiscoverAutoAdd(w http.ResponseWriter, r *http.Request, categoryId int64)
+	// GetDiscoverAutoRows The own rows that add their new matches by themselves, and what they added. Administrator only.
+	// (GET /settings/discover/rows)
+	GetDiscoverAutoRows(w http.ResponseWriter, r *http.Request)
+	// SetDiscoverAutoRow Add a row (no id) or change one; the library is refreshed, which adds what it matches. Administrator only.
+	// (PUT /settings/discover/rows)
+	SetDiscoverAutoRow(w http.ResponseWriter, r *http.Request)
+	// PreviewDiscoverAutoRow What a row would add now, and why it holds the rest back. Adds nothing. Administrator only.
+	// (POST /settings/discover/rows/preview)
+	PreviewDiscoverAutoRow(w http.ResponseWriter, r *http.Request)
+	// DeleteDiscoverAutoRow Stop a row from adding; what it added stays. Administrator only.
+	// (DELETE /settings/discover/rows/{id})
+	DeleteDiscoverAutoRow(w http.ResponseWriter, r *http.Request, id int64)
 	// GetDiskSettings The detected disk layout of every root, the latest latency per disk group and the inotify budget.
 	// (GET /settings/disk)
 	GetDiskSettings(w http.ResponseWriter, r *http.Request)
@@ -23963,7 +24189,13 @@ func (_ Unimplemented) CheckLibrary(w http.ResponseWriter, r *http.Request, id i
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// KeepWorkInLibrary Tell the check a work belongs where it is; its files are not suggested for another library again. Administrator only.
+// ListKeptWorks The works the check was told are in the right library, newest decision first. Administrator only.
+// (GET /categories/{id}/check/keep)
+func (_ Unimplemented) ListKeptWorks(w http.ResponseWriter, r *http.Request, id int64, params ListKeptWorksParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// KeepWorkInLibrary Tell the check works are in the right library, so a move is never suggested for them again, or take that back. Administrator only.
 // (POST /categories/{id}/check/keep)
 func (_ Unimplemented) KeepWorkInLibrary(w http.ResponseWriter, r *http.Request, id int64) {
 	w.WriteHeader(http.StatusNotImplemented)
@@ -24332,6 +24564,24 @@ func (_ Unimplemented) ListRecommendations(w http.ResponseWriter, r *http.Reques
 // DismissRecommendation Hide a recommendation from the caller only, in every library of theirs.
 // (POST /discover/recommendations/{id}/dismiss)
 func (_ Unimplemented) DismissRecommendation(w http.ResponseWriter, r *http.Request, id int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ReadDiscoverRow A page of an own row of one library, its sources read first when what the pool holds is old.
+// (POST /discover/rows)
+func (_ Unimplemented) ReadDiscoverRow(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetDiscoverRowFields What an own row of a library can be built from; what its sources cannot answer is not named.
+// (GET /discover/rows/fields)
+func (_ Unimplemented) GetDiscoverRowFields(w http.ResponseWriter, r *http.Request, params GetDiscoverRowFieldsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListDiscoverRowOptions Choices for a field only a source knows. An empty q names the followed and favourite people for `person`, and titles the library holds for `similar`.
+// (GET /discover/rows/options)
+func (_ Unimplemented) ListDiscoverRowOptions(w http.ResponseWriter, r *http.Request, params ListDiscoverRowOptionsParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -26618,6 +26868,30 @@ func (_ Unimplemented) SetLibraryDiscoverSettings(w http.ResponseWriter, r *http
 // PreviewLibraryDiscoverAutoAdd What auto-add would add now with these unsaved settings, and why it holds the rest back. Adds nothing. Administrator only.
 // (POST /settings/discover/libraries/{category_id}/preview)
 func (_ Unimplemented) PreviewLibraryDiscoverAutoAdd(w http.ResponseWriter, r *http.Request, categoryId int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetDiscoverAutoRows The own rows that add their new matches by themselves, and what they added. Administrator only.
+// (GET /settings/discover/rows)
+func (_ Unimplemented) GetDiscoverAutoRows(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SetDiscoverAutoRow Add a row (no id) or change one; the library is refreshed, which adds what it matches. Administrator only.
+// (PUT /settings/discover/rows)
+func (_ Unimplemented) SetDiscoverAutoRow(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// PreviewDiscoverAutoRow What a row would add now, and why it holds the rest back. Adds nothing. Administrator only.
+// (POST /settings/discover/rows/preview)
+func (_ Unimplemented) PreviewDiscoverAutoRow(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeleteDiscoverAutoRow Stop a row from adding; what it added stays. Administrator only.
+// (DELETE /settings/discover/rows/{id})
+func (_ Unimplemented) DeleteDiscoverAutoRow(w http.ResponseWriter, r *http.Request, id int64) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -29266,6 +29540,61 @@ func (siw *ServerInterfaceWrapper) CheckLibrary(w http.ResponseWriter, r *http.R
 	handler.ServeHTTP(w, r)
 }
 
+// ListKeptWorks operation middleware
+func (siw *ServerInterfaceWrapper) ListKeptWorks(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListKeptWorksParams
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListKeptWorks(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // KeepWorkInLibrary operation middleware
 func (siw *ServerInterfaceWrapper) KeepWorkInLibrary(w http.ResponseWriter, r *http.Request) {
 
@@ -30745,6 +31074,19 @@ func (siw *ServerInterfaceWrapper) GetDiscoverDashboard(w http.ResponseWriter, r
 	// Parameter object where we will unmarshal all parameters from the context
 	var params GetDiscoverDashboardParams
 
+	// ------------- Optional query parameter "weight" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "weight", r.URL.Query(), &params.Weight, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "weight"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "weight", Err: err})
+		}
+		return
+	}
+
 	// ------------- Optional query parameter "limit" -------------
 
 	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
@@ -30976,6 +31318,19 @@ func (siw *ServerInterfaceWrapper) ListRecommendations(w http.ResponseWriter, r 
 		return
 	}
 
+	// ------------- Optional query parameter "weight" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "weight", r.URL.Query(), &params.Weight, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "weight"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "weight", Err: err})
+		}
+		return
+	}
+
 	// ------------- Optional query parameter "kind" -------------
 
 	err = runtime.BindQueryParameterWithOptions("form", true, false, "kind", r.URL.Query(), &params.Kind, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
@@ -31082,6 +31437,125 @@ func (siw *ServerInterfaceWrapper) DismissRecommendation(w http.ResponseWriter, 
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.DismissRecommendation(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReadDiscoverRow operation middleware
+func (siw *ServerInterfaceWrapper) ReadDiscoverRow(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReadDiscoverRow(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetDiscoverRowFields operation middleware
+func (siw *ServerInterfaceWrapper) GetDiscoverRowFields(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetDiscoverRowFieldsParams
+
+	// ------------- Required query parameter "category_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "category_id", r.URL.Query(), &params.CategoryId, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "category_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "category_id", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetDiscoverRowFields(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListDiscoverRowOptions operation middleware
+func (siw *ServerInterfaceWrapper) ListDiscoverRowOptions(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListDiscoverRowOptionsParams
+
+	// ------------- Required query parameter "category_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "category_id", r.URL.Query(), &params.CategoryId, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "category_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "category_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Required query parameter "field" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "field", r.URL.Query(), &params.Field, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "field"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "field", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "q" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "q", r.URL.Query(), &params.Q, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "q"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "q", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "region" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "region", r.URL.Query(), &params.Region, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "region"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "region", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListDiscoverRowOptions(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -42173,6 +42647,74 @@ func (siw *ServerInterfaceWrapper) PreviewLibraryDiscoverAutoAdd(w http.Response
 	handler.ServeHTTP(w, r)
 }
 
+// GetDiscoverAutoRows operation middleware
+func (siw *ServerInterfaceWrapper) GetDiscoverAutoRows(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetDiscoverAutoRows(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetDiscoverAutoRow operation middleware
+func (siw *ServerInterfaceWrapper) SetDiscoverAutoRow(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetDiscoverAutoRow(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PreviewDiscoverAutoRow operation middleware
+func (siw *ServerInterfaceWrapper) PreviewDiscoverAutoRow(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PreviewDiscoverAutoRow(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteDiscoverAutoRow operation middleware
+func (siw *ServerInterfaceWrapper) DeleteDiscoverAutoRow(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteDiscoverAutoRow(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetDiskSettings operation middleware
 func (siw *ServerInterfaceWrapper) GetDiskSettings(w http.ResponseWriter, r *http.Request) {
 
@@ -48014,6 +48556,15 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Get(options.BaseURL+"/discover/recommendations", wrapper.ListRecommendations)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/discover/rows/fields", wrapper.GetDiscoverRowFields)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/discover/rows/options", wrapper.ListDiscoverRowOptions)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/discover/rows", wrapper.ReadDiscoverRow)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/discover/genres", wrapper.ListRecommendationGenres)
 	})
 	r.Group(func(r chi.Router) {
@@ -48734,6 +49285,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Get(options.BaseURL+"/categories/{id}/check", wrapper.CheckLibrary)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/categories/{id}/check/keep", wrapper.ListKeptWorks)
+	})
+	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/categories/{id}/check/keep", wrapper.KeepWorkInLibrary)
 	})
 	r.Group(func(r chi.Router) {
@@ -48861,6 +49415,18 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/settings/discover/libraries/{category_id}/preview", wrapper.PreviewLibraryDiscoverAutoAdd)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/settings/discover/rows", wrapper.GetDiscoverAutoRows)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/settings/discover/rows", wrapper.SetDiscoverAutoRow)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/settings/discover/rows/preview", wrapper.PreviewDiscoverAutoRow)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/settings/discover/rows/{id}", wrapper.DeleteDiscoverAutoRow)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/settings/subtitles", wrapper.GetSubtitleSettings)

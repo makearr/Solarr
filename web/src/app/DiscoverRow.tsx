@@ -7,11 +7,13 @@ import { api, ok } from "@/api/client";
 import type { components } from "@/api/schema";
 import { t } from "@/lib/i18n";
 import { useDiscoverLibraries } from "@/lib/resources";
+import { usePreference } from "@/lib/usePreference";
 import { useIsAdministrator } from "@/lib/useAdministrator";
 import { remoteImage } from "@/lib/remoteImage";
 import { Button } from "@/ui/Button";
 import { Image } from "@/ui/Image";
 
+import { normaliseArrangement, weightParams } from "./discover/pageRows";
 import { ExternalTitle } from "./ExternalItem";
 import { useRecommendationDismissal } from "./recommendationActions";
 import { AddToLibrary } from "./work/AddToSolarr";
@@ -26,9 +28,12 @@ export function DiscoverRow() {
   const queryClient = useQueryClient();
   const libraries = useDiscoverLibraries();
   const [adding, setAdding] = useState<Recommendation>();
+  // The widget mixes the libraries as the page of all libraries does.
+  const [arranged] = usePreference<unknown>("discover.page.all", null);
+  const weight = weightParams(normaliseArrangement(arranged).weights);
   const row = useQuery({
-    queryKey: ["discover-dashboard"],
-    queryFn: () => ok(api.GET("/discover/dashboard", { params: { query: { limit: FETCH } } })),
+    queryKey: ["discover-dashboard", weight],
+    queryFn: () => ok(api.GET("/discover/dashboard", { params: { query: { limit: FETCH, weight } } })),
     enabled: (libraries.data?.length ?? 0) > 0,
     meta: { handlesErrors: true },
   });

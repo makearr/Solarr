@@ -87,7 +87,7 @@ func TestUpcomingIsNeverUsableAndNoFeedClaimsARating(t *testing.T) {
 			t.Errorf("usable feed %+v", one)
 		}
 	}
-	if unavailable[feedOf("album", media.RecommendUpcoming)] != lastfmfeeds.NoCalendarNote || len(usable) != 5 {
+	if unavailable[feedOf("album", media.RecommendUpcoming)] != lastfmfeeds.NoCalendarNote || len(usable) != 6 {
 		t.Errorf("usable %d, unavailable %v", len(usable), unavailable)
 	}
 }

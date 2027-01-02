@@ -46,8 +46,25 @@ func (q *Queries) AddRecommendationGenre(ctx context.Context, arg AddRecommendat
 	return err
 }
 
+const countRecommendationAutoAddsOfTypeSince = `-- name: CountRecommendationAutoAddsOfTypeSince :one
+SELECT CAST(COUNT(*) AS INTEGER) FROM recommendation_auto_add WHERE category_id = ? AND type = ? AND added_at >= ?
+`
+
+type CountRecommendationAutoAddsOfTypeSinceParams struct {
+	CategoryID int64
+	Type       string
+	AddedAt    int64
+}
+
+func (q *Queries) CountRecommendationAutoAddsOfTypeSince(ctx context.Context, arg CountRecommendationAutoAddsOfTypeSinceParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countRecommendationAutoAddsOfTypeSince, arg.CategoryID, arg.Type, arg.AddedAt)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const countRecommendationAutoAddsSince = `-- name: CountRecommendationAutoAddsSince :one
-SELECT CAST(COUNT(*) AS INTEGER) FROM recommendation_auto_add WHERE category_id = ? AND added_at >= ?
+SELECT CAST(COUNT(*) AS INTEGER) FROM recommendation_auto_add WHERE category_id = ? AND added_at >= ? AND type NOT LIKE 'auto:%'
 `
 
 type CountRecommendationAutoAddsSinceParams struct {
@@ -55,6 +72,7 @@ type CountRecommendationAutoAddsSinceParams struct {
 	AddedAt    int64
 }
 
+// What the library's own auto-add added; a row's additions, typed "auto:<row>", count against that row's limit.
 func (q *Queries) CountRecommendationAutoAddsSince(ctx context.Context, arg CountRecommendationAutoAddsSinceParams) (int64, error) {
 	row := q.db.QueryRowContext(ctx, countRecommendationAutoAddsSince, arg.CategoryID, arg.AddedAt)
 	var column_1 int64
@@ -114,6 +132,35 @@ func (q *Queries) DeleteRecommendationGenres(ctx context.Context, recommendation
 	return err
 }
 
+const deleteRecommendationList = `-- name: DeleteRecommendationList :exec
+DELETE FROM recommendation_feed WHERE category_id = ? AND type = ?
+`
+
+type DeleteRecommendationListParams struct {
+	CategoryID int64
+	Type       string
+}
+
+func (q *Queries) DeleteRecommendationList(ctx context.Context, arg DeleteRecommendationListParams) error {
+	_, err := q.db.ExecContext(ctx, deleteRecommendationList, arg.CategoryID, arg.Type)
+	return err
+}
+
+const deleteRecommendationListItems = `-- name: DeleteRecommendationListItems :exec
+DELETE FROM recommendation_feed_item
+WHERE type = ?1 AND recommendation_id IN (SELECT r.id FROM recommendation r WHERE r.category_id = ?2)
+`
+
+type DeleteRecommendationListItemsParams struct {
+	Type       string
+	CategoryID int64
+}
+
+func (q *Queries) DeleteRecommendationListItems(ctx context.Context, arg DeleteRecommendationListItemsParams) error {
+	_, err := q.db.ExecContext(ctx, deleteRecommendationListItems, arg.Type, arg.CategoryID)
+	return err
+}
+
 const deleteRecommendationsByExternalID = `-- name: DeleteRecommendationsByExternalID :exec
 DELETE FROM recommendation WHERE provider = ? AND external_id = ?
 `
@@ -162,6 +209,16 @@ func (q *Queries) DeleteStaleRecommendationFeedItems(ctx context.Context, arg De
 		arg.Kind,
 		arg.KeepIds,
 	)
+	return err
+}
+
+const deleteUnlistedRecommendations = `-- name: DeleteUnlistedRecommendations :exec
+DELETE FROM recommendation
+WHERE category_id = ? AND NOT EXISTS (SELECT 1 FROM recommendation_feed_item f WHERE f.recommendation_id = recommendation.id)
+`
+
+func (q *Queries) DeleteUnlistedRecommendations(ctx context.Context, categoryID int64) error {
+	_, err := q.db.ExecContext(ctx, deleteUnlistedRecommendations, categoryID)
 	return err
 }
 
@@ -381,6 +438,142 @@ func (q *Queries) ListCollectionRecommendationCandidates(ctx context.Context, ar
 			&i.Provider,
 			&i.ExternalID,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listFavouredPeople = `-- name: ListFavouredPeople :many
+SELECT DISTINCT e.external_id, p.name
+FROM person p
+JOIN person_external_id e ON e.person_id = p.id AND e.provider = ?1
+WHERE p.id IN (SELECT f.subject_id FROM favorite f WHERE f.user_id = ?2 AND f.subject_type = 'person'
+               UNION SELECT s.subject_id FROM subscription s WHERE s.subject_type = 'person')
+ORDER BY p.name, e.external_id
+LIMIT ?3
+`
+
+type ListFavouredPeopleParams struct {
+	Provider string
+	UserID   int64
+	PageSize int64
+}
+
+type ListFavouredPeopleRow struct {
+	ExternalID string
+	Name       string
+}
+
+// The people a person favourited, and those followed, that TMDB names: the first choices of an own row by person.
+func (q *Queries) ListFavouredPeople(ctx context.Context, arg ListFavouredPeopleParams) ([]ListFavouredPeopleRow, error) {
+	rows, err := q.db.QueryContext(ctx, listFavouredPeople, arg.Provider, arg.UserID, arg.PageSize)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListFavouredPeopleRow{}
+	for rows.Next() {
+		var i ListFavouredPeopleRow
+		if err := rows.Scan(&i.ExternalID, &i.Name); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listHeldNetworksOfCategory = `-- name: ListHeldNetworksOfCategory :many
+SELECT DISTINCT e.external_id, o.name
+FROM organisation o
+JOIN organisation_external_id e ON e.organisation_id = o.id AND e.provider = ?1
+JOIN work_organisation wo ON wo.organisation_id = o.id
+WHERE o.kind = 'network'
+  AND EXISTS (SELECT 1 FROM desired_item d WHERE d.work_id = wo.work_id AND d.category_id = ?2)
+ORDER BY o.name, e.external_id
+LIMIT ?3
+`
+
+type ListHeldNetworksOfCategoryParams struct {
+	Provider   string
+	CategoryID int64
+	PageSize   int64
+}
+
+type ListHeldNetworksOfCategoryRow struct {
+	ExternalID string
+	Name       string
+}
+
+// The TV networks of the works a library holds, by the ids a source takes.
+func (q *Queries) ListHeldNetworksOfCategory(ctx context.Context, arg ListHeldNetworksOfCategoryParams) ([]ListHeldNetworksOfCategoryRow, error) {
+	rows, err := q.db.QueryContext(ctx, listHeldNetworksOfCategory, arg.Provider, arg.CategoryID, arg.PageSize)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListHeldNetworksOfCategoryRow{}
+	for rows.Next() {
+		var i ListHeldNetworksOfCategoryRow
+		if err := rows.Scan(&i.ExternalID, &i.Name); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listHeldTitlesOfCategory = `-- name: ListHeldTitlesOfCategory :many
+SELECT e.external_id, w.canonical_title, CAST(COALESCE(w.year, 0) AS INTEGER) AS year
+FROM work w
+JOIN work_external_id e ON e.work_id = w.id AND e.provider = ?1
+WHERE EXISTS (SELECT 1 FROM desired_item d WHERE d.work_id = w.id AND d.category_id = ?2 AND d.state IN ('COMPLETE', 'UPGRADABLE'))
+ORDER BY w.id DESC
+LIMIT ?3
+`
+
+type ListHeldTitlesOfCategoryParams struct {
+	Provider   string
+	CategoryID int64
+	PageSize   int64
+}
+
+type ListHeldTitlesOfCategoryRow struct {
+	ExternalID     string
+	CanonicalTitle string
+	Year           int64
+}
+
+// The latest held titles of a library that a provider names: the first choices of "because you have".
+func (q *Queries) ListHeldTitlesOfCategory(ctx context.Context, arg ListHeldTitlesOfCategoryParams) ([]ListHeldTitlesOfCategoryRow, error) {
+	rows, err := q.db.QueryContext(ctx, listHeldTitlesOfCategory, arg.Provider, arg.CategoryID, arg.PageSize)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListHeldTitlesOfCategoryRow{}
+	for rows.Next() {
+		var i ListHeldTitlesOfCategoryRow
+		if err := rows.Scan(&i.ExternalID, &i.CanonicalTitle, &i.Year); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -616,6 +809,55 @@ func (q *Queries) ListRecommendationAutoAddedKeys(ctx context.Context, categoryI
 	return items, nil
 }
 
+const listRecommendationAutoAddsByRow = `-- name: ListRecommendationAutoAddsByRow :many
+SELECT a.category_id, a.type, a.title, a.work_id, a.added_at,
+       CAST(EXISTS (SELECT 1 FROM work w WHERE w.id = a.work_id) AS INTEGER) AS held
+FROM recommendation_auto_add a
+WHERE a.type LIKE 'auto:%'
+ORDER BY a.added_at DESC, a.work_id DESC
+LIMIT ?1
+`
+
+type ListRecommendationAutoAddsByRowRow struct {
+	CategoryID int64
+	Type       string
+	Title      string
+	WorkID     int64
+	AddedAt    int64
+	Held       int64
+}
+
+// What rows added, newest first, and whether the work is still there.
+func (q *Queries) ListRecommendationAutoAddsByRow(ctx context.Context, pageSize int64) ([]ListRecommendationAutoAddsByRowRow, error) {
+	rows, err := q.db.QueryContext(ctx, listRecommendationAutoAddsByRow, pageSize)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListRecommendationAutoAddsByRowRow{}
+	for rows.Next() {
+		var i ListRecommendationAutoAddsByRowRow
+		if err := rows.Scan(
+			&i.CategoryID,
+			&i.Type,
+			&i.Title,
+			&i.WorkID,
+			&i.AddedAt,
+			&i.Held,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listRecommendationDismissals = `-- name: ListRecommendationDismissals :many
 SELECT user_id, media_type, kind, provider, external_id, title, created_at FROM recommendation_dismissal WHERE user_id = ? ORDER BY created_at DESC, external_id
 `
@@ -695,6 +937,39 @@ func (q *Queries) ListRecommendationFeedItemKeys(ctx context.Context, arg ListRe
 	for rows.Next() {
 		var i ListRecommendationFeedItemKeysRow
 		if err := rows.Scan(&i.Kind, &i.Provider, &i.ExternalID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listRecommendationFeedScales = `-- name: ListRecommendationFeedScales :many
+SELECT source, CAST(MAX(popularity_max) AS REAL) AS scale FROM recommendation_feed WHERE category_id = ? GROUP BY source ORDER BY source
+`
+
+type ListRecommendationFeedScalesRow struct {
+	Source string
+	Scale  float64
+}
+
+// The popularity a stored 100 stands for, by source, over a library's lists.
+func (q *Queries) ListRecommendationFeedScales(ctx context.Context, categoryID int64) ([]ListRecommendationFeedScalesRow, error) {
+	rows, err := q.db.QueryContext(ctx, listRecommendationFeedScales, categoryID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListRecommendationFeedScalesRow{}
+	for rows.Next() {
+		var i ListRecommendationFeedScalesRow
+		if err := rows.Scan(&i.Source, &i.Scale); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -905,38 +1180,71 @@ WITH favoured(recommendation_id) AS (
   JOIN organisation o ON f.subject_type = 'organisation' AND o.id = f.subject_id
   JOIN recommendation_credit c ON c.subject_type = 'organisation' AND c.external_id = '' AND c.name = o.name COLLATE NOCASE
   WHERE f.user_id = CAST(?1 AS INTEGER)
+),
+ranked AS (
+  SELECT r.id, r.category_id, r.kind, r.provider, r.external_id, r.title, r.subtitle, r.overview, r.poster_url, r.year, r.released_on, r.popularity,
+         r.rating, r.votes, r.original_language, r.certification, r.networks_json, r.work_id, r.fetched_at, CAST(CASE CAST(?2 AS TEXT)
+      WHEN 'rating' THEN r.rating
+      WHEN 'newest' THEN CAST(replace(r.released_on, '-', '') AS INTEGER)
+      WHEN 'revenue' THEN -COALESCE((SELECT MIN(f.rank) FROM recommendation_feed_item f WHERE f.recommendation_id = r.id AND f.type = ?3), 1000000)
+      ELSE r.popularity * CASE WHEN r.id IN (SELECT recommendation_id FROM favoured) THEN 3.0 ELSE 1.0 END
+    END AS REAL) AS ranking
+  FROM recommendation r
+  WHERE r.category_id IN (SELECT value FROM json_each(?4))
+    AND (?5 = '' OR r.kind = ?5)
+    AND (?6 = '' OR EXISTS (SELECT 1 FROM recommendation_feed_item f WHERE f.recommendation_id = r.id AND f.type = ?6))
+    AND (?7 = '' OR EXISTS (SELECT 1 FROM recommendation_genre g WHERE g.recommendation_id = r.id AND g.genre = ?7))
+    AND (?8 = '' OR instr(lower(r.title), lower(?8)) > 0)
+    -- What only an own row read shows in that row alone.
+    AND (CAST(?3 AS TEXT) <> ''
+         OR EXISTS (SELECT 1 FROM recommendation_feed_item f WHERE f.recommendation_id = r.id AND f.type NOT LIKE 'row:%'))
+    AND (CAST(?3 AS TEXT) = ''
+         OR EXISTS (SELECT 1 FROM recommendation_feed_item f WHERE f.recommendation_id = r.id AND f.type = ?3)
+         OR (CAST(?9 AS INTEGER) = 1
+             AND (CAST(?10 AS TEXT) = ''
+                  OR EXISTS (SELECT 1 FROM recommendation_genre g WHERE g.recommendation_id = r.id AND g.genre = ?10 COLLATE NOCASE))
+             AND (CAST(?11 AS INTEGER) = 0 OR r.year >= ?11)
+             AND (CAST(?12 AS INTEGER) = 0 OR (r.year > 0 AND r.year <= ?12))
+             AND (CAST(?13 AS TEXT) = '' OR r.original_language = ?13)
+             AND r.rating >= CAST(?14 AS REAL) AND r.votes >= CAST(?15 AS INTEGER)
+             AND (CAST(?16 AS INTEGER) = 0 OR r.votes <= ?16)))
+    AND NOT EXISTS (SELECT 1 FROM recommendation_dismissal d
+                    WHERE d.user_id IN (?17, 0) AND d.provider = r.provider AND d.external_id = r.external_id AND d.kind IN (r.kind, 'any')
+                      AND d.media_type = COALESCE(json_extract(?18, '$."' || r.category_id || '"'), d.media_type))
+    AND NOT EXISTS (SELECT 1 FROM work_external_id e JOIN desired_item di ON di.work_id = e.work_id
+                    WHERE e.provider = r.provider AND e.external_id = r.external_id AND di.monitored = 1)
 )
-SELECT r.id, r.category_id, r.kind, r.provider, r.external_id, r.title, r.subtitle, r.overview, r.poster_url, r.year, r.released_on, r.popularity,
-       r.rating, r.votes, r.original_language, r.certification, r.networks_json, r.work_id, r.fetched_at,
-       CAST(r.popularity * CASE WHEN r.id IN (SELECT recommendation_id FROM favoured) THEN 3.0 ELSE 1.0 END AS REAL) AS ranking
-FROM recommendation r
-WHERE r.category_id IN (SELECT value FROM json_each(?2))
-  AND (?3 = '' OR r.kind = ?3)
-  AND (?4 = '' OR EXISTS (SELECT 1 FROM recommendation_feed_item f WHERE f.recommendation_id = r.id AND f.type = ?4))
-  AND (?5 = '' OR EXISTS (SELECT 1 FROM recommendation_genre g WHERE g.recommendation_id = r.id AND g.genre = ?5))
-  AND (?6 = '' OR instr(lower(r.title), lower(?6)) > 0)
-  AND (?7 = 0 OR r.popularity * CASE WHEN r.id IN (SELECT recommendation_id FROM favoured) THEN 3.0 ELSE 1.0 END < ?8 OR (r.popularity * CASE WHEN r.id IN (SELECT recommendation_id FROM favoured) THEN 3.0 ELSE 1.0 END = ?8 AND r.id < ?9))
-  AND NOT EXISTS (SELECT 1 FROM recommendation_dismissal d
-                  WHERE d.user_id IN (?10, 0) AND d.provider = r.provider AND d.external_id = r.external_id AND d.kind IN (r.kind, 'any')
-                    AND d.media_type = COALESCE(json_extract(?11, '$."' || r.category_id || '"'), d.media_type))
-  AND NOT EXISTS (SELECT 1 FROM work_external_id e JOIN desired_item di ON di.work_id = e.work_id
-                  WHERE e.provider = r.provider AND e.external_id = r.external_id AND di.monitored = 1)
-ORDER BY r.popularity * CASE WHEN r.id IN (SELECT recommendation_id FROM favoured) THEN 3.0 ELSE 1.0 END DESC, r.id DESC
-LIMIT ?12
+SELECT id, category_id, kind, provider, external_id, title, subtitle, overview, poster_url, year, released_on, popularity,
+       rating, votes, original_language, certification, networks_json, work_id, fetched_at, ranking
+FROM ranked
+WHERE (CAST(?19 AS INTEGER) = 0 OR ranking < CAST(?20 AS REAL)
+       OR (ranking = CAST(?20 AS REAL) AND id < CAST(?21 AS INTEGER)))
+ORDER BY ranking DESC, id DESC
+LIMIT ?22
 `
 
 type ListRecommendationsParams struct {
 	ViewerID    int64
+	OrderBy     string
+	RowList     string
 	CategoryIds any
 	Kind        any
 	Type        any
 	Genre       any
 	Title       any
-	HasCursor   any
-	AfterRank   float64
-	AfterID     int64
+	MatchPool   int64
+	RowGenre    string
+	YearFrom    int64
+	YearTo      int64
+	Language    string
+	MinRating   float64
+	MinVotes    int64
+	MaxVotes    int64
 	UserID      int64
 	MediaTypes  string
+	HasCursor   int64
+	AfterRank   float64
+	AfterID     int64
 	PageSize    int64
 }
 
@@ -968,16 +1276,26 @@ type ListRecommendationsRow struct {
 func (q *Queries) ListRecommendations(ctx context.Context, arg ListRecommendationsParams) ([]ListRecommendationsRow, error) {
 	rows, err := q.db.QueryContext(ctx, listRecommendations,
 		arg.ViewerID,
+		arg.OrderBy,
+		arg.RowList,
 		arg.CategoryIds,
 		arg.Kind,
 		arg.Type,
 		arg.Genre,
 		arg.Title,
+		arg.MatchPool,
+		arg.RowGenre,
+		arg.YearFrom,
+		arg.YearTo,
+		arg.Language,
+		arg.MinRating,
+		arg.MinVotes,
+		arg.MaxVotes,
+		arg.UserID,
+		arg.MediaTypes,
 		arg.HasCursor,
 		arg.AfterRank,
 		arg.AfterID,
-		arg.UserID,
-		arg.MediaTypes,
 		arg.PageSize,
 	)
 	if err != nil {
@@ -1012,6 +1330,102 @@ func (q *Queries) ListRecommendations(ctx context.Context, arg ListRecommendatio
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listSeasonOpenersOfCategory = `-- name: ListSeasonOpenersOfCategory :many
+SELECT w.id, w.canonical_title, CAST(COALESCE(w.year, 0) AS INTEGER) AS year, p.media_ref, CAST(COALESCE(p.date, '') AS TEXT) AS date
+FROM work_part p
+JOIN work w ON w.id = p.work_id
+WHERE p.media_ref LIKE CAST(?1 AS TEXT)
+  AND EXISTS (SELECT 1 FROM desired_item d WHERE d.work_id = p.work_id AND d.category_id = ?2)
+  AND (COALESCE(p.date, '') >= CAST(?3 AS TEXT)
+       OR (COALESCE(p.date, '') = '' AND EXISTS (SELECT 1 FROM work_part a WHERE a.work_id = p.work_id AND a.sort_key < p.sort_key AND a.date >= CAST(?4 AS TEXT))))
+ORDER BY COALESCE(p.date, '') = '' DESC, p.date DESC, p.sort_key DESC, w.id DESC
+`
+
+type ListSeasonOpenersOfCategoryParams struct {
+	Openers     string
+	CategoryID  int64
+	Since       string
+	ActiveSince string
+}
+
+type ListSeasonOpenersOfCategoryRow struct {
+	ID             int64
+	CanonicalTitle string
+	Year           int64
+	MediaRef       string
+	Date           string
+}
+
+// Season openers of a library's works dated since a day, or announced without a date by a work that aired since another.
+func (q *Queries) ListSeasonOpenersOfCategory(ctx context.Context, arg ListSeasonOpenersOfCategoryParams) ([]ListSeasonOpenersOfCategoryRow, error) {
+	rows, err := q.db.QueryContext(ctx, listSeasonOpenersOfCategory,
+		arg.Openers,
+		arg.CategoryID,
+		arg.Since,
+		arg.ActiveSince,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListSeasonOpenersOfCategoryRow{}
+	for rows.Next() {
+		var i ListSeasonOpenersOfCategoryRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.CanonicalTitle,
+			&i.Year,
+			&i.MediaRef,
+			&i.Date,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listStaleRecommendationLists = `-- name: ListStaleRecommendationLists :many
+SELECT DISTINCT type FROM recommendation_feed
+WHERE category_id = ? AND type LIKE CAST(? AS TEXT) || '%' AND refreshed_at < ?
+ORDER BY type LIMIT 200
+`
+
+type ListStaleRecommendationListsParams struct {
+	CategoryID int64
+	Prefix     string
+	Before     int64
+}
+
+func (q *Queries) ListStaleRecommendationLists(ctx context.Context, arg ListStaleRecommendationListsParams) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, listStaleRecommendationLists, arg.CategoryID, arg.Prefix, arg.Before)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var type_ string
+		if err := rows.Scan(&type_); err != nil {
+			return nil, err
+		}
+		items = append(items, type_)
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err

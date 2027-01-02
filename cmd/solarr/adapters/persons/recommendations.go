@@ -45,6 +45,10 @@ func (a Recommendations) List(ctx context.Context, query apiserver.DiscoverQuery
 	if query.HasCursor {
 		request.After = &library.RecommendationCursor{Rank: query.AfterRank, ID: query.AfterID}
 	}
+	if query.Row != nil {
+		row := library.PoolRow(*query.Row)
+		request.Row = &row
+	}
 	rows, err := a.Pool.List(ctx, request)
 	if err != nil {
 		return nil, err

@@ -132,6 +132,7 @@ type Config struct {
 	DiscoverPool DiscoverPool
 	// DiscoverRefresher queues the refresh of recommendations after a settings change; optional.
 	DiscoverRefresher DiscoverRefresher
+	DiscoverRows      DiscoverRows
 	// DiscoverAutoAddPreviewer answers the auto-add preview; optional.
 	DiscoverAutoAddPreviewer DiscoverAutoAddPreviewer
 	// UnreadableFiles has the probe read again the files it gave up on; optional.
@@ -482,6 +483,7 @@ type Server struct {
 	previewsDir             string
 	videoPictures           VideoPictures
 	discoverRefresher       DiscoverRefresher
+	discoverRows            DiscoverRows
 	discoverPreviewer       DiscoverAutoAddPreviewer
 	discoverPool            DiscoverPool
 	unreadableFiles         UnreadableFiles
@@ -689,6 +691,7 @@ func New(config Config) (*Server, error) {
 		previewsDir:          config.PreviewsDir,
 		videoPictures:        config.VideoPictures,
 		discoverRefresher:    config.DiscoverRefresher,
+		discoverRows:         config.DiscoverRows,
 		discoverPreviewer:    config.DiscoverAutoAddPreviewer,
 		discoverPool:         config.DiscoverPool,
 		unreadableFiles:      config.UnreadableFiles,
@@ -1299,6 +1302,10 @@ func New(config Config) (*Server, error) {
 			secured.Get("/settings/discover", server.GetDiscoverSettings)
 			secured.Put("/settings/discover", server.SetDiscoverSettings)
 			secured.Put("/settings/discover/libraries/{category_id}", wrapped.SetLibraryDiscoverSettings)
+			secured.Get("/settings/discover/rows", server.GetDiscoverAutoRows)
+			secured.Put("/settings/discover/rows", server.SetDiscoverAutoRow)
+			secured.Post("/settings/discover/rows/preview", server.PreviewDiscoverAutoRow)
+			secured.Delete("/settings/discover/rows/{id}", wrapped.DeleteDiscoverAutoRow)
 			secured.Post("/settings/discover/libraries/{category_id}/preview", wrapped.PreviewLibraryDiscoverAutoAdd)
 			secured.Get("/images/versions", server.GetImageVersions)
 			secured.Get("/images/crop", wrapped.GetImageCrop)
@@ -1340,6 +1347,9 @@ func New(config Config) (*Server, error) {
 			secured.Get("/discover/libraries", wrapped.ListDiscoverLibraries)
 			secured.Get("/discover/recommendations", wrapped.ListRecommendations)
 			secured.Get("/discover/genres", wrapped.ListRecommendationGenres)
+			secured.Get("/discover/rows/fields", wrapped.GetDiscoverRowFields)
+			secured.Get("/discover/rows/options", wrapped.ListDiscoverRowOptions)
+			secured.Post("/discover/rows", server.ReadDiscoverRow)
 			secured.Get("/discover/dashboard", wrapped.GetDiscoverDashboard)
 			secured.Post("/discover/more", server.LoadMoreRecommendations)
 			secured.Post("/discover/recommendations/{id}/dismiss", wrapped.DismissRecommendation)
@@ -1348,6 +1358,7 @@ func New(config Config) (*Server, error) {
 			secured.Get("/discover/incomplete", server.routeListIncompleteDiscographies)
 			secured.Patch("/categories/{id}", wrapped.UpdateCategory)
 			secured.Post("/categories/{id}/types", wrapped.AddLibraryType)
+			secured.Get("/categories/{id}/check/keep", wrapped.ListKeptWorks)
 			secured.Post("/categories/{id}/check/keep", wrapped.KeepWorkInLibrary)
 			secured.Get("/categories/{id}/rules", wrapped.GetLibraryRules)
 			secured.Put("/categories/{id}/rules", wrapped.SetLibraryRules)

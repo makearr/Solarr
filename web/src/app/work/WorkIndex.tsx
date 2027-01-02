@@ -1,8 +1,7 @@
-import { useDensityScale } from "@/lib/density";
 import { useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import { Check, Ellipsis, PanelRight } from "lucide-react";
+import { Check, Ellipsis } from "lucide-react";
 import { useMutation, useQueryClient, useInfiniteQuery } from "@tanstack/react-query";
 
 import { showToast } from "@/lib/toast";
@@ -23,6 +22,9 @@ import { PosterGrid } from "@/list/PosterGrid";
 import { useGridMetrics } from "@/list/useGridMetrics";
 import { useLibraryList } from "@/list/useLibraryList";
 import { useNarrow } from "@/list/useNarrow";
+import { orderOf } from "@/list/look";
+import { useListLook, useListView } from "@/list/useListLook";
+import { ListCustomizeButton, ListCustomizePanel } from "../ListCustomize";
 import { useRecordLastLevel } from "@/list/useRecordLastLevel";
 import { useRouteView, type ViewState } from "@/list/useRouteView";
 import { Button } from "@/ui/Button";
@@ -36,14 +38,13 @@ import { Toolbar, ToolbarAdd, ToolbarSearch, ToolbarSort } from "@/ui/Toolbar";
 import { CustomFilterMenu } from "../CustomFilterMenu";
 import { CHECK_CHOICES, STATUS_CHOICES } from "../filterFields";
 import {
-  DEFAULT_POSTER_OPTIONS, IndexPoster, IndexViewToggle, OVERVIEW_ROW_HEIGHT, OverviewList, POSTER_GAP, POSTER_PADDING,
-  POSTER_WIDTHS, PosterOptionsMenu, RowActions, posterRowHeight, workEntry, type IndexView, type PosterOptions,
+  IndexPoster, IndexViewToggle, OVERVIEW_ROW_HEIGHT, OverviewList, POSTER_GAP, POSTER_PADDING,
+  POSTER_WIDTHS, RowActions, posterRowHeight, workEntry, type IndexView,
 } from "../IndexViews";
 import { STATUS_PRESETS, type StatusPreset } from "@/lib/statusPresets";
 import { TagChips } from "../TagChips";
 import { WatchBadge } from "../WatchBadge";
 import { currentOutline } from "./panelSelection";
-import { useDetailPanel } from "@/lib/interfacePreferences";
 import { usePanelSelection } from "./usePanelSelection";
 import { WorkPanel } from "./WorkPanel";
 import { PersonFilter } from "../PersonFilter";
@@ -151,7 +152,10 @@ export function WorkIndex({ wholeLibrary = false }: { wholeLibrary?: boolean }) 
   const mediaTypes = useMediaTypes();
   // A mixed library's All list (L4): every type's works, its type chip narrowing to one, each work in its own type.
   const types = useMemo(() => (wholeLibrary && library ? [library, ...(library.members ?? [])] : []), [wholeLibrary, library]);
-  const baseView = useRouteView(FILTER_KEYS);
+  const scope = { kind: "titles", id: `${categoryId}.${level}` };
+  const looking = useListLook(scope);
+  const { look } = looking;
+  const baseView = useRouteView(FILTER_KEYS, { fixedSort: look.sort !== "" });
   const baseFilters = baseView.query.filters;
   const chosen = wholeLibrary ? (baseFilters.type ?? "") : "";
   // A chip is a media type, or one section when the library holds several of a type (Scenes, Movies, JAV).
@@ -181,25 +185,24 @@ export function WorkIndex({ wholeLibrary = false }: { wholeLibrary?: boolean }) 
     [baseView, categoryId, wholeLibrary, level],
   );
   const [storedView, setView] = usePreference<IndexView>(`works.view.${categoryId}`, "poster");
-  const view: IndexView = storedView === "list" || storedView === "overview" ? storedView : "poster";
-  const [storedOptions, setOptions] = usePreference<PosterOptions>("posters.options", DEFAULT_POSTER_OPTIONS);
-  const options = { ...DEFAULT_POSTER_OPTIONS, ...storedOptions };
-  const [hidden, setHidden] = usePreference<string[]>(`works.hidden-columns.${library?.media_type ?? ""}`, []);
+  const [view, chooseView] = useListView(looking, scope, storedView === "list" || storedView === "overview" ? storedView : "poster", setView);
+  const [hiddenBefore] = usePreference<string[]>(`works.hidden-columns.${library?.media_type ?? ""}`, []);
+  const hidden = look.hidden ?? hiddenBefore;
   const frameRef = useRef<HTMLDivElement>(null);
   const narrow = useNarrow();
-  const densityScale = useDensityScale();
-  const metrics = useGridMetrics(frameRef, POSTER_WIDTHS[options.size], POSTER_GAP, POSTER_PADDING);
+  const metrics = useGridMetrics(frameRef, POSTER_WIDTHS[look.size], POSTER_GAP, POSTER_PADDING, looking.scale);
   const isPoster = view === "poster";
   const defaultSort = lead && !portrait ? "artist" : "title";
-  const sort = routeView.query.sort ?? defaultSort;
+  const sortChoices = sortChoicesOf(info);
+  const { sort, direction } = orderOf(routeView.query, look, sortChoices.map(([key]) => key), { sort: defaultSort, direction: routeView.query.direction });
   // Albums as posters are grouped by artist (2026-09-17), which needs them in artist order.
   const grouped = isPoster && lead !== undefined && !portrait && sort === "artist";
   // The default sort rides in the query, so the cache key moves when the library's details arrive and change it.
   const listView = useMemo<ViewState>(
     () => (grouped
       ? { ...routeView, query: { ...routeView.query, sort: "artist", direction: "asc" } }
-      : { ...routeView, query: { ...routeView.query, sort: routeView.query.sort ?? defaultSort } }),
-    [grouped, routeView, defaultSort],
+      : { ...routeView, query: { ...routeView.query, sort, direction } }),
+    [grouped, routeView, sort, direction],
   );
   const entryOf = (work: Work) => (wholeLibrary ? workEntry(work, memberOf(work.media_type), infoOf(work.media_type), kindOfType(work.media_type)) : workEntry(work, categoryId, info, library?.kind));
 
@@ -210,8 +213,8 @@ export function WorkIndex({ wholeLibrary = false }: { wholeLibrary?: boolean }) 
       groupOf: grouped ? byArtist : undefined,
       groupHeaderHeight: GROUP_HEADER_HEIGHT,
       rowHeight: isPoster
-        ? posterRowHeight(options, metrics.cellWidth, portrait ? 1.5 : 1)
-        : view === "overview" ? OVERVIEW_ROW_HEIGHT : narrow ? CARD_HEIGHT : Math.round(TABLE_ROW_HEIGHT * densityScale),
+        ? posterRowHeight(look, metrics.cellWidth, portrait ? 1.5 : 1)
+        : view === "overview" ? OVERVIEW_ROW_HEIGHT : narrow ? CARD_HEIGHT : Math.round(TABLE_ROW_HEIGHT * looking.scale),
       itemsPerRow: isPoster ? metrics.columns : 1,
       idOf: (work) => work.id,
       fetchPage: ({ cursor, query, signal }) => ok(api.GET("/works", {
@@ -230,13 +233,13 @@ export function WorkIndex({ wholeLibrary = false }: { wholeLibrary?: boolean }) 
   );
 
   const columns = useMemo(() => buildColumns(info, categoryId, new Set(hidden), libraryKind), [info, categoryId, hidden, libraryKind]);
-  const choosable = useMemo(() => buildColumns(info, categoryId, new Set(), libraryKind).filter((column) => column.header !== ""), [info, categoryId, libraryKind]);
+  const choosable = useMemo(() => buildColumns(info, categoryId, new Set(), libraryKind).filter((column) => column.header !== "" && column.key !== "title"), [info, categoryId, libraryKind]);
   // The A-Z jump is for the orderings by name, ascending: it starts the list at the letter.
   const filters = routeView.query.filters;
-  const [panelOn, setPanelOn] = useDetailPanel();
+  const panelOn = look.click === "overview";
   const { selected, select, onAreaClick } = usePanelSelection({ enabled: panelOn && !narrow, list });
   const [more, setMore] = useState(false);
-  const jumpable = (sort === "title" || sort === "artist") && routeView.query.direction !== "desc";
+  const jumpable = (sort === "title" || sort === "artist") && direction !== "desc";
   const setQuery = (next: Partial<ViewState["query"]>) => routeView.setQuery({ ...routeView.query, ...next });
   const setFilter = (key: string, value: string) => setQuery({ filters: { ...routeView.query.filters, [key]: value } });
 
@@ -282,10 +285,10 @@ export function WorkIndex({ wholeLibrary = false }: { wholeLibrary?: boolean }) 
     <>
           <ToolbarSort
             sort={sort}
-            descending={routeView.query.direction === "desc"}
-            choices={sortChoicesOf(info)}
+            descending={direction === "desc"}
+            choices={sortChoices}
             onSort={(next) => setQuery({ sort: next })}
-            onTurn={() => setQuery({ sort, direction: routeView.query.direction === "desc" ? "asc" : "desc" })}
+            onTurn={() => setQuery({ sort, direction: direction === "desc" ? "asc" : "desc" })}
           />
     </>
   );
@@ -306,44 +309,12 @@ export function WorkIndex({ wholeLibrary = false }: { wholeLibrary?: boolean }) 
   const extras = (
     <>
           <Button onClick={list.selectAllMatching}>{t("activity.selectAll")}</Button>
-          {view === "list" && (
-            <details className="relative">
-              <summary className="cursor-pointer list-none rounded-md border border-border-subtle px-3 py-1.5 text-sm">{t("workIndex.columns")}</summary>
-              <div className="absolute right-0 top-full z-10 mt-1 flex flex-col gap-1 rounded-md border border-border-subtle bg-surface p-2 shadow-lg">
-                {choosable.map((column) => (
-                  <label key={column.key} className="flex items-center gap-1.5 whitespace-nowrap px-1 py-0.5">
-                    <input
-                      type="checkbox"
-                      checked={!hidden.includes(column.key)}
-                      onChange={() => setHidden(hidden.includes(column.key) ? hidden.filter((key) => key !== column.key) : [...hidden, column.key])}
-                    />
-                    {column.header}
-                  </label>
-                ))}
-              </div>
-            </details>
-          )}
-          {isPoster && <PosterOptionsMenu options={options} onChange={setOptions} />}
+          <ListCustomizeButton looking={looking} />
     </>
   );
   const viewToggle = (
     <>
-          <IndexViewToggle view={view} onChange={setView} />
-          {!narrow && (
-            <button
-              type="button"
-              aria-pressed={panelOn}
-              aria-label={t("workPanel.toggle")}
-              title={t("workPanel.toggle")}
-              onClick={() => {
-                setPanelOn(!panelOn);
-                if (panelOn) select(undefined);
-              }}
-              className={`rounded-md border border-border-subtle p-1.5 ${panelOn ? "bg-active text-active-ink" : "text-ink-muted hover:text-ink"}`}
-            >
-              <PanelRight aria-hidden className="size-4" />
-            </button>
-          )}
+          <IndexViewToggle view={view} onChange={chooseView} />
     </>
   );
   return (
@@ -383,6 +354,10 @@ export function WorkIndex({ wholeLibrary = false }: { wholeLibrary?: boolean }) 
           </div>
         </div>
       )}
+      <ListCustomizePanel looking={looking} offered={{
+        poster: ["size", "showTitle", "showMonitored", "showAvailability", "showSearch"], views: ["poster", "overview", "list"], sorts: sortChoices,
+        columns: choosable.map((column) => [column.key, column.header] as const), hidden, density: true, click: true,
+      }} />
       {!list.selectionIsEmpty && list.selectionRequest && library?.permission === "manage" && (
         <BulkBar
           selection={bulkSelection(list.selectionRequest, listView.query)}
@@ -416,7 +391,7 @@ export function WorkIndex({ wholeLibrary = false }: { wholeLibrary?: boolean }) 
             ) : view === "overview" ? (
               <OverviewList list={list} entryOf={entryOf} />
             ) : (
-              <PosterGrid list={list} idOf={(work) => work.id} renderPoster={(work) => <IndexPoster entry={entryOf(work)} options={options} />} />
+              <PosterGrid list={list} idOf={(work) => work.id} renderPoster={(work) => <IndexPoster entry={entryOf(work)} options={look} />} />
             ))}
           </div>
           {selected !== undefined && <style>{currentOutline(selected)}</style>}

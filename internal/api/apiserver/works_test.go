@@ -114,6 +114,7 @@ type worksFixture struct {
 	importInspector      *fakeImportInspector
 	unreadable           *fakeUnreadableFiles
 	discoverPool         *fakeDiscoverPool
+	discoverRows         *fakeDiscoverRows
 	fingerprintRetrier   *fakeFingerprintRetrier
 	drainStarter         *fakeDrainStarter
 	moveJobs             *fakeMoveJobLister
@@ -298,6 +299,7 @@ func newWorksFixtureWithLibrarySizeNavigationArtistsAndConfigPath(
 	importInspector := &fakeImportInspector{}
 	unreadable := &fakeUnreadableFiles{count: 4}
 	discoverPool := &fakeDiscoverPool{}
+	discoverRows := &fakeDiscoverRows{}
 	fingerprintRetrier := &fakeFingerprintRetrier{}
 	drainStarter := &fakeDrainStarter{}
 	moveJobs := &fakeMoveJobLister{}
@@ -376,6 +378,7 @@ func newWorksFixtureWithLibrarySizeNavigationArtistsAndConfigPath(
 		ImportInspector:        importInspector,
 		UnreadableFiles:        unreadable,
 		DiscoverPool:           discoverPool,
+		DiscoverRows:           discoverRows,
 		FingerprintRetrier:     fingerprintRetrier,
 		DrainStarter:           drainStarter,
 		MoveJobs:               moveJobs,
@@ -450,7 +453,7 @@ func newWorksFixtureWithLibrarySizeNavigationArtistsAndConfigPath(
 		artwork: artwork, playback: playback, remoteImages: remoteImages, people: people, organisations: organisations, subscriber: subscriber, artistActions: artistActions,
 		follower:       follower,
 		blockedContent: blockedContent, favorites: favorites, packs: packs, removeAndBlocker: removeAndBlocker, watchState: watchState,
-		importSessions: importSessions, importInspector: importInspector, unreadable: unreadable, discoverPool: discoverPool,
+		importSessions: importSessions, importInspector: importInspector, unreadable: unreadable, discoverPool: discoverPool, discoverRows: discoverRows,
 		fingerprintRetrier: fingerprintRetrier,
 		drainStarter:       drainStarter, moveJobs: moveJobs, renameStarter: renameStarter, namingSchemes: namingSchemes, calendar: calendar,
 		history:       history,

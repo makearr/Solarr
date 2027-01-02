@@ -215,6 +215,11 @@ func (s *Server) PreviewLibraryDiscoverAutoAdd(w http.ResponseWriter, r *http.Re
 		writeError(w, s.logger, err)
 		return
 	}
+	writeJSON(w, s.logger, http.StatusOK, autoAddPreview(items))
+}
+
+// autoAddPreview is the verdicts as the API answers them.
+func autoAddPreview(items []DiscoverPreviewItem) gen.DiscoverAutoAddPreview {
 	out := gen.DiscoverAutoAddPreview{Items: []gen.DiscoverAutoAddPreviewItem{}}
 	for _, item := range items {
 		entry := gen.DiscoverAutoAddPreviewItem{Title: item.Title, Type: item.Type, Rating: item.Rating, Votes: item.Votes, WouldAdd: item.WouldAdd, Rejections: []gen.DiscoverRejection{}}
@@ -237,5 +242,5 @@ func (s *Server) PreviewLibraryDiscoverAutoAdd(w http.ResponseWriter, r *http.Re
 		}
 		out.Items = append(out.Items, entry)
 	}
-	writeJSON(w, s.logger, http.StatusOK, out)
+	return out
 }

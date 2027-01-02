@@ -444,3 +444,124 @@ func TestRecommendations_AFavouriteCreditTriplesTheRankForItsViewer(t *testing.T
 		t.Errorf("another viewer sees %v, want %v", got, want)
 	}
 }
+
+func TestRecommendations_AnOwnRowListsWhatItsSourcesNamedAndWhatElseMatchesAndStaysOutOfTheLists(t *testing.T) {
+	opened, _ := newLibrary(t)
+	pool := library.NewRecommendations(opened)
+	store := func(list string, items ...library.PoolItem) {
+		t.Helper()
+		ref := library.FeedRef{CategoryID: 1, Kind: "movie", Type: list}
+		if err := pool.ReplaceFeed(t.Context(), ref, items, library.FeedState{FeedRef: ref, RefreshedAt: 100, PopularityMax: 50}, 100); err != nil {
+			t.Fatal(err)
+		}
+	}
+	matching := func(id string, popularity float64, year int64, rating float64) library.PoolItem {
+		item := poolItem(id, popularity)
+		item.Year, item.Rating, item.Votes, item.OriginalLanguage = year, rating, 100, "ko"
+		return item
+	}
+	crowded := matching("crowded", 6, 2003, 8)
+	crowded.Votes = 1000
+	store("trending", matching("held", 9, 2001, 8), matching("old", 8, 1980, 9), matching("weak", 7, 2002, 3), crowded)
+	store("row:abc", matching("rowed", 1, 1990, 2))
+	list := func(row *library.PoolRow, kind string) []string {
+		t.Helper()
+		rows, err := pool.List(t.Context(), library.RecommendationQuery{CategoryIDs: []int64{1}, UserID: 7, Limit: 10, Row: row, Type: kind})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return ids(rows)
+	}
+	row := library.PoolRow{List: "row:abc", MatchPool: true, Genre: "drama", Language: "ko", YearFrom: 2000, YearTo: 2010, MinRating: 7, MinVotes: 50, MaxVotes: 100}
+	if got, want := list(&row, ""), []string{"held", "rowed"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("row = %v, want %v", got, want)
+	}
+	row.MatchPool = false
+	if got, want := list(&row, ""), []string{"rowed"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("row of its sources only = %v, want %v", got, want)
+	}
+	if got, want := list(nil, ""), []string{"held", "old", "weak", "crowded"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("lists = %v, want %v", got, want)
+	}
+	if got, want := list(&library.PoolRow{List: "row:abc", MatchPool: true, Order: "rating"}, ""), []string{"old", "crowded", "held", "weak", "rowed"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("by rating = %v, want %v", got, want)
+	}
+	scales, err := pool.FeedScales(t.Context(), 1)
+	if err != nil || scales[""] != 50 {
+		t.Errorf("scales = %v, %v", scales, err)
+	}
+	if err := pool.PruneFeeds(t.Context(), 1, "row:", 101); err != nil {
+		t.Fatal(err)
+	}
+	if got := list(&library.PoolRow{List: "row:abc"}, ""); len(got) != 0 {
+		t.Errorf("pruned row still lists %v", got)
+	}
+	if got := list(nil, "trending"); len(got) != 4 {
+		t.Errorf("the lists lost %v", got)
+	}
+}
+
+func TestRecommendations_TheFirstChoicesOfARowAreFavouritedPeopleAndHeldTitles(t *testing.T) {
+	opened, _ := newLibrary(t)
+	pool := library.NewRecommendations(opened)
+	err := opened.Write(t.Context(), store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
+		for _, statement := range []string{
+			`INSERT INTO person (id, name, sort_name, added_at) VALUES (1, 'Ann Example', 'Example, Ann', 0), (2, 'Bo Other', 'Other, Bo', 0)`,
+			`INSERT INTO person_external_id (person_id, provider, external_id) VALUES (1, 'tmdb', '11'), (2, 'tmdb', '22')`,
+			`INSERT INTO favorite (user_id, subject_type, subject_id, created_at) VALUES (7, 'person', 1, 0), (8, 'person', 2, 0)`,
+		} {
+			if _, err := tx.ExecContext(ctx, statement); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	people, err := pool.FavouredPeople(t.Context(), 7, "tmdb", 10)
+	if want := []library.NamedID{{ExternalID: "11", Name: "Ann Example"}}; err != nil || !reflect.DeepEqual(people, want) {
+		t.Errorf("people = %+v, %v", people, err)
+	}
+	if held, err := pool.HeldTitles(t.Context(), 1, "tmdb:movie", 10); err != nil || len(held) != 0 {
+		t.Errorf("held of an empty library = %+v, %v", held, err)
+	}
+}
+
+func TestRecommendations_WhatARowAddedIsRecordedApartFromTheLibrarysOwnCeiling(t *testing.T) {
+	opened, _ := newLibrary(t)
+	pool := library.NewRecommendations(opened)
+	err := opened.Write(t.Context(), store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
+		_, err := tx.ExecContext(ctx, `INSERT INTO work (id, media_type, canonical_title, sort_title, original_language, year, added_at, updated_at)
+		  VALUES (7, 'movie', 'Saga One', 'saga one', 'en', 2001, 1, 1)`)
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	base := library.AutoAddRecord{CategoryID: 1, Kind: "movie", Provider: "tmdb", Title: "Film", Rating: 8, Votes: 9}
+	for _, one := range []struct {
+		id, listType string
+		workID, at   int64
+	}{{"a", "trending", 7, 1000}, {"b", "auto:3", 7, 2000}, {"c", "auto:3", 99, 5000}, {"d", "auto:4", 7, 6000}} {
+		record := base
+		record.ExternalID, record.Type, record.WorkID, record.AddedAt = one.id, one.listType, one.workID, one.at
+		if err := pool.RecordAutoAdd(t.Context(), record); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if count, err := pool.AutoAddedSince(t.Context(), 1, 0); err != nil || count != 1 {
+		t.Errorf("the library's own = %d, %v", count, err)
+	}
+	if count, err := pool.AutoAddedOfTypeSince(t.Context(), 1, "auto:3", 3000); err != nil || count != 1 {
+		t.Errorf("row 3 since 3000 = %d, %v", count, err)
+	}
+	got, err := pool.RowAdditions(t.Context(), 2)
+	want := []library.RowAddition{
+		{CategoryID: 1, Type: "auto:4", Title: "Film", WorkID: 7, AddedAt: 6000, Held: true},
+		{CategoryID: 1, Type: "auto:3", Title: "Film", WorkID: 99, AddedAt: 5000},
+	}
+	if err != nil || !reflect.DeepEqual(got, want) {
+		t.Errorf("additions = %+v, %v", got, err)
+	}
+}

@@ -69,9 +69,10 @@ export function ReviewAll() {
 
   const counted = () => void queryClient.invalidateQueries({ queryKey: ["files-counts"] });
   const keep = useMutation({
-    mutationFn: ({ library, work }: { library: number; work: number }) => ok(api.POST("/categories/{id}/check/keep", { params: { path: { id: library } }, body: { work_id: work } })),
+    mutationFn: ({ library, work }: { library: number; work: number }) => ok(api.POST("/categories/{id}/check/keep", { params: { path: { id: library } }, body: { work_ids: [work] } })),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["library-check"] });
+      void queryClient.invalidateQueries({ queryKey: ["library-kept"] });
       counted();
     },
   });
@@ -138,7 +139,7 @@ export function ReviewAll() {
           <>
             <Link to="/works/$id" params={{ id: String(work.work_id) }} className={link}>{work.title}</Link>
             <span className={`${note} max-w-80 truncate max-md:hidden`}>{work.suggestion.reason}</span>
-            <Button disabled={keep.isPending} onClick={() => keep.mutate({ library: work.from_category_id, work: work.work_id })}>{t("reviewAll.keepHere")}</Button>
+            <Button disabled={keep.isPending} onClick={() => keep.mutate({ library: work.from_category_id, work: work.work_id })}>{t("libraryCheck.rightLibrary")}</Button>
           </>
         ),
       })),

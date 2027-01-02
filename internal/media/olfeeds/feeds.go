@@ -18,6 +18,7 @@ const sourceKey = "openlibrary"
 type Charts interface {
 	Trending(ctx context.Context, page int) ([]openlibrary.Doc, bool, error)
 	RatedBefore(ctx context.Context, year int, minRatings int64, page int) ([]openlibrary.Doc, bool, error)
+	Filtered(ctx context.Context, row openlibrary.RowQuery, page int) ([]openlibrary.Doc, bool, error)
 }
 
 // UpcomingNote is what the unusable upcoming list says: Open Library keeps no release calendar.
@@ -50,6 +51,7 @@ func (f Feeds) RecommendationFeeds(context.Context, int64) ([]media.Recommendati
 	}
 	return []media.RecommendationFeed{
 			feed(media.RecommendTrending, false), feed(media.RecommendHighestRated, true), feed(media.RecommendClassics, true),
+			{Type: media.RecommendFiltered, Kind: f.Kind, Source: "Open Library", SourceKey: sourceKey, HasRating: true, Fields: rowFields},
 		},
 		map[media.RecommendationFeed]string{feed(media.RecommendUpcoming, false): UpcomingNote}
 }
@@ -62,6 +64,17 @@ func (f Feeds) Recommend(ctx context.Context, query media.RecommendQuery) ([]med
 		err  error
 	)
 	switch query.Feed.Type {
+	case media.RecommendFiltered:
+		filter := query.Filter
+		row := openlibrary.RowQuery{Subject: filter.Genre, Author: filter.Person, Publisher: filter.Studio, Language: filter.Language,
+			YearFrom: filter.YearFrom, YearTo: filter.YearTo, MinRatings: filter.MinVotes}
+		switch filter.Sort {
+		case media.RowByRating:
+			row.Sort, row.MinRatings = "rating", max(row.MinRatings, ratedReaders)
+		case media.RowByNewest:
+			row.Sort = "new"
+		}
+		docs, more, err = f.Charts.Filtered(ctx, row, query.Page)
 	case media.RecommendTrending:
 		docs, more, err = f.Charts.Trending(ctx, query.Page)
 	case media.RecommendHighestRated:
@@ -90,4 +103,17 @@ func (f Feeds) Recommend(ctx context.Context, query media.RecommendQuery) ([]med
 		items = append(items, item)
 	}
 	return items, more, nil
+}
+
+// What Open Library can narrow by; a person is an author and a studio a publisher, both by name.
+const rowFields = media.RowGenre | media.RowYears | media.RowLanguage | media.RowPerson | media.RowStudio | media.RowVotes | media.RowSortRating | media.RowSortNewest
+
+var _ media.RowOptioning = Feeds{}
+
+// RowOptions implements media.RowOptioning: what is typed is the author or publisher asked for.
+func (Feeds) RowOptions(_ context.Context, _ int64, field media.RowField, query, _ string) ([]media.RowOption, error) {
+	if query = strings.TrimSpace(query); query == "" || field&(media.RowPerson|media.RowStudio) == 0 {
+		return nil, nil
+	}
+	return []media.RowOption{{ID: query, Name: query}}, nil
 }

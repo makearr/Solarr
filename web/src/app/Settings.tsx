@@ -21,7 +21,7 @@ import { PageHeader } from "@/ui/PageHeader";
 import { askToCustomize } from "./dashboard/customize";
 import { SidebarLibrariesCard, ThemeCard } from "./AppearanceSettings";
 import { useDensity } from "@/lib/density";
-import { useDetailPanel, useFooterItems, useShowCalendar, useShowFooter, useShowThumbnails, type FooterItem } from "@/lib/interfacePreferences";
+import { useFooterItems, useShowCalendar, useShowFooter, useShowThumbnails, type FooterItem } from "@/lib/interfacePreferences";
 import { isTierVisible, useTier, type Tier } from "@/lib/useTier";
 
 import { SubTabs } from "@/ui/SubTabs";
@@ -382,7 +382,6 @@ export function WebUISettings() {
   const [showFooter, setShowFooter] = useShowFooter();
   const [showThumbnails, setShowThumbnails] = useShowThumbnails();
   const [density, setDensity] = useDensity();
-  const [panel, setPanel] = useDetailPanel();
   return (
     <SettingsPage title={t("nav.appearance")}>
       <ThemeCard />
@@ -398,10 +397,6 @@ export function WebUISettings() {
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" checked={showThumbnails} onChange={(event) => setShowThumbnails(event.target.checked)} />
           {t("settings.showThumbnailsOfVideos")}
-        </label>
-        <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={panel} onChange={(event) => setPanel(event.target.checked)} />
-          {t("appearance.detailPanel")}
         </label>
         <Link to="/" onClick={askToCustomize} className="self-start text-sm text-accent hover:underline">{t("appearance.arrangeDashboard")}</Link>
       </Card>

@@ -59,6 +59,8 @@ type Configuration interface {
 	Category(id int64) (settings.Category, bool)
 	// ProviderEnabled says a metadata provider is switched on; its feeds are read only then.
 	ProviderEnabled(key string) bool
+	// AutoRows are the own rows that add their new matches by themselves.
+	AutoRows(ctx context.Context) ([]settings.DiscoverAutoRow, error)
 }
 
 // Pool is where a refresh keeps what it admitted.
@@ -67,6 +69,10 @@ type Pool interface {
 	SetFeedState(ctx context.Context, ref library.FeedRef, state library.FeedState) error
 	FeedState(ctx context.Context, ref library.FeedRef) (library.FeedState, error)
 	AppendFeed(ctx context.Context, ref library.FeedRef, items []library.PoolItem, firstRank int64, state library.FeedState, at int64) error
+	// FeedScales is the popularity a stored 100 stands for, by source, over a library's feeds.
+	FeedScales(ctx context.Context, categoryID int64) (map[string]float64, error)
+	// PruneFeeds drops a library's lists with this prefix last read before the time, and what only they named.
+	PruneFeeds(ctx context.Context, categoryID int64, prefix string, before int64) error
 	// FeedKeys is every item a feed holds, by library.AutoAddKey.
 	FeedKeys(ctx context.Context, ref library.FeedRef) (map[string]bool, error)
 }
@@ -136,6 +142,7 @@ func (s Service) Run(ctx context.Context, job jobs.Job) error {
 			continue
 		}
 		s.refreshLibrary(ctx, global, lib, category)
+		s.runAutoRows(ctx, global, lib, category)
 	}
 	return nil
 }
@@ -157,9 +164,10 @@ func (s Service) refreshLibrary(ctx context.Context, global settings.DiscoverGlo
 		}
 		feeds := feedsOfList(usable, lib, setting.Type)
 		for _, feed := range feeds {
-			s.refreshFeed(ctx, category, lib, setting, feed, module, rules, shareOf(setting.Amount, feeds, feed))
+			s.refreshFeed(ctx, category, lib, feedRead{list: setting.Type, feed: feed, amount: shareOf(setting.Amount, feeds, feed)}, module, rules)
 		}
 	}
+	s.pruneRows(ctx, category.ID)
 	s.runAutoAdd(ctx, global, lib, category)
 }
 
@@ -213,16 +221,27 @@ func (s Service) rulesOf(global settings.DiscoverGlobal, lib settings.LibraryDis
 	return rules
 }
 
-func (s Service) refreshFeed(ctx context.Context, category settings.Category, lib settings.LibraryDiscover, setting settings.DiscoverTypeSetting,
-	feed media.RecommendationFeed, module media.Recommending, rules Rules, amount int64) {
-	ref := library.FeedRef{CategoryID: category.ID, Kind: feed.Kind, Type: setting.Type, Source: feed.SourceKey}
+// feedRead is one source's read of one list or own row: how many items it may keep and what it is asked for.
+type feedRead struct {
+	list   string
+	feed   media.RecommendationFeed
+	amount int64
+	filter media.RowFilter
+	// scale is the popularity a stored 100 stands for, 0 to take the highest the read answers.
+	scale float64
+}
+
+func (s Service) refreshFeed(ctx context.Context, category settings.Category, lib settings.LibraryDiscover, read feedRead,
+	module media.Recommending, rules Rules) {
+	feed, amount := read.feed, read.amount
+	ref := library.FeedRef{CategoryID: category.ID, Kind: feed.Kind, Type: read.list, Source: feed.SourceKey}
 	now := s.Clock.Now().Unix()
 	var admitted []library.PoolItem
 	state := library.FeedState{FeedRef: ref, RefreshedAt: now}
 	for page := 1; page <= maxPages && int64(len(admitted)) < amount; page++ {
 		items, more, err := module.Recommend(ctx, media.RecommendQuery{
 			CategoryID: category.ID, Feed: feed, Page: page, ClassicAgeYears: int(lib.ClassicAgeYears), Languages: rules.OriginalLanguages,
-			ExcludeGenres: rules.ExcludeGenres, MaxAge: maxAgeOf(category),
+			ExcludeGenres: rules.ExcludeGenres, MaxAge: maxAgeOf(category), Filter: read.filter,
 		})
 		if err != nil {
 			s.failFeed(ctx, ref, state, category.ID, "recommendation feed failed", err)
@@ -232,6 +251,7 @@ func (s Service) refreshFeed(ctx context.Context, category settings.Category, li
 		for _, item := range items {
 			state.PopularityMax = max(state.PopularityMax, item.Popularity)
 		}
+		state.PopularityMax = max(state.PopularityMax, read.scale)
 		cut := false
 		for _, item := range items {
 			if cut = int64(len(admitted)) >= amount; cut {
@@ -264,7 +284,7 @@ func (s Service) refreshFeed(ctx context.Context, category settings.Category, li
 		admitted[index].Popularity = scaledPopularity(admitted[index].Popularity, state.PopularityMax)
 	}
 	if err := s.Pool.ReplaceFeed(ctx, ref, admitted, state, now); err != nil {
-		s.logger().WarnContext(ctx, "recommendation pool", slog.Int64("category_id", category.ID), slog.String("type", setting.Type), slog.Any("error", err))
+		s.logger().WarnContext(ctx, "recommendation pool", slog.Int64("category_id", category.ID), slog.String("type", read.list), slog.Any("error", err))
 	}
 }
 

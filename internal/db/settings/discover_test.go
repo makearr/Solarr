@@ -164,3 +164,50 @@ func TestFirstSwitchOnEnablesEveryLibraryOnlyOnce(t *testing.T) {
 		t.Fatal("a library switched off stays off after later switch-ons")
 	}
 }
+
+func TestADiscoverRowThatAddsByItselfIsKeptBoundedAndGoesWithItsLibrary(t *testing.T) {
+	cache, _ := newCache(t)
+	movies, _ := cache.CreateCategory(t.Context(), "movie", "Movies", 10)
+	row := settings.DiscoverAutoRow{CategoryID: movies.ID, Name: " Gems ", RowKey: "own:a", FilterJSON: `{"min_rating":8}`, PerDay: 2, MinRating: 7, Search: true}
+	id, err := cache.SaveDiscoverAutoRow(t.Context(), row)
+	if err != nil {
+		t.Fatal(err)
+	}
+	row.ID, row.Name, row.PerDay, row.Search = id, "Better", 3, false
+	if _, err := cache.SaveDiscoverAutoRow(t.Context(), row); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := cache.DiscoverAutoRows(t.Context()); err != nil || !reflect.DeepEqual(got, []settings.DiscoverAutoRow{row}) {
+		t.Errorf("rows = %+v, %v", got, err)
+	}
+	for index, change := range []func(*settings.DiscoverAutoRow){
+		func(r *settings.DiscoverAutoRow) { r.Name = " " },
+		func(r *settings.DiscoverAutoRow) { r.PerDay = 0 },
+		func(r *settings.DiscoverAutoRow) { r.PerDay = 101 },
+		func(r *settings.DiscoverAutoRow) { r.MinRating = 10.5 },
+		func(r *settings.DiscoverAutoRow) { r.MinRating = -1 },
+		func(r *settings.DiscoverAutoRow) { r.CategoryID = 999 },
+		func(r *settings.DiscoverAutoRow) { r.ID = 999 },
+	} {
+		bad := row
+		change(&bad)
+		if _, err := cache.SaveDiscoverAutoRow(t.Context(), bad); err == nil {
+			t.Errorf("case %d accepted: %+v", index, bad)
+		}
+	}
+	row.ID = 0
+	for range 19 {
+		if _, err := cache.SaveDiscoverAutoRow(t.Context(), row); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := cache.SaveDiscoverAutoRow(t.Context(), row); err == nil {
+		t.Error("a twenty-first row of one library was accepted")
+	}
+	if err := cache.DeleteDiscoverAutoRow(t.Context(), id); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := cache.DiscoverAutoRows(t.Context()); len(got) != 19 {
+		t.Errorf("after a delete %d rows", len(got))
+	}
+}

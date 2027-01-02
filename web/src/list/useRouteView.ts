@@ -15,7 +15,7 @@ export interface ViewState {
 /** Binds a list's view state to the URL through the router. Reading
  *  window.location instead leaves two owners of one URL: the router's
  *  navigations become invisible to the list, and the list's edits to the router. */
-export function useRouteView(filterKeys: readonly string[]): ViewState {
+export function useRouteView(filterKeys: readonly string[], { fixedSort = false }: { fixedSort?: boolean } = {}): ViewState {
   const search = useSearch({ strict: false }) as Record<string, unknown>;
   const navigate = useNavigate();
 
@@ -40,15 +40,18 @@ export function useRouteView(filterKeys: readonly string[]): ViewState {
     const shown = query.toRecord({ ...current, filters: Object.fromEntries(Object.entries(current.filters).filter(([key]) => key !== "q")) });
     if (restored.current !== pathname) {
       restored.current = pathname;
-      const stored = query.toRecord(query.fromRecord(remembered, filterKeys));
+      const left = query.fromRecord(remembered, filterKeys);
+      // A list with a default order of its own opens in it, not in the order it was left in.
+      const kept = fixedSort ? { ...left, sort: null } : left;
+      const stored = query.toRecord(kept);
       if (Object.keys(search).length === 0 && Object.keys(stored).length > 0) {
         restoring.current = true;
-        void navigate({ to: ".", search: query.toRouteSearch(query.fromRecord(remembered, filterKeys)), replace: true }).finally(() => (restoring.current = false));
+        void navigate({ to: ".", search: query.toRouteSearch(kept), replace: true }).finally(() => (restoring.current = false));
         return;
       }
     }
     if (!sameView(shown, remembered)) remember(shown);
-  }, [loaded, showing, current, pathname, remembered, remember, filterKeys, search, navigate]);
+  }, [loaded, showing, current, pathname, remembered, remember, filterKeys, search, navigate, fixedSort]);
 
   const setQuery = useCallback(
     (next: query.ListQuery) => {

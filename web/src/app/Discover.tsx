@@ -2,7 +2,7 @@ import { SearchBox } from "./SearchBox";
 import { useInfiniteQuery, useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { ExternalTitle } from "./ExternalItem";
-import { EyeOff, Plus, Undo2 } from "lucide-react";
+import { CopyPlus, EyeOff, Pencil, Plus, Trash2, Undo2 } from "lucide-react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { useEffect, useState } from "react";
 
@@ -13,8 +13,18 @@ import { Button } from "@/ui/Button";
 import { Chip } from "@/ui/Chip";
 import { EmptyState } from "@/ui/EmptyState";
 import { useDiscoverLibraries } from "@/lib/resources";
+import { useIsAdministrator } from "@/lib/useAdministrator";
+import { usePreference } from "@/lib/usePreference";
+import { AddSelect, movedOnto, type ArrangeStep } from "@/ui/Arrange";
+import { CustomizeControls, useCustomize, type Customizing } from "@/ui/Customize";
 import { Toolbar, ToolbarSearch, ToolbarSelect } from "@/ui/Toolbar";
 
+import { ArrangedRow } from "./discover/ArrangedRow";
+import { AutoRowDialog, useAutoRows, useStopAutoRow } from "./discover/AutoRowDialog";
+import { AutoRowsDialog } from "./discover/AutoRowsDialog";
+import { LibraryWeights } from "./discover/LibraryWeights";
+import { OwnRowDialog } from "./discover/OwnRowDialog";
+import { arrangedRows, DEFAULT_ARRANGEMENT, normaliseArrangement, reordered, weightParams, withoutOwnRow, withoutRow, withOwnRow, withRow, type OwnRow, type PageArrangement } from "./discover/pageRows";
 import { useRecommendationDismissal } from "./recommendationActions";
 
 import { AddToLibrary } from "./work/AddToSolarr";
@@ -31,6 +41,17 @@ const LISTS: Record<string, MessageKey> = {
   classics: "discover.list.classics",
   collections: "discover.list.collections",
 };
+
+const rowName = (row: string, own: readonly OwnRow[]) => own.find((one) => one.id === row)?.name ?? t(LISTS[row] ?? "discover.list.trending");
+
+/** The rows a page can have: one per list any of its libraries reads, and the person's own over a library still there. */
+const rowIds = (libraries: DiscoverLibrary[], library: DiscoverLibrary | undefined, own: readonly OwnRow[]) => [
+  ...new Set((library ? [library] : libraries).flatMap((entry) => entry.types)),
+  ...own.filter((row) => (library ? [library] : libraries).some((entry) => entry.category_id === row.category_id)).map((row) => row.id),
+];
+
+const readRow = (row: OwnRow, limit: number, cursor?: string) =>
+  ok(api.POST("/discover/rows", { body: { category_id: row.category_id, filter: row.filter, limit, cursor } }));
 
 /** The router parses a search value as JSON, so `?library=2` arrives as a number and `?library=%222%22` as text; both mean the same. */
 export type DiscoverSearch = { library?: string | number; list?: string; kind?: string; genre?: string; q?: string; hidden?: string | number | boolean };
@@ -60,12 +81,31 @@ export function Discover() {
   const search = useSearch({ strict: false }) as DiscoverSearch;
   const navigate = useNavigate();
   const libraries = useDiscoverLibraries();
-  const change = (patch: DiscoverSearch) =>
-    void navigate({ to: "/discover", search: ((previous: DiscoverSearch) => ({ ...previous, ...patch })) as never });
   const all = libraries.data ?? [];
   // No library in the address is the one feed of all of them.
   const current = all.find((library) => String(library.category_id) === searchLibrary(search));
   const hidden = searchHidden(search);
+  // Each page is arranged by itself.
+  const [stored, save, loaded] = usePreference<unknown>(`discover.page.${current?.category_id ?? "all"}`, null);
+  const customize = useCustomize<PageArrangement>(normaliseArrangement(stored), save);
+  const change = (patch: DiscoverSearch) => {
+    customize.cancel();
+    void navigate({ to: "/discover", search: ((previous: DiscoverSearch) => ({ ...previous, ...patch })) as never });
+  };
+  // Unfiltered, each list is its own row; a filter turns the page into one wall.
+  const inRows = !hidden && !search.list && !search.q && !search.genre && !search.kind;
+  const { own } = customize.value;
+  const available = rowIds(all, current, own);
+  const gallery = arrangedRows(available, customize.value).hidden;
+  // The own row being built or changed: null for a new one.
+  const [building, setBuilding] = useState<OwnRow | null>();
+  const administrator = useIsAdministrator();
+  const autoRows = useAutoRows(administrator && customize.editing);
+  const stopAuto = useStopAutoRow();
+  const autoOf = (row: OwnRow) => autoRows.data?.rows.find((one) => one.row_key === row.id && one.category_id === row.category_id);
+  // The own row being set to add by itself, and the record of what rows added.
+  const [automating, setAutomating] = useState<OwnRow>();
+  const [record, setRecord] = useState(false);
   if (libraries.isLoading) return <p className="p-6 text-sm text-ink-muted">{t("discover.loading")}</p>;
   if (all.length === 0) {
     return (
@@ -104,12 +144,48 @@ export function Discover() {
           </div>
         )}
       >
-        {!hidden && <Filters libraries={all} library={current} search={search} change={change} />}
+        {!hidden && <Filters libraries={all} library={current} search={search} change={change} row={own.find((one) => one.id === search.list)} />}
+        {inRows && (
+          <CustomizeControls customize={customize} disabled={!loaded} onReset={() => customize.change(DEFAULT_ARRANGEMENT)}>
+            <AddSelect
+              label={t("discover.addRow", { count: gallery.length })}
+              options={gallery.map((row) => ({ id: row, name: rowName(row, own) }))}
+              onAdd={(row) => customize.change(withRow(customize.value, row, arrangedRows(available, customize.value).shown))}
+            />
+            <Button icon={<Plus aria-hidden className="size-3.5" />} onClick={() => setBuilding(null)}>{t("discover.newRow")}</Button>
+            {administrator && <Button onClick={() => setRecord(true)}>{t("discover.auto.record")}</Button>}
+          </CustomizeControls>
+        )}
       </Toolbar>
       {hidden ? <HiddenList />
-        // Unfiltered, each list is its own row; a filter turns the page into one wall.
-        : !search.list && !search.q && !search.genre && !search.kind ? <Rows libraries={all} library={current} onAll={(list) => change({ list })} />
-        : <Wall key={`${current?.category_id}:${search.list}`} libraries={all} library={current} search={search} />}
+        : inRows ? <Rows libraries={all} library={current} customize={customize} onAll={(list) => change({ list })} onEdit={setBuilding}
+          steps={administrator ? {
+            // What is held already is not added again.
+            own: (row) => (row.filter.new_season ? [] : [{ label: t("discover.auto.step"), Icon: CopyPlus, run: () => setAutomating(row), closes: true }]),
+            list: [{ label: t("discover.auto.librarySettings"), Icon: CopyPlus, run: () => void navigate({ to: "/settings/discover" }), closes: true }],
+          } : undefined}
+          onDelete={(row) => {
+            // A deleted row must not go on adding unseen.
+            const auto = autoOf(row);
+            if (auto?.id !== undefined) stopAuto.mutate(auto.id);
+          }} />
+        : <Wall key={`${current?.category_id}:${search.list}`} libraries={all} library={current} search={search} weight={current ? undefined : weightParams(customize.value.weights)} row={own.find((one) => one.id === search.list)} />}
+      {automating && (
+        <AutoRowDialog row={automating} library={all.find((one) => one.category_id === automating.category_id)?.name ?? ""} stored={autoOf(automating)} onClose={() => setAutomating(undefined)} />
+      )}
+      {record && <AutoRowsDialog libraries={all} onClose={() => setRecord(false)} />}
+      {customize.editing && building !== undefined && (
+        <OwnRowDialog
+          libraries={current ? [current] : all}
+          row={building ?? undefined}
+          onClose={() => setBuilding(undefined)}
+          onSave={(row) => {
+            customize.change(withOwnRow(customize.value, row, arrangedRows(rowIds(all, current, [...own, row]), customize.value).shown.filter((id) => id !== row.id || own.some((one) => one.id === id))));
+            setBuilding(undefined);
+            if (autoOf(row)) setAutomating(row);
+          }}
+        />
+      )}
     </div>
   );
 }
@@ -153,7 +229,7 @@ function HiddenList() {
   );
 }
 
-function Filters({ libraries, library, search, change }: { libraries: DiscoverLibrary[]; library: DiscoverLibrary | undefined; search: DiscoverSearch; change: (patch: DiscoverSearch) => void }) {
+function Filters({ libraries, library, search, change, row }: { libraries: DiscoverLibrary[]; library: DiscoverLibrary | undefined; search: DiscoverSearch; change: (patch: DiscoverSearch) => void; row: OwnRow | undefined }) {
   const genres = useQuery({
     queryKey: ["discover-genres", library?.category_id, search.kind],
     queryFn: () => ok(api.GET("/discover/genres", { params: { query: { category_id: library!.category_id, kind: search.kind } } })),
@@ -166,20 +242,21 @@ function Filters({ libraries, library, search, change }: { libraries: DiscoverLi
       <ToolbarSelect label={t("discover.list")} value={search.list ?? ""} onChange={(value) => change({ list: value || undefined })}>
         <option value="">{t("discover.allLists")}</option>
         {types.map((type) => <option key={type} value={type}>{t(LISTS[type] ?? "discover.list.trending")}</option>)}
+        {row && <option value={row.id}>{row.name}</option>}
       </ToolbarSelect>
-      {kinds.length > 1 && (
+      {!row && kinds.length > 1 && (
         <ToolbarSelect label={t("discover.kind")} value={search.kind ?? ""} onChange={(value) => change({ kind: value || undefined })}>
           <option value="">{t("discover.allKinds")}</option>
           {kinds.map((kind) => <option key={kind} value={kind}>{tOr(`discover.kind.${kind}`, kind)}</option>)}
         </ToolbarSelect>
       )}
-      {library && (
+      {!row && library && (
         <ToolbarSelect label={t("discover.genre")} value={search.genre ?? ""} onChange={(value) => change({ genre: value || undefined })}>
           <option value="">{t("discover.allGenres")}</option>
           {(genres.data ?? []).map((genre) => <option key={genre.genre} value={genre.genre}>{genre.genre} ({genre.items})</option>)}
         </ToolbarSelect>
       )}
-      <ToolbarSearch value={search.q ?? ""} onChange={(value) => change({ q: value || undefined })} placeholder={t("discover.search")} label={t("discover.search")} />
+      {!row && <ToolbarSearch value={search.q ?? ""} onChange={(value) => change({ q: value || undefined })} placeholder={t("discover.search")} label={t("discover.search")} />}
     </>
   );
 }
@@ -225,32 +302,75 @@ function useCardActions(libraries: DiscoverLibrary[]) {
   return { card, dialog };
 }
 
-function Rows({ libraries, library, onAll }: { libraries: DiscoverLibrary[]; library: DiscoverLibrary | undefined; onAll: (list: string) => void }) {
+function Rows({ libraries, library, customize, onAll, onEdit, steps, onDelete }: {
+  libraries: DiscoverLibrary[];
+  library: DiscoverLibrary | undefined;
+  customize: Customizing<PageArrangement>;
+  onAll: (list: string) => void;
+  onEdit: (row: OwnRow) => void;
+  /** Further steps of a row's menu for who may let rows add by themselves. */
+  steps: { own: (row: OwnRow) => ArrangeStep[]; list: ArrangeStep[] } | undefined;
+  onDelete: (row: OwnRow) => void;
+}) {
   const actions = useCardActions(libraries);
-  const types = [...new Set((library ? [library] : libraries).flatMap((entry) => entry.types))];
+  const { value: arrangement, editing } = customize;
+  const { shown } = arrangedRows(rowIds(libraries, library, arrangement.own), arrangement);
+  const weight = library ? undefined : weightParams(arrangement.weights);
   const rows = useQueries({
-    queries: types.map((type) => ({
-      queryKey: ["discover-recommendations", "row", library?.category_id, type],
-      queryFn: () => ok(api.GET("/discover/recommendations", { params: { query: { category_id: library?.category_id, type: type as never, limit: ROW_CARDS } } })),
-    })),
+    queries: shown.map((type) => {
+      const own = arrangement.own.find((row) => row.id === type);
+      if (own) return { queryKey: ["discover-recommendations", "own", own.category_id, own.filter], queryFn: () => readRow(own, ROW_CARDS), meta: { handlesErrors: true } };
+      return {
+        queryKey: ["discover-recommendations", "row", library?.category_id, type, weight],
+        queryFn: () => ok(api.GET("/discover/recommendations", { params: { query: { category_id: library?.category_id, type: type as never, limit: ROW_CARDS, weight } } })),
+      };
+    }),
   });
-  if (rows.every((row) => !row.isPending && !row.data?.items.length)) return <EmptyState title={t("discover.empty")} hint={t("discover.emptyHint")} />;
+  if (!editing && rows.every((row) => !row.isPending && !row.data?.items.length)) {
+    return <EmptyState title={t("discover.empty")} hint={t(shown.length === 0 ? "discover.allHidden" : "discover.emptyHint")} />;
+  }
   return (
     <div className="page-body flex flex-1 flex-col gap-5 overflow-y-auto">
-      {types.map((type, index) => {
+      {editing && <p className="text-xs text-ink-muted">{t("discover.editHint")}</p>}
+      {editing && !library && libraries.length > 1 && (
+        <LibraryWeights libraries={libraries} weights={arrangement.weights} onChange={(weights) => customize.change({ ...arrangement, weights })} />
+      )}
+      {shown.map((type, index) => {
         const items = rows[index]?.data?.items ?? [];
-        if (items.length === 0) return null;
-        const name = t(LISTS[type] ?? "discover.list.trending");
-        return (
-          <section key={type} aria-label={name} className="flex flex-col gap-2">
+        const own = arrangement.own.find((row) => row.id === type);
+        const failed = rows[index]?.isError;
+        if (items.length === 0 && !editing && !(own && failed)) return null;
+        const name = rowName(type, arrangement.own);
+        const section = (
+          <section key={type} aria-label={name} className="flex min-w-0 flex-col gap-2">
             <div className="flex items-baseline justify-between gap-3">
               <h2 className="text-sm font-semibold">{name}</h2>
-              <button type="button" onClick={() => onAll(type)} className="text-xs text-accent hover:underline">{t("discover.seeAll")}</button>
+              {!editing && <button type="button" onClick={() => onAll(type)} className="text-xs text-accent hover:underline">{t("discover.seeAll")}</button>}
             </div>
-            <ul className="flex gap-4 overflow-x-auto pb-2">
-              {items.map((item) => <li key={item.id} className="flex w-40 shrink-0 flex-col">{actions.card(item)}</li>)}
-            </ul>
+            {failed ? <Failed error={rows[index]?.error}>{t("discover.rowFailed")}</Failed> : items.length === 0 ? <p className="text-xs text-ink-muted">{t(rows[index]?.isPending ? "discover.loading" : "discover.rowEmpty")}</p> : (
+              <ul className="flex gap-4 overflow-x-auto pb-2">
+                {items.map((item) => <li key={item.id} className="flex w-40 shrink-0 flex-col">{actions.card(item)}</li>)}
+              </ul>
+            )}
           </section>
+        );
+        if (!editing) return section;
+        return (
+          <ArrangedRow
+            key={type}
+            id={type}
+            name={name}
+            onOnto={(target) => customize.change(reordered(arrangement, movedOnto(shown, index, shown.indexOf(target))))}
+            onStep={(by) => customize.change(reordered(arrangement, movedOnto(shown, index, index + by >= shown.length ? -1 : index + by)))}
+            onHide={() => customize.change(withoutRow(arrangement, type))}
+            more={own ? [
+              { label: t("discover.editRow"), Icon: Pencil, run: () => onEdit(own), closes: true },
+              ...(steps?.own(own) ?? []),
+              { label: t("discover.deleteRow"), Icon: Trash2, run: () => { onDelete(own); customize.change(withoutOwnRow(arrangement, type)); }, closes: true },
+            ] : steps?.list ?? []}
+          >
+            {section}
+          </ArrangedRow>
         );
       })}
       {actions.dialog}
@@ -258,17 +378,17 @@ function Rows({ libraries, library, onAll }: { libraries: DiscoverLibrary[]; lib
   );
 }
 
-function Wall({ libraries, library, search }: { libraries: DiscoverLibrary[]; library: DiscoverLibrary | undefined; search: DiscoverSearch }) {
+function Wall({ libraries, library, search, weight, row }: { libraries: DiscoverLibrary[]; library: DiscoverLibrary | undefined; search: DiscoverSearch; weight: string[] | undefined; row: OwnRow | undefined }) {
   const queryClient = useQueryClient();
   const actions = useCardActions(libraries);
   const [scroller, setScroller] = useState<HTMLDivElement | null>(null);
   const [width, setWidth] = useState(0);
   const pages = useInfiniteQuery({
-    queryKey: ["discover-recommendations", library?.category_id, search.list, search.kind, search.genre, search.q],
+    queryKey: ["discover-recommendations", library?.category_id, search.list, search.kind, search.genre, search.q, weight, row],
     initialPageParam: undefined as string | undefined,
     queryFn: ({ pageParam }) =>
-      ok(api.GET("/discover/recommendations", {
-        params: { query: { category_id: library?.category_id, type: search.list as never, kind: search.kind, genre: search.genre, q: search.q, cursor: pageParam, limit: 40 } },
+      row ? readRow(row, 40, pageParam) : ok(api.GET("/discover/recommendations", {
+        params: { query: { category_id: library?.category_id, type: search.list as never, kind: search.kind, genre: search.genre, q: search.q, cursor: pageParam, limit: 40, weight } },
       })),
     getNextPageParam: (last) => last.next_cursor,
   });
@@ -299,7 +419,7 @@ function Wall({ libraries, library, search }: { libraries: DiscoverLibrary[]; li
     overscan: 3,
   });
   const listed = (library?.types ?? []).filter((type) => !search.list || type === search.list);
-  const canReadFurther = (library?.feeds ?? []).some((feed) => listed.includes(feed.type) && !feed.exhausted && feed.last_error === "");
+  const canReadFurther = !row && (library?.feeds ?? []).some((feed) => listed.includes(feed.type) && !feed.exhausted && feed.last_error === "");
   // Reading further is automatic: one page ahead of the last row on screen, from the pool first, then from the provider.
   const lastVisible = virtualizer.getVirtualItems().at(-1)?.index ?? -1;
   const nearEnd = rowCount > 0 && lastVisible >= rowCount - PREFETCH_ROWS;
@@ -364,6 +484,8 @@ export function RecommendationCard({
   onMonitor?: () => void;
   onDismiss: () => void;
 }) {
+  // A new season of something held: nothing to add or to hide, only the way to it.
+  const held = item.season !== undefined && item.library_id !== undefined;
   return (
     <article className="flex min-w-0 flex-col gap-1 text-sm">
       {item.poster_url ? (
@@ -374,13 +496,18 @@ export function RecommendationCard({
         </div>
       )}
       <h3 className="truncate font-medium" title={item.title}>
-        {item.library_id ? item.title : <ExternalTitle categoryId={item.category_id} provider={item.provider} externalId={item.external_id} title={item.title} kind={item.kind} />}
+        {held ? <Link to="/works/$id" params={{ id: String(item.library_id) }}>{item.title}</Link> : item.library_id ? item.title : <ExternalTitle categoryId={item.category_id} provider={item.provider} externalId={item.external_id} title={item.title} kind={item.kind} />}
       </h3>
       <p className="truncate text-xs text-ink-muted">
         {[item.year > 0 ? item.year : "", item.rating > 0 ? `${item.rating.toFixed(1)} (${item.votes})` : "", item.subtitle].filter(Boolean).join(" · ")}
       </p>
-      {libraryName && <p className="truncate text-xs text-ink-muted" title={libraryName}>{t("discover.addsTo", { library: libraryName })}</p>}
-      <div className="flex items-center gap-1">
+      {held && (
+        <p className="truncate text-xs text-ink-muted">
+          {item.season_date ? t("discover.seasonFrom", { number: item.season!, date: new Date(`${item.season_date}T00:00:00`).toLocaleDateString() }) : t("discover.seasonAnnounced", { number: item.season! })}
+        </p>
+      )}
+      {libraryName && !held && <p className="truncate text-xs text-ink-muted" title={libraryName}>{t("discover.addsTo", { library: libraryName })}</p>}
+      {!held && <div className="flex items-center gap-1">
         {item.library_id && requestOnly && (
           <Link to="/works/$id" params={{ id: String(item.library_id) }} className="flex-1 px-1 text-xs text-accent">{t("discover.inLibrary")}</Link>
         )}
@@ -395,9 +522,9 @@ export function RecommendationCard({
         <Button variant="secondary" className="px-2" aria-label={t("discover.dismiss")} title={t("discover.dismiss")} onClick={onDismiss}>
           <EyeOff aria-hidden className="size-4" />
         </Button>
-      </div>
+      </div>}
       <div className="flex flex-wrap gap-1">
-        {item.types.map((type) => <Chip key={type}>{t(LISTS[type] ?? "discover.list.trending")}</Chip>)}
+        {!held && item.types.map((type) => <Chip key={type}>{t(LISTS[type] ?? "discover.list.trending")}</Chip>)}
       </div>
     </article>
   );

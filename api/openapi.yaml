@@ -4547,8 +4547,14 @@ paths:
       parameters:
         - name: category_id
           in: query
-          description: One library; absent is every library the caller may see that has recommendations on.
+          description: One library; absent is every library the caller may see that has recommendations on, taken in turn.
           schema: { type: integer, format: int64 }
+        - name: weight
+          in: query
+          description: >-
+            Without a library: how many turns one library has in each round, as `category_id:turns` from 0 (left out) to 5.
+            A library not named has one. The same values go with every page of one feed.
+          schema: { type: array, items: { type: string }, maxItems: 100 }
         - name: kind
           in: query
           description: The add kind (an album, a performer); absent is every kind.
@@ -4571,6 +4577,87 @@ paths:
         - name: limit
           in: query
           schema: { type: integer, minimum: 1, maximum: 100, default: 40 }
+      responses:
+        "200":
+          description: One page.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RecommendationPage" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
+  /discover/rows/fields:
+    get:
+      operationId: getDiscoverRowFields
+      tags: [discover]
+      summary: What an own row of a library can be built from; what its sources cannot answer is not named.
+      parameters:
+        - name: category_id
+          in: query
+          required: true
+          schema: { type: integer, format: int64 }
+      responses:
+        "200":
+          description: The fields and the genres to choose from.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DiscoverRowFields" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
+  /discover/rows/options:
+    get:
+      operationId: listDiscoverRowOptions
+      tags: [discover]
+      summary: >-
+        Choices for a field only a source knows. An empty q names the followed and favourite people for `person`, and
+        titles the library holds for `similar`.
+      parameters:
+        - name: category_id
+          in: query
+          required: true
+          schema: { type: integer, format: int64 }
+        - name: field
+          in: query
+          required: true
+          schema: { type: string, enum: [person, studio, service, similar, network] }
+        - name: q
+          in: query
+          schema: { type: string }
+        - name: region
+          in: query
+          description: The country of a streaming service (ISO 3166-1).
+          schema: { type: string }
+      responses:
+        "200":
+          description: The choices.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/DiscoverOption" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
+  /discover/rows:
+    post:
+      operationId: readDiscoverRow
+      tags: [discover]
+      summary: A page of an own row of one library, its sources read first when what the pool holds is old.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [category_id, filter]
+              properties:
+                category_id: { type: integer, format: int64 }
+                filter: { $ref: "#/components/schemas/DiscoverRowFilter" }
+                cursor: { type: string }
+                limit: { type: integer, minimum: 1, maximum: 100 }
       responses:
         "200":
           description: One page.
@@ -4641,6 +4728,12 @@ paths:
       tags: [discover]
       summary: One row for the dashboard, the caller's libraries interleaved, each one's most popular first.
       parameters:
+        - name: weight
+          in: query
+          description: >-
+            Without a library: how many turns one library has in each round, as `category_id:turns` from 0 (left out) to 5.
+            A library not named has one. The same values go with every page of one feed.
+          schema: { type: array, items: { type: string }, maxItems: 100 }
         - name: limit
           in: query
           schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
@@ -10346,21 +10439,56 @@ paths:
         in: path
         required: true
         schema: { type: integer, format: int64 }
+    get:
+      operationId: listKeptWorks
+      tags: [library]
+      summary: The works the check was told are in the right library, newest decision first. Administrator only.
+      parameters:
+        - name: cursor
+          in: query
+          schema: { type: string }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 200, default: 100 }
+      responses:
+        "200":
+          description: One page.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/KeptWork" }
+                  next_cursor: { type: string }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
     post:
       operationId: keepWorkInLibrary
       tags: [library]
-      summary: Tell the check a work belongs where it is; its files are not suggested for another library again. Administrator only.
+      summary: >-
+        Tell the check works are in the right library, so a move is never suggested for them again, or take that back.
+        Administrator only.
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
-              required: [work_id]
               properties:
-                work_id: { type: integer, format: int64 }
+                work_id: { type: integer, format: int64, description: One work; work_ids names several. }
+                work_ids:
+                  type: array
+                  maxItems: 500
+                  items: { type: integer, format: int64 }
+                keep: { type: boolean, default: true, description: False takes the decision back. }
       responses:
         "204": { description: Recorded. }
+        "400": { $ref: "#/components/responses/Problem" }
         "401": { $ref: "#/components/responses/Problem" }
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
@@ -11320,6 +11448,75 @@ paths:
         "401": { $ref: "#/components/responses/Problem" }
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
+
+  /settings/discover/rows:
+    get:
+      operationId: getDiscoverAutoRows
+      tags: [settings]
+      summary: The own rows that add their new matches by themselves, and what they added. Administrator only.
+      responses:
+        "200":
+          description: The rows and their latest additions.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DiscoverAutoRows" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+    put:
+      operationId: setDiscoverAutoRow
+      tags: [settings]
+      summary: Add a row (no id) or change one; the library is refreshed, which adds what it matches. Administrator only.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DiscoverAutoRow" }
+      responses:
+        "200":
+          description: The row as saved.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DiscoverAutoRow" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
+  /settings/discover/rows/preview:
+    post:
+      operationId: previewDiscoverAutoRow
+      tags: [settings]
+      summary: What a row would add now, and why it holds the rest back. Adds nothing. Administrator only.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DiscoverAutoRow" }
+      responses:
+        "200":
+          description: Every item of the row with the verdict.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DiscoverAutoAddPreview" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
+  /settings/discover/rows/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: integer, format: int64 }
+    delete:
+      operationId: deleteDiscoverAutoRow
+      tags: [settings]
+      summary: Stop a row from adding; what it added stays. Administrator only.
+      responses:
+        "204": { description: Stopped. }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
 
   /settings/subtitles:
     get:
@@ -21150,6 +21347,15 @@ components:
           type: array
           items: { $ref: "#/components/schemas/MissingKind" }
 
+    KeptWork:
+      type: object
+      required: [work_id, category_id, title, media_type, kept_at]
+      properties:
+        work_id: { type: integer, format: int64 }
+        category_id: { type: integer, format: int64 }
+        title: { type: string }
+        media_type: { type: string }
+        kept_at: { type: string, format: date-time }
     MisplacedWork:
       type: object
       required: [work_id, title, media_type, from_category_id, suggestion]
@@ -24208,7 +24414,82 @@ components:
         votes: { type: integer, format: int64 }
         genres: { type: array, items: { type: string } }
         types: { type: array, items: { type: string }, description: The lists that name it. }
+        season: { type: integer, format: int64, description: The new season of a held work. }
+        season_date: { type: string, description: When that season starts; absent when no date is announced. }
         library_id: { type: integer, format: int64, description: The work already held for it, not monitored; absent when it is new. }
+
+    DiscoverOption:
+      type: object
+      required: [id, name, detail]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        detail: { type: string }
+
+    DiscoverRowFields:
+      type: object
+      required: [fields, genres]
+      properties:
+        fields:
+          type: array
+          items: { type: string }
+          description: "genre, years, language, country, rating, votes, recent, person, studio, service, similar, sort_rating, sort_newest, sort_revenue"
+        genres:
+          type: array
+          items: { $ref: "#/components/schemas/DiscoverOption" }
+
+    DiscoverRowFilter:
+      type: object
+      description: What an own row asks for; an absent field does not narrow. `similar` takes no other field.
+      properties:
+        genre: { type: string }
+        year_from: { type: integer }
+        year_to: { type: integer }
+        language: { type: string }
+        country: { type: string }
+        min_rating: { type: number }
+        min_votes: { type: integer, format: int64 }
+        max_votes: { type: integer, format: int64 }
+        recent_days: { type: integer, description: Released within this many days up to today. }
+        person: { type: string }
+        studio: { type: string }
+        service: { type: string }
+        region: { type: string }
+        similar: { type: string }
+        network: { type: string, description: The source's id of a TV network. }
+        new_season: { type: boolean, description: "Held works with a new or announced season, from the library itself. Takes no other filter." }
+        sort: { type: string, enum: [rating, newest, revenue] }
+
+    DiscoverAutoRow:
+      type: object
+      required: [category_id, name, filter, per_day, min_rating, search]
+      properties:
+        id: { type: integer, format: int64, description: Absent for a new row. }
+        category_id: { type: integer, format: int64 }
+        name: { type: string, maxLength: 80 }
+        row_key: { type: string, maxLength: 80, description: The own row of the Discover page it was made from. }
+        filter: { $ref: "#/components/schemas/DiscoverRowFilter" }
+        per_day: { type: integer, minimum: 1, maximum: 100, description: The most it adds in a day. }
+        min_rating: { type: number, minimum: 0, maximum: 10, description: "Adds only what is rated at least this; 0 for any." }
+        search: { type: boolean, description: Search for what it adds at once. }
+
+    DiscoverRowAddition:
+      type: object
+      required: [row_id, category_id, title, work_id, added_at, held]
+      properties:
+        row_id: { type: integer, format: int64 }
+        category_id: { type: integer, format: int64 }
+        title: { type: string }
+        work_id: { type: integer, format: int64 }
+        added_at: { type: integer, format: int64 }
+        held: { type: boolean, description: The work is still in the library. }
+
+    DiscoverAutoRows:
+      type: object
+      required: [rows, added]
+      properties:
+        rows: { type: array, items: { $ref: "#/components/schemas/DiscoverAutoRow" } }
+        added: { type: array, items: { $ref: "#/components/schemas/DiscoverRowAddition" } }
 
     RecommendationPage:
       type: object

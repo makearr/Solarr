@@ -1,4 +1,3 @@
-import { useDensityScale } from "@/lib/density";
 import { LetterRail } from "@/ui/LetterRail";
 import { NarrowedViewChip } from "@/ui/NarrowedViewChip";
 import { useRef } from "react";
@@ -21,14 +20,16 @@ import { PosterGrid } from "@/list/PosterGrid";
 import { useGridMetrics } from "@/list/useGridMetrics";
 import { useLibraryList } from "@/list/useLibraryList";
 import { useRouteView } from "@/list/useRouteView";
+import { orderOf } from "@/list/look";
+import { useListLook, useListView } from "@/list/useListLook";
+import { ListCustomizeButton, ListCustomizePanel } from "./ListCustomize";
 import { statusFilter } from "@/lib/statusPresets";
 import { StatusPresetSelect } from "./StatusPresetSelect";
 import { Toolbar, ToolbarFavorites, ToolbarSearch, ToolbarSelect, ToolbarSort } from "@/ui/Toolbar";
 import { HeartButton } from "@/ui/HeartButton";
 
 import {
-  DEFAULT_POSTER_OPTIONS, IndexViewToggle, POSTER_GAP, POSTER_PADDING, POSTER_WIDTHS, PosterOptionsMenu, posterRowHeight, type IndexView,
-  type PosterOptions,
+  IndexViewToggle, POSTER_GAP, POSTER_PADDING, POSTER_WIDTHS, posterRowHeight, type IndexView,
 } from "./IndexViews";
 import { CreditTile, KnownForSection } from "./PersonPage";
 import { FollowPanel } from "./FollowPanel";
@@ -48,17 +49,17 @@ export function OrganisationIndex() {
   const { categoryId } = useParams({ strict: false }) as { categoryId: string };
   const library = useLibrary(categoryId);
   const type = useMediaTypes().find((entry) => entry.key === library?.media_type);
-  const [storedOptions, setOptions] = usePreference<PosterOptions>("posters.options", DEFAULT_POSTER_OPTIONS);
-  const options = { ...DEFAULT_POSTER_OPTIONS, ...storedOptions };
+  const scope = { kind: "organisations", id: categoryId };
+  const looking = useListLook(scope);
+  const { look } = looking;
   const frameRef = useRef<HTMLDivElement>(null);
-  const densityScale = useDensityScale();
-  const metrics = useGridMetrics(frameRef, POSTER_WIDTHS[options.size], POSTER_GAP, POSTER_PADDING);
-  const view = useRouteView(ORGANISATION_FILTER_KEYS);
+  const metrics = useGridMetrics(frameRef, POSTER_WIDTHS[look.size], POSTER_GAP, POSTER_PADDING, looking.scale);
+  const view = useRouteView(ORGANISATION_FILTER_KEYS, { fixedSort: look.sort !== "" });
   const [storedMode, setMode] = usePreference<IndexView>(`organisations.view.${categoryId}`, "poster");
-  const mode: IndexView = storedMode === "list" ? "list" : "poster";
-  const sort = view.query.sort ?? "works";
-  // The address carries a direction only beside a sort: unsorted is the default, most works first.
-  const descending = view.query.sort === null || view.query.direction === "desc";
+  const [mode, chooseMode] = useListView(looking, scope, storedMode === "list" ? "list" : "poster", setMode);
+  // Unsorted is most works first.
+  const { sort, direction } = orderOf(view.query, look, ["works", "name", "latest"], { sort: "works", direction: "desc" });
+  const descending = direction === "desc";
   const setFilter = (key: string, value: string) => view.setQuery({ ...view.query, filters: { ...view.query.filters, [key]: value } });
   const works = (type?.work.many ?? "works").toLowerCase();
   const words = vocabularyOf(type, library?.kind);
@@ -67,7 +68,7 @@ export function OrganisationIndex() {
     {
       name: `organisations-${categoryId}`,
       idOf: (organisation) => organisation.id,
-      rowHeight: mode === "list" ? Math.round(44 * densityScale) : posterRowHeight({ ...options, showAvailability: false }, metrics.cellWidth),
+      rowHeight: mode === "list" ? Math.round(44 * looking.scale) : posterRowHeight({ ...look, showAvailability: false, showSearch: false }, metrics.cellWidth),
       itemsPerRow: mode === "list" ? 1 : metrics.columns,
       fetchPage: ({ cursor, query, signal }) => ok(api.GET("/organisations", {
         params: {
@@ -88,7 +89,7 @@ export function OrganisationIndex() {
         signal,
       })),
     },
-    view,
+    { ...view, query: { ...view.query, sort, direction } },
   );
 
   const link = (organisation: Organisation) =>
@@ -134,9 +135,14 @@ export function OrganisationIndex() {
           onSort={(next) => view.setQuery({ ...view.query, sort: next, direction: next === "name" ? "asc" : "desc" })}
           onTurn={() => view.setQuery({ ...view.query, sort, direction: descending ? "asc" : "desc" })}
         />
-        {mode === "poster" && <PosterOptionsMenu options={options} onChange={setOptions} />}
-        <IndexViewToggle view={mode} onChange={setMode} offered={["poster", "list"]} />
+        <IndexViewToggle view={mode} onChange={chooseMode} offered={["poster", "list"]} />
+        <ListCustomizeButton looking={looking} />
       </Toolbar>
+      <ListCustomizePanel looking={looking} offered={{
+        poster: ["size", "showTitle"], views: ["poster", "list"],
+        sorts: [["works", type?.work.many ?? t("organisationIndex.works")], ["name", t("mediaServers.name")], ["latest", t("organisationIndex.newest")]],
+        columns: columns.filter((column) => column.key !== "name").map((column) => [column.key, column.header] as const), hidden: look.hidden ?? [], density: true,
+      }} />
       <NarrowedViewChip filters={view.query.filters} onClear={() => view.setQuery({ ...view.query, filters: { ...view.query.filters, from: "", status: "" } })} />
       <div className="relative min-h-0 flex-1 pr-6">
         {sort === "name" && !descending && <LetterRail value={view.query.filters.from ?? ""} onChange={(letter) => setFilter("from", letter)} />}
@@ -150,7 +156,7 @@ export function OrganisationIndex() {
             />
           </div>
         )}
-        {list.items.length > 0 && mode === "list" && <ListTable list={list} columns={columns} idOf={(organisation) => organisation.id} />}
+        {list.items.length > 0 && mode === "list" && <ListTable list={list} columns={columns.filter((column) => !(look.hidden ?? []).includes(column.key))} idOf={(organisation) => organisation.id} />}
         {list.items.length > 0 && mode === "poster" && (
           <PosterGrid
             list={list}
@@ -164,7 +170,7 @@ export function OrganisationIndex() {
                 title={organisation.name}
                 subtitle={`${organisation.works} ${organisation.works === 1 ? (type?.work.one ?? "work").toLowerCase() : works}`}
                 link={link(organisation)}
-                showTitle={options.showTitle}
+                showTitle={look.showTitle}
                 heart={<HeartButton subject="organisation" id={organisation.id} name={organisation.name} />}
               />
             )}

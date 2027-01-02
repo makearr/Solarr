@@ -50,6 +50,7 @@ func (Feeds) RecommendationFeeds(context.Context, int64) ([]media.Recommendation
 	for index, one := range feedTypes {
 		feeds[index] = media.RecommendationFeed{Type: one, Source: "AniList", SourceKey: sourceKey, HasRating: true, NoVoteCounts: true}
 	}
+	feeds = append(feeds, media.RecommendationFeed{Type: media.RecommendFiltered, Source: "AniList", SourceKey: sourceKey, HasRating: true, NoVoteCounts: true, Fields: rowFields})
 	return feeds, nil
 }
 
@@ -93,6 +94,21 @@ func (f Feeds) Recommend(ctx context.Context, query media.RecommendQuery) ([]med
 func (f Feeds) chart(query media.RecommendQuery) (anilist.ChartQuery, error) {
 	chart := anilist.ChartQuery{ExcludeGenres: query.ExcludeGenres, PerPage: pageSize}
 	switch query.Feed.Type {
+	case media.RecommendFiltered:
+		filter := query.Filter
+		sort := anilist.SortPopularity
+		switch filter.Sort {
+		case media.RowByRating:
+			sort = anilist.SortScore
+		case media.RowByNewest:
+			sort = anilist.SortNewest
+		}
+		row := anilist.RowChart(filter.Genre, filter.YearFrom, filter.YearTo, filter.MinRating, sort)
+		row.ExcludeGenres, row.PerPage, row.Manga = chart.ExcludeGenres, chart.PerPage, chart.Manga
+		if filter.Sort == media.RowByRating {
+			row.MinPopularity = minPopularity
+		}
+		return row, nil
 	case media.RecommendTrending:
 		chart.Sort = anilist.SortTrending
 	case media.RecommendHighestRated:
@@ -127,4 +143,21 @@ func listEntry(entry anilist.Media) media.ListEntry {
 		Title: title(entry), Year: entry.SeasonYear, Form: entry.Format, AltTitles: alternatives,
 		IDs: []media.ProviderID{{Provider: providerAniList, ExternalID: fmt.Sprint(entry.ID)}},
 	}
+}
+
+// What AniList can narrow by.
+const rowFields = media.RowGenre | media.RowYears | media.RowRating | media.RowSortRating | media.RowSortNewest
+
+var _ media.RowOptioning = Feeds{}
+
+// RowOptions implements media.RowOptioning.
+func (Feeds) RowOptions(_ context.Context, _ int64, field media.RowField, _, _ string) ([]media.RowOption, error) {
+	if field != media.RowGenre {
+		return nil, nil
+	}
+	options := make([]media.RowOption, len(anilist.Genres))
+	for index, genre := range anilist.Genres {
+		options[index] = media.RowOption{ID: genre, Name: genre}
+	}
+	return options, nil
 }

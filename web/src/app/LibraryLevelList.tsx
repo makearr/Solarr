@@ -1,9 +1,7 @@
-import { useDensityScale } from "@/lib/density";
 import { useRef, useState } from "react";
 import { Link, useParams } from "@tanstack/react-router";
 import type { LinkProps } from "@tanstack/react-router";
-import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import { ArrowDown, ArrowUp, Columns3, Inbox } from "lucide-react";
+import { ArrowDown, ArrowUp, Inbox } from "lucide-react";
 import { t } from "@/lib/i18n";
 
 import { api, ok } from "@/api/client";
@@ -14,16 +12,17 @@ import { useLibraryList } from "@/list/useLibraryList";
 import { useGridMetrics } from "@/list/useGridMetrics";
 import { PosterGrid } from "@/list/PosterGrid";
 import { useRouteView } from "@/list/useRouteView";
+import { useListLook, useListView } from "@/list/useListLook";
+import { ListCustomizeButton, ListCustomizePanel } from "./ListCustomize";
 import { Toolbar, ToolbarAdd, ToolbarFavorites, ToolbarSearch, ToolbarSelect, ToolbarSort } from "@/ui/Toolbar";
 import { useRecordLastLevel } from "@/list/useRecordLastLevel";
 import type { components } from "@/api/schema";
-import { MenuCheck } from "@/ui/MenuCheck";
 import { LEVEL_FILTER_FIELDS } from "./filterFields";
 import { CoverArt } from "./CoverArt";
 import { CustomFilterMenu } from "./CustomFilterMenu";
 import {
-  DEFAULT_POSTER_OPTIONS, IndexPoster, IndexViewToggle, OVERVIEW_ROW_HEIGHT, OverviewList, POSTER_GAP, POSTER_PADDING,
-  POSTER_WIDTHS, PosterOptionsMenu, RowActions, posterRowHeight, type IndexEntry, type IndexView, type PosterOptions,
+  IndexPoster, IndexViewToggle, OVERVIEW_ROW_HEIGHT, OverviewList, POSTER_GAP, POSTER_PADDING,
+  POSTER_WIDTHS, RowActions, posterRowHeight, type IndexEntry, type IndexView,
 } from "./IndexViews";
 import { EmptyState } from "@/ui/EmptyState";
 import { PageMessage } from "@/ui/Message";
@@ -133,30 +132,41 @@ export function LibraryLevelList() {
   };
   useRecordLastLevel(categoryId, level ?? "");
 
-  const [view, setView] = useViewMode(level);
-  const [sort, setSort] = usePreference<SortKey>(`level.sort.${level ?? ""}`, "title");
+  const scope = { kind: `level.${level ?? ""}`, id: categoryId ?? "" };
+  const looking = useListLook(scope);
+  const { look } = looking;
+  const [lastView, rememberView] = useViewMode(level);
+  const [view, setView] = useListView(looking, scope, lastView, rememberView);
+  const [lastSort, setSort] = usePreference<SortKey>(`level.sort.${level ?? ""}`, "title");
   const [storedDir, setDir] = usePreference<"asc" | "desc" | "">(`level.dir.${level ?? ""}`, "");
-  const dir = storedDir || SORTS[sort].dir || "asc";
-  const [hidden, setHidden] = usePreference<string[]>(`level.hidden-columns.${level ?? ""}`, []);
+  const choices = sortChoices(level);
+  const fixed = choices.find(([key]) => key === look.sort)?.[0];
+  // With a default order of its own, another one holds for this visit only.
+  const [visit, setVisit] = useState<{ key: string; sort: SortKey; dir: "asc" | "desc" }>();
+  const visited = !looking.customize.editing && visit?.key === `${scope.kind}@${scope.id}` ? visit : undefined;
+  const sort: SortKey = fixed ? (visited?.sort ?? fixed) : lastSort;
+  const dir = fixed ? (visited?.dir ?? look.direction) : storedDir || SORTS[lastSort].dir || "asc";
+  const [hiddenBefore] = usePreference<string[]>(`level.hidden-columns.${level ?? ""}`, []);
+  const hidden = look.hidden ?? hiddenBefore;
   // A header clicked again turns its order round, as in Lidarr.
   const sortBy = (key: SortKey) => {
-    if (key === sort) setDir(dir === "asc" ? "desc" : "asc");
+    const next = key !== sort ? (SORTS[key].dir ?? "asc") : dir === "asc" ? "desc" : "asc";
+    if (fixed) setVisit({ key: `${scope.kind}@${scope.id}`, sort: key, dir: next });
+    else if (key === sort) setDir(next);
     else {
       setSort(key);
       setDir("");
     }
   };
-  const [storedOptions, setOptions] = usePreference<PosterOptions>("posters.options", DEFAULT_POSTER_OPTIONS);
-  const options = { ...DEFAULT_POSTER_OPTIONS, ...storedOptions };
   const frameRef = useRef<HTMLDivElement>(null);
-  const densityScale = useDensityScale();
-  const metrics = useGridMetrics(frameRef, POSTER_WIDTHS[options.size], POSTER_GAP, POSTER_PADDING);
+  const metrics = useGridMetrics(frameRef, POSTER_WIDTHS[look.size], POSTER_GAP, POSTER_PADDING, looking.scale);
   const isPoster = view === "poster";
+  const { optional } = columnsFor(level);
 
   const list = useLibraryList<LevelItem>(
     {
       name: `library-level:${categoryId ?? ""}:${level ?? ""}:${sort}:${dir}`,
-      rowHeight: isPoster ? posterRowHeight(options, metrics.cellWidth) : view === "overview" ? OVERVIEW_ROW_HEIGHT : Math.round(ROW_HEIGHT * densityScale),
+      rowHeight: isPoster ? posterRowHeight(look, metrics.cellWidth) : view === "overview" ? OVERVIEW_ROW_HEIGHT : Math.round(ROW_HEIGHT * looking.scale),
       itemsPerRow: isPoster ? metrics.columns : 1,
       idOf: (item) => item.id,
       fetchPage: async ({ cursor, query, signal }) => {
@@ -209,14 +219,18 @@ export function LibraryLevelList() {
         <ToolbarSort
           sort={sort}
           descending={dir === "desc"}
-          choices={sortChoices(level)}
+          choices={choices}
           onSort={(next) => sortBy(next as SortKey)}
           onTurn={() => sortBy(sort)}
         />
-        {view === "list" && <ColumnChooser level={level} hidden={hidden} onChange={setHidden} />}
-        {isPoster && <PosterOptionsMenu options={options} onChange={setOptions} />}
         <IndexViewToggle view={view} onChange={setView} />
+        <ListCustomizeButton looking={looking} />
       </Toolbar>
+      <ListCustomizePanel looking={looking} offered={{
+        poster: POSTER_LEVELS.has(level ?? "") ? ["size", "showTitle", "showMonitored", "showAvailability", "showSearch"] : ["size", "showTitle"],
+        views: ["poster", "overview", "list"], sorts: choices, columns: optional.map((column) => [column.key, column.header || t("transcode.filter.details")] as const),
+        hidden, density: true,
+      }} />
 
       {list.isLoading && <PageMessage>{t("mediaServers.loading")}</PageMessage>}
       {list.error !== null && (
@@ -230,7 +244,7 @@ export function LibraryLevelList() {
             <PosterGrid
               list={list}
               idOf={(item) => item.id}
-              renderPoster={(item) => <IndexPoster entry={entryOf(level, item)} options={options} />}
+              renderPoster={(item) => <IndexPoster entry={entryOf(level, item)} options={look} />}
             />
           ) : view === "overview" ? (
             <OverviewList list={list} entryOf={(item) => entryOf(level, item)} />
@@ -294,52 +308,6 @@ const FALLBACK_COLUMNS: LevelColumns = {
 
 function columnsFor(level: string | undefined): LevelColumns {
   return (level && LEVEL_COLUMNS[level]) || FALLBACK_COLUMNS;
-}
-
-/** The small config button beside a table: which of its columns to show. */
-function ColumnChooser({
-  level,
-  hidden,
-  onChange,
-}: {
-  level: string | undefined;
-  hidden: readonly string[];
-  onChange: (hidden: string[]) => void;
-}) {
-  const { optional } = columnsFor(level);
-  return (
-    <DropdownMenu.Root>
-      <DropdownMenu.Trigger
-        aria-label={t("levelList.chooseColumns")}
-        title={t("levelList.chooseColumns")}
-        className="rounded-md border border-border-subtle p-1.5 text-ink-muted hover:text-ink"
-      >
-        <Columns3 aria-hidden className="size-4" />
-      </DropdownMenu.Trigger>
-      <DropdownMenu.Portal>
-        <DropdownMenu.Content
-          align="end"
-          sideOffset={4}
-          className="z-50 min-w-40 rounded-md border border-border-subtle bg-surface p-1 text-sm shadow-lg"
-        >
-          {optional.map((column) => (
-            <DropdownMenu.CheckboxItem
-              key={column.key}
-              checked={!hidden.includes(column.key)}
-              onSelect={(event) => event.preventDefault()}
-              onCheckedChange={(shown) =>
-                onChange(shown ? hidden.filter((key) => key !== column.key) : [...hidden, column.key])
-              }
-              className="flex cursor-default items-center gap-2 rounded px-2 py-1 outline-none data-[highlighted]:bg-canvas"
-            >
-              <MenuCheck />
-              {column.header || t("transcode.filter.details")}
-            </DropdownMenu.CheckboxItem>
-          ))}
-        </DropdownMenu.Content>
-      </DropdownMenu.Portal>
-    </DropdownMenu.Root>
-  );
 }
 
 function LevelTable({

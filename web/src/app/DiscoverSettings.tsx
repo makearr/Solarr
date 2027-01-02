@@ -13,6 +13,7 @@ import { inputStyle, labelStyle } from "@/ui/form";
 import { LanguagePicker } from "./LanguagePicker";
 import { TermChips } from "./TermChips";
 import { Card } from "./SettingsCard";
+import { PreviewList } from "./discover/PreviewList";
 
 type Library = components["schemas"]["LibraryDiscoverSettings"];
 type Global = components["schemas"]["DiscoverGlobalSettings"];
@@ -269,32 +270,7 @@ function AutoAddPreview({ library, onConfirm, onCancel }: { library: Library; on
     >
       {preview.isLoading && <p className="text-sm text-ink-muted">{t("discover.preview.loading")}</p>}
       {preview.isError && <p className="text-sm text-danger">{(preview.error as { detail?: string }).detail ?? t("discover.preview.failed")}</p>}
-      {data && data.items.length === 0 && <p className="text-sm text-ink-muted">{t("discover.preview.empty")}</p>}
-      {data && data.items.length > 0 && (
-        <div className="flex flex-col gap-2">
-          <p className="text-sm font-medium">{t("discover.preview.summary", { add: data.would_add, held: data.held_back })}</p>
-          <ul className="flex max-h-[50vh] flex-col gap-1 overflow-y-auto text-sm">
-            {data.items.map((item, index) => (
-              <li key={index} className="flex flex-col gap-0.5 border-b border-border-subtle py-1">
-                <span>
-                  {item.title}
-                  {item.year ? ` (${item.year})` : ""}
-                  <span className="ml-2 text-xs text-ink-muted">{item.rating.toFixed(1)} · {item.votes}</span>
-                </span>
-                {item.would_add ? (
-                  <span className="text-xs text-ok">{t("discover.preview.wouldAdd")}</span>
-                ) : (
-                  item.rejections.map((rejection) => (
-                    <span key={rejection.reason + (rejection.value ?? "")} className="text-xs text-ink-muted">
-                      {tOr(`discover.reason.${rejection.reason}`, rejection.reason).replace("{value}", rejection.value ?? "")}
-                    </span>
-                  ))
-                )}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+      {data && <PreviewList data={data} empty="discover.preview.empty" />}
     </Dialog>
   );
 }

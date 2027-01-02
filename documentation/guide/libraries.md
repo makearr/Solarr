@@ -83,6 +83,10 @@ active filter is in the address, so a link keeps it. A **Person** filter beside 
 one person's works (type-ahead over people). A saved filter also keeps the list's search text, tags and person, so one
 filter restores the whole view.
 
+**Customize**, in the toolbar of every library list, sets how that list looks for you: poster size and what a poster
+shows, the view and order it opens in, density, table columns, and whether a click opens a title (the default) or
+shows its overview at the side. **Use for all libraries** applies the same to that list in every library.
+
 **File path** is the root folder's path and the file's path below it, as Solarr sees them (a container's mount, not
 another host's). On a list of people it and **size on disk** cover the works that person leads. **Next airing** and
 **Previous airing** take a day (before, after) or a number of days (in or not in the next or last); a series with nothing

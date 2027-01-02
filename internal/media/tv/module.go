@@ -386,6 +386,25 @@ func (m Module) RecommendationFeeds(ctx context.Context, categoryID int64) ([]me
 	return m.Feeds.RecommendationFeeds(ctx, categoryID)
 }
 
+// RowOptions implements media.RowOptioning through the module's feeds.
+func (m Module) RowOptions(ctx context.Context, categoryID int64, field media.RowField, query, region string) ([]media.RowOption, error) {
+	return media.RowOptionsOf(ctx, m.Feeds, categoryID, field, query, region)
+}
+
+var _ media.Seasonal = Module{}
+
+// SeasonOpeners implements media.Seasonal.
+func (Module) SeasonOpeners() string { return "s%:e01" }
+
+// OpenedSeason implements media.Seasonal.
+func (Module) OpenedSeason(ref string) int {
+	season, episode, ok := ParseMediaRef(ref)
+	if !ok || episode != 1 {
+		return 0
+	}
+	return season
+}
+
 // Recommend implements media.Recommending.
 func (m Module) Recommend(ctx context.Context, query media.RecommendQuery) ([]media.Recommendation, bool, error) {
 	if m.Feeds == nil {
