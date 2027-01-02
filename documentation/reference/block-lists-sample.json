@@ -1,0 +1,8 @@
+{"format":"solarr-blocks","version":1,"entries":[
+{"match":"word","value":"zzproof","category":"junk","note":"a word refused for every media type"},
+{"type":"movie","match":"group","value":"Zzgroup","category":"group"},
+{"type":"tv","match":"source","value":"screener","category":"source"},
+{"type":"music","match":"pattern","value":"vinyl[ ._-]?rip","name":"vinyl rips","category":"version"},
+{"type":"book","match":"word","value":"workbook","category":"junk"},
+{"match":"group","value":"lama","category":"group","allow":true}
+]}

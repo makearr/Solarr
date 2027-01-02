@@ -69,7 +69,7 @@ A list is at most 64 MB and 5,000 entries.
 | `note`, `source`, `licence` | optional |
 | `allow` | `true` switches the entry off |
 
-JSON:
+JSON ([sample](block-lists-sample.json)):
 
 ```json
 {"format":"solarr-blocks","version":1,"entries":[
