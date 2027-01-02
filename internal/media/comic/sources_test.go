@@ -31,7 +31,7 @@ func (f fakeGCD) Issues(_ context.Context, _, page int) ([]gcd.Issue, bool, erro
 func TestAGCDOnlySeriesGetsItsIssuesWithoutVariantsAndWithTidyDates(t *testing.T) {
 	var asked []int
 	source := Sources{GCD: fakeGCD{
-		series: gcd.Series{ID: 7, Name: "Lantern Wardens", YearBegan: 1963},
+		series: gcd.Series{ID: 7, Name: "Lantern Wardens", Publisher: "Acme Press", YearBegan: 1963},
 		issues: [][]gcd.Issue{
 			{{ID: 1, Number: "1", Title: "Pilot", KeyDate: "1963-03-00", OnSaleDate: "1963-02-14", Pages: 32}, {ID: 2, Number: "1", VariantOfID: 1}},
 			{{ID: 3, Number: "2 Annual", KeyDate: "1964-00-00"}},
@@ -46,6 +46,9 @@ func TestAGCDOnlySeriesGetsItsIssuesWithoutVariantsAndWithTidyDates(t *testing.T
 	}
 	if !reflect.DeepEqual(series.Parts, want) {
 		t.Fatalf("parts = %+v\nwant %+v", series.Parts, want)
+	}
+	if series.Publisher != "Acme Press" || series.Overview != "" {
+		t.Errorf("publisher %q, overview %q", series.Publisher, series.Overview)
 	}
 	// Another source's list is never replaced by GCD's.
 	other := &Series{IDs: map[string]string{ProviderGCD: "7"}, Parts: []Part{{Kind: PartIssue, Number: "9"}}}

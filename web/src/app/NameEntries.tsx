@@ -145,7 +145,7 @@ function BlockedNames({ search, changed, adding, added }: NamesProps) {
         render={(entry) => (
           <div className="flex flex-wrap items-center gap-2 px-3 py-2">
             <div className="min-w-0 flex-1">
-              <p className={`break-words font-mono text-sm ${entry.off || entry.allow ? "text-ink-muted line-through" : ""}`}>{valueLabel(entry.match, entry.value)}</p>
+              <p className={`break-words font-mono text-sm ${entry.off || entry.allow ? "text-ink-muted line-through" : ""}`}>{entry.match === "pattern" && entry.name ? `${entry.name} (${entry.value})` : valueLabel(entry.match, entry.value)}</p>
               <p className="text-xs text-ink-muted">
                 {[tOr(`lists.block.category.${entry.category}`, entry.category), tOr(`lists.block.match.${entry.match}`, entry.match), entry.types.map(typeName).join(", "), entry.lists.join(", "), entry.note].filter(Boolean).join(" · ")}
               </p>

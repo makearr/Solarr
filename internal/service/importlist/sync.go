@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/makearr/Solarr/internal/db/library"
@@ -22,6 +23,10 @@ const (
 	runResolutions     = 100
 	// maxEntryFailures is how many lookups in a row may fail before the source counts as down.
 	maxEntryFailures = 5
+	// limitsAtOnce is how many titles' facts are read side by side; each source keeps its own pace.
+	limitsAtOnce = 6
+	// previewLimitTime stays below the minute the server gives an answer.
+	previewLimitTime = 40 * time.Second
 	runAdds          = 50
 	// unresolvedRetry is how long an entry no source knew waits before it is looked up again.
 	unresolvedRetry = 7 * 24 * time.Hour
@@ -259,7 +264,8 @@ func (s Service) judge(ctx context.Context, aimed target, bound int, preview boo
 	filters := filterTokens(aimed.list.Exclusions)
 	mediaType := aimed.category.MediaType
 	judged := make([]Judged, 0, len(entries))
-	resolutions, failures, undescribed := 0, 0, 0
+	resolutions, failures := 0, 0
+	var unlimited []int
 	seen := map[media.ProviderID]bool{}
 	for _, entry := range entries {
 		key := entry.Key()
@@ -306,26 +312,72 @@ func (s Service) judge(ctx context.Context, aimed target, bound int, preview boo
 					if verdict.Verdict != VerdictAdd || !aimed.limits.Any() {
 						break
 					}
-					err := s.limit(ctx, aimed, &verdict)
-					switch {
-					case err != nil && (ctx.Err() != nil || stopsList(err)):
-						return judged, err
-					case err != nil:
-						// Nothing is added unjudged: the entry waits for a run that can describe it.
-						verdict.Verdict, verdict.Reason = VerdictUnchecked, err.Error()
-						undescribed++
-						if undescribed == maxEntryFailures {
-							return judged, fmt.Errorf("%w: %d descriptions in a row failed, the last with: %w", ErrSourceUnavailable, undescribed, err)
-						}
-					default:
-						undescribed = 0
-					}
+					// Nothing is added unjudged: until its facts are read the entry waits.
+					verdict.Verdict = VerdictUnchecked
+					unlimited = append(unlimited, len(judged))
 				}
 			}
 		}
 		judged = append(judged, verdict)
 	}
-	return judged, nil
+	return judged, s.limitEach(ctx, aimed, judged, unlimited, preview)
+}
+
+// limitEach judges the entries at the indexes by the list's limits, several at a time: one title's facts take seconds.
+// A preview leaves what it did not get to unchecked, as an answer that takes longer is never received.
+func (s Service) limitEach(ctx context.Context, aimed target, judged []Judged, indexes []int, preview bool) error {
+	if len(indexes) == 0 {
+		return nil
+	}
+	asking, cancel := context.WithCancel(ctx)
+	if preview {
+		asking, cancel = context.WithTimeout(ctx, previewLimitTime)
+	}
+	defer cancel()
+	next := make(chan int)
+	var group sync.WaitGroup
+	var mu sync.Mutex
+	var stopped error
+	failures := 0
+	for range min(limitsAtOnce, len(indexes)) {
+		group.Go(func() {
+			for index := range next {
+				entry := judged[index]
+				err := s.limit(asking, aimed, &entry)
+				mu.Lock()
+				switch {
+				case asking.Err() != nil:
+				case err == nil:
+					judged[index], failures = entry, 0
+				default:
+					judged[index].Reason = err.Error()
+					failures++
+					if stopsList(err) {
+						stopped = err
+						cancel()
+					} else if failures == maxEntryFailures {
+						stopped = fmt.Errorf("%w: %d descriptions in a row failed, the last with: %w", ErrSourceUnavailable, failures, err)
+						cancel()
+					}
+				}
+				mu.Unlock()
+			}
+		})
+	}
+feed:
+	for _, index := range indexes {
+		select {
+		case next <- index:
+		case <-asking.Done():
+			break feed
+		}
+	}
+	close(next)
+	group.Wait()
+	if stopped != nil {
+		return stopped
+	}
+	return ctx.Err()
 }
 
 // limit describes an entry about to be added and holds it back where the list's limits say so.
@@ -333,6 +385,7 @@ func (s Service) limit(ctx context.Context, aimed target, verdict *Judged) error
 	key := media.Key(aimed.category.MediaType)
 	describing, ok := media.Capability[media.Describing](s.Media, key)
 	if !ok {
+		verdict.Verdict = VerdictAdd
 		return nil
 	}
 	request := media.DescribeRequest{CategoryID: aimed.category.ID, Provider: verdict.Match.Provider, ExternalID: verdict.Match.ExternalID}
@@ -350,6 +403,7 @@ func (s Service) limit(ctx context.Context, aimed target, verdict *Judged) error
 	if rating, ok := media.Capability[media.Rating](s.Media, key); ok {
 		ageOf = rating.RatingAge
 	}
+	verdict.Verdict = VerdictAdd
 	verdict.Held, verdict.Unknown = aimed.limits.judge(preview, ageOf)
 	if len(verdict.Held) > 0 {
 		verdict.Verdict = VerdictLimited

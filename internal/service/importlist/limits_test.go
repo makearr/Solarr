@@ -3,8 +3,11 @@ package importlist_test
 import (
 	"context"
 	"reflect"
+	"slices"
 	"strconv"
+	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/makearr/Solarr/internal/db/settings"
@@ -18,10 +21,21 @@ type described struct {
 	previews map[string]media.WorkPreview
 	fail     map[string]error
 	asked    *[]string
+	mu       *sync.Mutex
+	// takes is how long a title's facts take to read.
+	takes *time.Duration
 }
 
-func (d described) DescribeWork(_ context.Context, request media.DescribeRequest) (media.WorkPreview, error) {
+func (d described) DescribeWork(ctx context.Context, request media.DescribeRequest) (media.WorkPreview, error) {
+	select {
+	case <-time.After(*d.takes):
+	case <-ctx.Done():
+		return media.WorkPreview{}, ctx.Err()
+	}
+	d.mu.Lock()
+	defer d.mu.Unlock()
 	*d.asked = append(*d.asked, request.ExternalID)
+	slices.Sort(*d.asked)
 	return d.previews[request.ExternalID], d.fail[request.ExternalID]
 }
 
@@ -44,7 +58,7 @@ func limited(t *testing.T, options string) (*syncFixture, described) {
 	t.Helper()
 	f := newSyncFixture(t, show(1, "Passes"), show(2, "Fails all"), show(3, "States nothing"), show(4, "Too short"), show(7, "renamed"))
 	f.held[media.ProviderID{Provider: "tvdb", ExternalID: "77"}] = 77
-	module := described{listType: *f.module, asked: new([]string), fail: map[string]error{}, previews: map[string]media.WorkPreview{
+	module := described{listType: *f.module, asked: new([]string), mu: new(sync.Mutex), takes: new(time.Duration), fail: map[string]error{}, previews: map[string]media.WorkPreview{
 		"1": film(6, 100, "60", "12", "eng"),
 		"2": film(5.9, 99, "61", "16", "fr"),
 		"3": {},
@@ -98,6 +112,26 @@ func TestLimitsHoldBackWhatBreaksThemAndPassWhatStatesNothing(t *testing.T) {
 	}
 	if got := limitRows(judged); !reflect.DeepEqual(got, want) {
 		t.Errorf("preview =\n%+v\nwant\n%+v", got, want)
+	}
+}
+
+func TestAPreviewReadsFactsSideBySideAndAnswersInTime(t *testing.T) {
+	for takes, want := range map[time.Duration]struct {
+		elapsed time.Duration
+		first   importlist.Verdict
+	}{30 * time.Second: {30 * time.Second, importlist.VerdictAdd}, time.Hour: {40 * time.Second, importlist.VerdictUnchecked}} {
+		synctest.Test(t, func(t *testing.T) {
+			f, module := limited(t, allLimits)
+			*module.takes = takes
+			started := time.Now()
+			judged, err := f.service.Preview(t.Context(), 1)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := time.Since(started); got != want.elapsed || judged[0].Verdict != want.first {
+				t.Errorf("facts taking %s: %s after %s, want %s after %s", takes, judged[0].Verdict, got, want.first, want.elapsed)
+			}
+		})
 	}
 }
 
