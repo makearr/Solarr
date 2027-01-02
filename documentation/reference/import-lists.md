@@ -64,6 +64,20 @@ default), quality profile (empty for the library's), `root_folder_id` (a root at
 `library.db` (migration 0099): `import_list_entry` and `import_list_state`, keyed by the list's id without a foreign
 key, as every settings id is.
 
+## Limits
+
+A list of a film, series, book, comic or adult library can also say what it does not add: fewest votes, lowest rating
+(0 to 10), shortest and longest runtime, highest age rating (film and series) and original languages. An empty field
+limits nothing.
+
+The facts come from describing each title the list is about to add, as the add dialog does, which costs one lookup per
+title. The rating and votes are those of the provider with the most votes; a series' runtime is an episode's. A fact the
+sources do not state lets the title pass, and the preview names the limits it could not check. A title whose description
+fails is not added and is tried again on the next run.
+
+A held back title is looked at again after seven days, or as soon as the changed list is previewed. Limits are part of
+the list's settings, so changing one asks for a new preview before the list is enabled.
+
 ## The sync
 
 The task `import_lists` ("Add what import lists name", ADR-59) enqueues `importlist.sync` hourly; the sweep runs each

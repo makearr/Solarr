@@ -5,7 +5,7 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import { api, ok } from "@/api/client";
 import type { components } from "@/api/schema";
 import { t } from "@/lib/i18n";
-import { keepsEnabled as staysEnabled, sameOptions, toggleChoice, VERDICT_ORDER } from "@/lib/importLists";
+import { keepsEnabled as staysEnabled, keptOptions, limitKey, limitNote, sameOptions, toggleChoice, VERDICT_ORDER } from "@/lib/importLists";
 import { useQualityProfiles, useRootFolders } from "@/lib/resources";
 import { Button } from "@/ui/Button";
 import { Dialog } from "@/ui/Dialog";
@@ -65,11 +65,7 @@ export function ImportListForm({
   const save = useMutation({
     meta: { handlesErrors: true },
     mutationFn: async () => {
-      const kept: Record<string, string> = {};
-      for (const field of kind?.fields ?? []) {
-        const value = options[field.key]?.trim();
-        if (value) kept[field.key] = value;
-      }
+      const kept = keptOptions(options, (kind?.fields ?? []).map((field) => field.key), types.limits);
       const body: ImportListWrite = {
         name: name.trim(), type, options: kept, cadence_hours: cadence, monitor, monitor_option: monitorOption,
         root_folder_id: rootFolderId || undefined, search_on_add: searchOnAdd, quality_profile_id: profileId || undefined, exclusions, enabled: keepsEnabled,
@@ -189,6 +185,27 @@ export function ImportListForm({
           <textarea className={inputStyle} rows={2} value={exclusions} onChange={(event) => setExclusions(event.target.value)} />
           <span>{t("importLists.form.exclusionsHelp")}</span>
         </label>
+        {types.limits.length > 0 && (
+          <fieldset className="grid grid-cols-1 gap-3 md:col-span-2 md:grid-cols-2">
+            <legend className="mb-1 text-xs font-medium">{t("importLists.limits.title")}</legend>
+            <p className="text-xs text-ink-muted md:col-span-2">{t("importLists.limits.help")}</p>
+            {types.limits.map((name) => (
+              <label key={name} className={labelStyle}>
+                {t(`importLists.limit.${name}`)}
+                <input
+                  className={inputStyle}
+                  type={name === "languages" ? "text" : "number"}
+                  min={0}
+                  step={name === "min_rating" ? 0.1 : 1}
+                  value={options[limitKey(name)] ?? ""}
+                  placeholder={name === "languages" ? t("importLists.limits.languagesExample") : undefined}
+                  autoComplete="off"
+                  onChange={(event) => setOptions((previous) => ({ ...previous, [limitKey(name)]: event.target.value }))}
+                />
+              </label>
+            ))}
+          </fieldset>
+        )}
         {settingsChanged && list?.enabled && (
           <p className="text-xs text-warn md:col-span-2">{t("importLists.form.reviewAgain")}</p>
         )}
@@ -262,6 +279,7 @@ const VERDICT_STYLE: Record<Verdict, string> = {
   filtered: "border-border-subtle text-ink-muted",
   foreign: "border-border-subtle text-ink-muted",
   unresolved: "border-warn text-warn",
+  limited: "border-warn text-warn",
 };
 
 const ROW_HEIGHT = 36;
@@ -350,6 +368,12 @@ function PreviewRows({ entries }: { entries: PreviewEntry[] }) {
         {virtualizer.getVirtualItems().map((row) => {
           const entry = entries[row.index];
           if (!entry) return null;
+          const limits = limitNote(
+            entry,
+            (name, value) => t("importLists.limits.hit", { limit: t(`importLists.limit.${name}`), value }),
+            (names) => t("importLists.limits.unknown", { limits: names.map((name) => t(`importLists.limit.${name}`)).join(", ") }),
+          );
+          const why = limits || entry.reason;
           return (
             <div
               key={`${entry.provider}:${entry.external_id}`}
@@ -363,8 +387,8 @@ function PreviewRows({ entries }: { entries: PreviewEntry[] }) {
               <span className="hidden font-mono text-[0.6875rem] text-ink-muted md:inline">
                 {entry.match_provider ? `${entry.match_provider}:${entry.match_external_id}` : `${entry.provider}:${entry.external_id}`}
               </span>
-              {entry.reason && <span className="hidden max-w-[40%] truncate text-[0.6875rem] text-ink-muted md:inline">{entry.reason}</span>}
-              <span className={`shrink-0 rounded-full border px-1.5 py-px text-[0.6875rem] ${VERDICT_STYLE[entry.verdict]}`} title={entry.reason}>
+              {why && <span className="hidden max-w-[40%] truncate text-[0.6875rem] text-ink-muted md:inline" title={why}>{why}</span>}
+              <span className={`shrink-0 rounded-full border px-1.5 py-px text-[0.6875rem] ${VERDICT_STYLE[entry.verdict]}`} title={why}>
                 {t(`importLists.verdict.${entry.verdict}`)}
               </span>
             </div>

@@ -18350,6 +18350,8 @@ export interface components {
             enabled: boolean;
         };
         ImportListTypes: {
+            /** @description The limits a list of this library can set, stored among its options as limit_<name>. */
+            limits: components["schemas"]["ImportListLimitName"][];
             types: components["schemas"]["ImportListType"][];
             monitor_options: components["schemas"]["MediaChoice"][];
         };
@@ -18369,6 +18371,8 @@ export interface components {
             default: string;
             choices: components["schemas"]["MediaChoice"][];
         };
+        /** @enum {string} */
+        ImportListLimitName: "min_votes" | "min_rating" | "min_runtime" | "max_runtime" | "max_age" | "languages";
         ImportListPreview: {
             entries: components["schemas"]["ImportListPreviewEntry"][];
         };
@@ -18382,7 +18386,7 @@ export interface components {
              * @description What enabling would do: add it, or leave it (handled before, held, excluded, filtered by the list, not this type's, unknown, past the preview's bound on lookups).
              * @enum {string}
              */
-            verdict: "add" | "handled" | "held" | "excluded" | "filtered" | "foreign" | "unresolved" | "unchecked";
+            verdict: "add" | "handled" | "held" | "excluded" | "filtered" | "foreign" | "unresolved" | "unchecked" | "limited";
             /** @description The id the work is added by */
             match_provider?: string;
             match_external_id?: string;
@@ -18393,6 +18397,13 @@ export interface components {
             work_id?: number;
             /** @description Why the entry stayed unresolved when its lookup failed. */
             reason?: string;
+            /** @description The limits that hold a limited entry back, with its own value. */
+            held_back?: {
+                limit: components["schemas"]["ImportListLimitName"];
+                value: string;
+            }[];
+            /** @description Limits the entry states nothing to judge by, which let it pass. */
+            unknown?: components["schemas"]["ImportListLimitName"][];
         };
         /** @description A hard requirement, evaluated before any comparison (ADR-40 stage 1). */
         GateResult: {

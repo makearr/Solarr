@@ -165,7 +165,7 @@ func (s Service) syncEntries(ctx context.Context, listID int64) (int, error) {
 		return 0, ErrNotSupported
 	}
 	// A pass that stops half-way still records what it decided about the entries before the stop.
-	judged, judgeErr := s.judge(ctx, aimed, runResolutions)
+	judged, judgeErr := s.judge(ctx, aimed, runResolutions, false)
 	now := s.Clock.Now().Unix()
 	record := func(verdict Judged, outcome library.ListOutcome, workID int64) library.ImportListEntry {
 		key := verdict.Entry.Key()
@@ -180,6 +180,8 @@ func (s Service) syncEntries(ctx context.Context, listID int64) (int, error) {
 		switch verdict.Verdict {
 		case VerdictHeld:
 			kept = append(kept, record(verdict, library.ListHeld, verdict.WorkID))
+		case VerdictLimited:
+			kept = append(kept, record(verdict, library.ListLimited, 0))
 		case VerdictForeign:
 			kept = append(kept, record(verdict, library.ListForeign, 0))
 		case VerdictUnknown:

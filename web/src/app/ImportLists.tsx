@@ -12,6 +12,7 @@ import { useMediaType } from "@/lib/useMediaTypes";
 import { Button } from "@/ui/Button";
 import { ConfirmDialog } from "@/ui/ConfirmDialog";
 
+import { limitKey } from "@/lib/importLists";
 import { ImportListForm, ImportListPreview, writeOf } from "./ImportListDialogs";
 
 type ImportList = components["schemas"]["ImportList"];
@@ -176,6 +177,7 @@ function ListRow({
       const labels = value.split(",").map((key) => field.choices.find((choice) => choice.key === key)?.label ?? key);
       return `${field.label}: ${labels.join(", ")}`;
     })
+    .concat((types?.limits ?? []).map((name) => (list.options[limitKey(name)] ? `${t(`importLists.limit.${name}`)}: ${list.options[limitKey(name)]}` : "")))
     .filter(Boolean)
     .join(" · ");
 

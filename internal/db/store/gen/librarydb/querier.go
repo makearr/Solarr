@@ -429,6 +429,7 @@ type Querier interface {
 	DeleteIndexersOfTag(ctx context.Context, tagID int64) error
 	DeleteLearnedRule(ctx context.Context, id int64) (int64, error)
 	DeleteLibraryPath(ctx context.Context, id int64) error
+	DeleteLimitedImportListEntries(ctx context.Context, listID int64) error
 	DeleteListAlias(ctx context.Context, arg DeleteListAliasParams) (int64, error)
 	DeleteListAliasChunk(ctx context.Context, arg DeleteListAliasChunkParams) (int64, error)
 	DeleteMediaObject(ctx context.Context, id int64) error

@@ -23730,8 +23730,12 @@ components:
 
     ImportListTypes:
       type: object
-      required: [types, monitor_options]
+      required: [types, monitor_options, limits]
       properties:
+        limits:
+          type: array
+          description: The limits a list of this library can set, stored among its options as limit_<name>.
+          items: { $ref: "#/components/schemas/ImportListLimitName" }
         types:
           type: array
           items: { $ref: "#/components/schemas/ImportListType" }
@@ -23764,6 +23768,10 @@ components:
           type: array
           items: { $ref: "#/components/schemas/MediaChoice" }
 
+    ImportListLimitName:
+      type: string
+      enum: [min_votes, min_rating, min_runtime, max_runtime, max_age, languages]
+
     ImportListPreview:
       type: object
       required: [entries]
@@ -23783,7 +23791,7 @@ components:
         external_id: { type: string }
         verdict:
           type: string
-          enum: [add, handled, held, excluded, filtered, foreign, unresolved, unchecked]
+          enum: [add, handled, held, excluded, filtered, foreign, unresolved, unchecked, limited]
           description: >-
             What enabling would do: add it, or leave it (handled before, held,
             excluded, filtered by the list, not this type's, unknown, past the
@@ -23792,6 +23800,19 @@ components:
         match_external_id: { type: string }
         work_id: { type: integer, format: int64, description: The library's work, when held. }
         reason: { type: string, description: Why the entry stayed unresolved when its lookup failed. }
+        held_back:
+          type: array
+          description: The limits that hold a limited entry back, with its own value.
+          items:
+            type: object
+            required: [limit, value]
+            properties:
+              limit: { $ref: "#/components/schemas/ImportListLimitName" }
+              value: { type: string }
+        unknown:
+          type: array
+          description: Limits the entry states nothing to judge by, which let it pass.
+          items: { $ref: "#/components/schemas/ImportListLimitName" }
 
     GateResult:
       type: object

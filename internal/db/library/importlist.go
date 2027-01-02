@@ -20,6 +20,7 @@ const (
 	ListHeld       ListOutcome = "held"
 	ListForeign    ListOutcome = "foreign"
 	ListUnresolved ListOutcome = "unresolved"
+	ListLimited    ListOutcome = "limited"
 )
 
 // ImportListEntry is one entry an import list handled.
@@ -152,4 +153,15 @@ func (l ImportLists) ListIDs(ctx context.Context) ([]int64, error) {
 		return nil, fmt.Errorf("library: import list ids: %w", err)
 	}
 	return ids, nil
+}
+
+// ForgetLimited drops what a list's limits held back, for the entries to be judged again.
+func (l ImportLists) ForgetLimited(ctx context.Context, listID int64) error {
+	err := l.store.Write(ctx, store.PrioNormal, func(ctx context.Context, tx *sql.Tx) error {
+		return librarydb.New(tx).DeleteLimitedImportListEntries(ctx, listID)
+	})
+	if err != nil {
+		return fmt.Errorf("library: import list %d limited entries: %w", listID, err)
+	}
+	return nil
 }

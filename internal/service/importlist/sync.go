@@ -37,11 +37,13 @@ type Verdict string
 const (
 	VerdictAdd Verdict = "add"
 	// VerdictHandled is an entry the list added, found held or found foreign on an earlier run.
-	VerdictHandled   Verdict = "handled"
-	VerdictHeld      Verdict = "held"
-	VerdictExcluded  Verdict = "excluded"
-	VerdictFiltered  Verdict = "filtered"
-	VerdictForeign   Verdict = "foreign"
+	VerdictHandled  Verdict = "handled"
+	VerdictHeld     Verdict = "held"
+	VerdictExcluded Verdict = "excluded"
+	VerdictFiltered Verdict = "filtered"
+	VerdictForeign  Verdict = "foreign"
+	// VerdictLimited is an entry the list's own limits hold back.
+	VerdictLimited   Verdict = "limited"
 	VerdictUnknown   Verdict = "unresolved"
 	VerdictUnchecked Verdict = "unchecked"
 )
@@ -54,6 +56,9 @@ type Judged struct {
 	WorkID  int64
 	// Reason is why an entry stayed unresolved when its lookup failed, for the preview.
 	Reason string
+	// Held are the limits that hold the entry back, Unknown those it stated nothing to judge by.
+	Held    []LimitHit
+	Unknown []LimitName
 }
 
 // Lists are the import lists as settings keeps them.
@@ -69,6 +74,7 @@ type Records interface {
 	State(ctx context.Context, listID int64) (library.ImportListState, error)
 	RecordPreview(ctx context.Context, listID int64, at time.Time, previewed string) error
 	RecordRun(ctx context.Context, listID int64, at time.Time, added int, failure string) error
+	ForgetLimited(ctx context.Context, listID int64) error
 }
 
 // Exclusions are the works people removed and asked not to see again (library.Exclusions).
@@ -115,6 +121,7 @@ type target struct {
 	resolver media.ListResolving
 	kind     Kind
 	options  Options
+	limits   Limits
 }
 
 func (s Service) target(list settings.ImportList) (target, error) {
@@ -134,7 +141,9 @@ func (s Service) target(list settings.ImportList) (target, error) {
 	if err != nil {
 		return target{}, err
 	}
-	return target{list: list, category: category, resolver: resolver, kind: kind, options: options}, nil
+	// A stored limit that no longer reads limits nothing; Check refused it when it was saved.
+	own, limits, _ := splitLimits(options)
+	return target{list: list, category: category, resolver: resolver, kind: kind, options: own, limits: limits}, nil
 }
 
 // Previewed is what a preview of the list records, and what enabling it checks: its type and settings.
@@ -161,7 +170,14 @@ func (s Service) Check(categoryID int64, request settings.ImportListRequest) err
 	if err != nil {
 		return config.Problems{{Path: "options", Expectation: "settings by name"}}
 	}
-	problems := s.Catalogue.Validate(accepted, media.ListType(request.Type), options)
+	own, limits, problems := splitLimits(options)
+	problems = append(problems, s.Catalogue.Validate(accepted, media.ListType(request.Type), own)...)
+	usable := s.LimitsFor(media.Key(category.MediaType))
+	for _, name := range limits.names() {
+		if !slices.Contains(usable, name) {
+			problems = append(problems, config.Problem{Path: "options." + limitPrefix + string(name), Expectation: "no such limit in this library"})
+		}
+	}
 	if request.MonitorOption != "" {
 		module, _ := s.Media.Module(media.Key(category.MediaType))
 		if module == nil || !slices.ContainsFunc(module.Descriptor().MonitorOptions, func(choice media.Choice) bool {
@@ -171,6 +187,17 @@ func (s Service) Check(categoryID int64, request settings.ImportListRequest) err
 		}
 	}
 	return problems.OrNil()
+}
+
+// LimitsFor answers the limits a media type can judge: none unless it describes titles it lacks.
+func (s Service) LimitsFor(key media.Key) []LimitName {
+	if _, ok := media.Capability[media.Describing](s.Media, key); !ok {
+		return nil
+	}
+	if _, ok := media.Capability[media.Rating](s.Media, key); !ok {
+		return slices.DeleteFunc(slices.Clone(limitNames), func(name LimitName) bool { return name == LimitMaxAge })
+	}
+	return slices.Clone(limitNames)
 }
 
 // IsPreviewed reports whether the list's current type and settings are what its last preview read.
@@ -192,7 +219,17 @@ func (s Service) Preview(ctx context.Context, listID int64) ([]Judged, error) {
 	if err != nil {
 		return nil, err
 	}
-	judged, err := s.judge(ctx, aimed, previewResolutions)
+	state, err := s.Records.State(ctx, list.ID)
+	if err != nil {
+		return nil, err
+	}
+	// Changed settings may admit what the old limits held back.
+	if state.PreviewedOptions != Previewed(list) {
+		if err := s.Records.ForgetLimited(ctx, list.ID); err != nil {
+			return nil, err
+		}
+	}
+	judged, err := s.judge(ctx, aimed, previewResolutions, true)
 	if err != nil {
 		return nil, err
 	}
@@ -205,12 +242,13 @@ func (s Service) Preview(ctx context.Context, listID int64) ([]Judged, error) {
 // judge reads the list and decides every entry, looking up at most bound entries by name. An entry whose lookup fails
 // is left unresolved; a failure that says the whole source is down, or five in a row, stops the pass, which answers the
 // verdicts made so far with the error.
-func (s Service) judge(ctx context.Context, aimed target, bound int) ([]Judged, error) {
+func (s Service) judge(ctx context.Context, aimed target, bound int, preview bool) ([]Judged, error) {
 	entries, err := aimed.kind.Source.Entries(ctx, aimed.options)
 	if err != nil {
 		return nil, err
 	}
-	handled, err := s.handled(ctx, aimed.list.ID)
+	// A preview shows what the limits hold back now; a run leaves it be until it is due again.
+	handled, err := s.handled(ctx, aimed.list.ID, preview)
 	if err != nil {
 		return nil, err
 	}
@@ -221,7 +259,7 @@ func (s Service) judge(ctx context.Context, aimed target, bound int) ([]Judged, 
 	filters := filterTokens(aimed.list.Exclusions)
 	mediaType := aimed.category.MediaType
 	judged := make([]Judged, 0, len(entries))
-	resolutions, failures := 0, 0
+	resolutions, failures, undescribed := 0, 0, 0
 	seen := map[media.ProviderID]bool{}
 	for _, entry := range entries {
 		key := entry.Key()
@@ -265,12 +303,58 @@ func (s Service) judge(ctx context.Context, aimed target, bound int) ([]Judged, 
 					if err := s.decide(ctx, &verdict, match, excluded, filters, mediaType); err != nil {
 						return judged, err
 					}
+					if verdict.Verdict != VerdictAdd || !aimed.limits.Any() {
+						break
+					}
+					err := s.limit(ctx, aimed, &verdict)
+					switch {
+					case err != nil && (ctx.Err() != nil || stopsList(err)):
+						return judged, err
+					case err != nil:
+						// Nothing is added unjudged: the entry waits for a run that can describe it.
+						verdict.Verdict, verdict.Reason = VerdictUnchecked, err.Error()
+						undescribed++
+						if undescribed == maxEntryFailures {
+							return judged, fmt.Errorf("%w: %d descriptions in a row failed, the last with: %w", ErrSourceUnavailable, undescribed, err)
+						}
+					default:
+						undescribed = 0
+					}
 				}
 			}
 		}
 		judged = append(judged, verdict)
 	}
 	return judged, nil
+}
+
+// limit describes an entry about to be added and holds it back where the list's limits say so.
+func (s Service) limit(ctx context.Context, aimed target, verdict *Judged) error {
+	key := media.Key(aimed.category.MediaType)
+	describing, ok := media.Capability[media.Describing](s.Media, key)
+	if !ok {
+		return nil
+	}
+	request := media.DescribeRequest{CategoryID: aimed.category.ID, Provider: verdict.Match.Provider, ExternalID: verdict.Match.ExternalID}
+	if module, ok := s.Media.Module(key); ok {
+		if kinds := module.Descriptor().AddKinds; len(kinds) > 0 {
+			request.Kind = kinds[0].Key
+		}
+	}
+	preview, err := describing.DescribeWork(ctx, request)
+	// A type that cannot describe this id states nothing, which lets the title pass.
+	if err != nil && !errors.Is(err, media.ErrInvalidAdd) && !errors.Is(err, media.ErrNotWired) {
+		return err
+	}
+	var ageOf func(string) (int64, bool)
+	if rating, ok := media.Capability[media.Rating](s.Media, key); ok {
+		ageOf = rating.RatingAge
+	}
+	verdict.Held, verdict.Unknown = aimed.limits.judge(preview, ageOf)
+	if len(verdict.Held) > 0 {
+		verdict.Verdict = VerdictLimited
+	}
+	return nil
 }
 
 // stopsList says a lookup error is about the whole source, not the one entry.
@@ -308,7 +392,7 @@ func (s Service) decide(ctx context.Context, verdict *Judged, match media.ListMa
 }
 
 // handled answers the entries the list need not look at again: added, held or foreign, and unknown until retried.
-func (s Service) handled(ctx context.Context, listID int64) (map[media.ProviderID]bool, error) {
+func (s Service) handled(ctx context.Context, listID int64, preview bool) (map[media.ProviderID]bool, error) {
 	entries, err := s.Records.Entries(ctx, listID)
 	if err != nil {
 		return nil, err
@@ -316,7 +400,8 @@ func (s Service) handled(ctx context.Context, listID int64) (map[media.ProviderI
 	retryBefore := s.Clock.Now().Add(-unresolvedRetry).Unix()
 	handled := make(map[media.ProviderID]bool, len(entries))
 	for _, entry := range entries {
-		if entry.Outcome == library.ListUnresolved && entry.SeenAt < retryBefore {
+		retried := entry.Outcome == library.ListUnresolved || entry.Outcome == library.ListLimited
+		if retried && entry.SeenAt < retryBefore || preview && entry.Outcome == library.ListLimited {
 			continue
 		}
 		handled[media.ProviderID{Provider: entry.Provider, ExternalID: entry.ExternalID}] = true
