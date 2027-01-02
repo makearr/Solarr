@@ -40,6 +40,20 @@ func TestTheShippedListCanOnlyBeTurnedOnOrOff(t *testing.T) {
 	}
 }
 
+// The group list would refuse much of what people download today, so it waits to be turned on.
+func TestOnlyTheShippedGroupListStartsOff(t *testing.T) {
+	cache, _ := newCache(t)
+	all, err := cache.NameLists(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, list := range all {
+		if groups := list.Location == "groups"; list.Enabled == groups {
+			t.Errorf("%s (%s) enabled = %v", list.Name, list.Purpose, list.Enabled)
+		}
+	}
+}
+
 func TestOwnBlockEntriesJudgeAtOnce(t *testing.T) {
 	cache, _ := newCache(t)
 	all, err := cache.NameLists(t.Context())

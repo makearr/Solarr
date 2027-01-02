@@ -25,8 +25,8 @@ Two lists are built into the program, each with its own switch: **Solarr**, and 
 | karaoke, tributes, "instrumental version" | music |
 
 **Solarr: low-quality groups** holds the release groups that [TRaSH Guides](https://trash-guides.info) rates low or
-mislabelled, for films and series. It is on, and common small encodes such as YTS are refused while it is: turn it off,
-or add `group` or one group's name under a quality profile's **Also accept**. Neither can be edited or removed. With both off, and no list of your own,
+mislabelled, for films and series. It is off until you turn it on; then common small encodes such as YTS are refused too, unless
+a quality profile has `group` or that group's name under **Also accept**. Neither list can be edited or removed. With both off, and no list of your own,
 nothing is refused by name: camera recordings and screeners are downloaded like any other release.
 Each row of `internal/service/namelist/default_blocks.csv` names its source and licence (see `ATTRIBUTION.md`).
 
