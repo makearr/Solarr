@@ -26,6 +26,8 @@ type order struct {
 	holders map[place]int64
 	// claimed are the names some item of the job moves a file to.
 	claimed map[place]bool
+	// stuck are the names an item that failed to move still holds.
+	stuck map[place]bool
 }
 
 func (j *Job) orderOf(ctx context.Context, jobID int64) (*order, error) {
@@ -33,10 +35,13 @@ func (j *Job) orderOf(ctx context.Context, jobID int64) (*order, error) {
 	if err != nil {
 		return nil, fmt.Errorf("moverjob: list items of job %d: %w", jobID, err)
 	}
-	o := &order{items: make(map[int64]library.Item, len(items)), holders: map[place]int64{}, claimed: map[place]bool{}}
+	o := &order{items: make(map[int64]library.Item, len(items)), holders: map[place]int64{}, claimed: map[place]bool{}, stuck: map[place]bool{}}
 	for _, item := range items {
 		o.items[item.MediaObjectID] = item
 		o.claimed[place{item.DestRootID, item.DestRelPath}] = true
+		if item.State == library.MoveItemFailed && !item.KeepSource {
+			o.stuck[source(item)] = true
+		}
 		if item.KeepSource || item.SourceRelPath == "" || item.State == library.MoveItemDone || item.State == library.MoveItemFailed {
 			continue
 		}

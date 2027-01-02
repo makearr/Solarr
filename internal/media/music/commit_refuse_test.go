@@ -211,7 +211,7 @@ func (u *upgradeEnv) ownedFiles() []string {
 }
 
 func upgradeName(rel string) string {
-	return strings.TrimSuffix(rel, path.Ext(rel)) + " [upgrade]" + path.Ext(rel)
+	return strings.TrimSuffix(rel, path.Ext(rel)) + " (1)" + path.Ext(rel)
 }
 
 func notAnUpgrade() model.Rejection {
@@ -360,7 +360,7 @@ func TestCommitMatchedUnit_AFailurePartWayLeavesTheHeldAlbumAsItWas(t *testing.T
 		if err := env.fsys.MkdirAll(blocked, 0o755); err != nil {
 			t.Fatalf("MkdirAll: %v", err)
 		}
-		blocked = path.Join(commitDestRoot, strings.Replace(upgradeName(env.owned[2]), "[upgrade]", "[upgrade "+strconv.Itoa(n+1)+"]", 1))
+		blocked = path.Join(commitDestRoot, strings.Replace(upgradeName(env.owned[2]), "(1)", "("+strconv.Itoa(n+1)+")", 1))
 	}
 	_, err := env.commit(t, "broken", []arrival{{track: 1, codec: "mp3", kbps: 320}, {track: 2, codec: "mp3", kbps: 320}})
 	if err == nil {

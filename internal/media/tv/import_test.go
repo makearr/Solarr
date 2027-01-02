@@ -179,7 +179,7 @@ func TestImportPlacesAFolderOfEpisodesUnderTheSeriesAndCoversThem(t *testing.T) 
 		t.Fatalf("an upgrade places its files beside the owned ones: %+v, %v", replaced.Decisions[0], err)
 	}
 	for _, want := range []string{
-		"/library/Example Show/Season 1/Example Show - S01E01 - Episode [upgrade].mkv",
+		"/library/Example Show/Season 1/Example Show - S01E01 - Episode (1).mkv",
 		"/library/Example Show/Season 1/Example Show - S01E01 - Episode.mkv",
 	} {
 		if _, err := fsys.Stat(want); err != nil {
@@ -798,7 +798,7 @@ func TestCommitHeldKeepsBothFilesOfOneEpisode(t *testing.T) {
 	if err != nil || len(placement.MediaObjectIDs) != 2 {
 		t.Fatalf("placement = %+v, %v; want both files placed", placement, err)
 	}
-	for _, name := range []string{"Example Show - S01E02 - Episode.mkv", "Example Show - S01E02 - Episode [upgrade].mkv"} {
+	for _, name := range []string{"Example Show - S01E02 - Episode.mkv", "Example Show - S01E02 - Episode (1).mkv"} {
 		if _, err := fixture.fsys.Stat("/library/Example Show/Season 1/" + name); err != nil {
 			t.Errorf("%s: %v", name, err)
 		}
@@ -881,5 +881,44 @@ func TestImportNamesTheEpisodesItLeftInTheSource(t *testing.T) {
 	want := []library.LeftFile{{RelPath: "Example.Show.S01/Example.Show.S01E77.720p.mkv", Reason: "not_listed"}}
 	if got := result.Placements[0].Left; !slices.Equal(got, want) {
 		t.Errorf("left = %+v, want %+v", got, want)
+	}
+}
+
+// A file the library does not know holds the episode's name: the arriving one is numbered beside it, never refused or placed over.
+func TestImportNumbersAnEpisodeWhoseNameAnUnknownFileHolds(t *testing.T) {
+	service, opened := newService(t, searchSkyhook{series: fixtureSkyhook()}, fakeTVmaze{err: tvmaze.ErrNotFound})
+	fake := clock.NewFakeAtEpoch()
+	fake.Set(addNow)
+	fsys := fsx.NewMem(fake)
+	const held = "/library/Example Show/Season 1/Example Show - S01E01 - Episode.mkv"
+	rel := "Example.Show.S01E01.1080p.WEB-DL.DDP5.1.H.264-GRP/Example.Show.S01E01.1080p.WEB-DL.DDP5.1.H.264-GRP.mkv"
+	for abs, content := range map[string]string{path.Join("/downloads", rel): "the arriving episode", held: "something else"} {
+		if err := fsys.MkdirAll(path.Dir(abs), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		file, err := fsys.Create(abs)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, _ = file.Write([]byte(content))
+		_ = file.Close()
+	}
+	reader, free := library.NewSeriesReader(opened), int64(1<<40)
+	importer := tv.NewImporter(tv.ImporterConfig{
+		FS: fsys, Roots: oneRoot{settings.RootFolder{ID: 9, Path: "/library", Online: true, Writable: true, FreeBytes: &free, TotalBytes: &free}},
+		Affinity: memoryAffinity{}, Physical: library.NewPhysical(opened), Series: service.Series, Reader: reader,
+		Identity: library.NewIdentity(opened), Desired: library.NewDesired(opened), Acquisitions: noAcquisition{},
+		Resolver:   tv.Resolver{Service: service, Reader: reader, Clock: fake, DefaultProfileID: 1, Categories: categories{}},
+		Categories: categories{}, Clock: fake,
+	})
+	unit := inspect.Unit{Directory: path.Dir(rel), Media: []inspect.File{{RelPath: rel, SizeBytes: 20, Class: inspect.ClassMedia}}}
+	result, err := importer.ImportBatch(t.Context(), batch.Request{SessionID: 1, CategoryID: 3, SourcePath: "/downloads", Units: []inspect.Unit{unit}, UnitIDs: []int64{1}})
+	if err != nil || result.Placements[0] == nil {
+		t.Fatalf("ImportBatch = %+v, %v, want it placed", result.Decisions, err)
+	}
+	for _, want := range []string{held, "/library/Example Show/Season 1/Example Show - S01E01 - Episode (1).mkv"} {
+		if _, err := fsys.Stat(want); err != nil {
+			t.Errorf("%s: %v", want, err)
+		}
 	}
 }

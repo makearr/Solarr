@@ -2115,6 +2115,8 @@ type Querier interface {
 	SetMediaObjectKind(ctx context.Context, arg SetMediaObjectKindParams) error
 	// What the probe read of one file, replacing an earlier probe.
 	SetMediaProbe(ctx context.Context, arg SetMediaProbeParams) error
+	SetMoveItemCompanionDestination(ctx context.Context, arg SetMoveItemCompanionDestinationParams) error
+	SetMoveItemDestination(ctx context.Context, arg SetMoveItemDestinationParams) error
 	SetMoveItemState(ctx context.Context, arg SetMoveItemStateParams) error
 	SetMoveJobLibraryChange(ctx context.Context, arg SetMoveJobLibraryChangeParams) error
 	SetMoveJobRunning(ctx context.Context, id int64) error

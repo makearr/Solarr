@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"maps"
+	"path"
 	"slices"
 
 	"github.com/makearr/Solarr/internal/db/library"
@@ -140,6 +141,9 @@ func (e Engine) startFiles(
 		}
 	}
 
+	if root, ok := e.Roots.RootFolder(rootFolderID); ok {
+		e.keepNumbered(root.Path, proposals)
+	}
 	if !slices.ContainsFunc(proposals, proposal.changed) {
 		return mover.MovePlan{Reason: mover.ReasonRename, Refused: shared}, 0, nil, nil
 	}
@@ -158,6 +162,19 @@ func (e Engine) startFiles(
 	}
 	plan.Refused = append(plan.Refused, shared...)
 	return plan, jobID, warnings, nil
+}
+
+// keepNumbered leaves a file at its numbered name while another file holds the name itself, or each rename would count it up.
+func (e Engine) keepNumbered(rootPath string, proposals []proposal) {
+	for index := range proposals {
+		one := &proposals[index]
+		if one.crossRoot || !mover.IsNumbered(one.file.RelPath, one.named.RelPath) {
+			continue
+		}
+		if _, err := e.FS.Lstat(path.Join(rootPath, one.named.RelPath)); err == nil {
+			one.named.RelPath = one.file.RelPath
+		}
+	}
 }
 
 // proposal is one named file: where it is and where its naming puts it; crossRoot when it goes to another root.

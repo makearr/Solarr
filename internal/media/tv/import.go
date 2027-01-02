@@ -755,6 +755,8 @@ func (i Importer) placeUnit(ctx context.Context, request batch.Request, unit ins
 		// Two files of one episode are both kept, as a scan keeps them; the second must not fail the whole unit.
 		if file.replacing || slices.ContainsFunc(placed, func(one placedEpisode) bool { return strings.EqualFold(one.Rel, destRel) }) {
 			destRel = i.placer.FreeName(destRoot.Path, destRel)
+		} else if destRel, err = i.placer.Destination(ctx, destRoot.Path, destRel, sourceAbs, file.media.SizeBytes); err != nil {
+			return undo(err)
 		}
 		destAbs := path.Join(destRoot.Path, destRel)
 		method, err := mover.PlaceOneOnDisk(ctx, i.config.FS, sourceAbs, destAbs, file.media.SizeBytes, methods)

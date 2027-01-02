@@ -347,6 +347,8 @@ func (c Committer) CommitMatchedUnit(
 		if judged.replacing[media.RelPath] || slices.Contains(destRelPaths[:index], destRelPath) {
 			// An upgrade lands beside the file it replaces; the cutoff check after the import recycles the loser.
 			destRelPath = c.placer.FreeName(destRoot.Path, destRelPath)
+		} else if destRelPath, err = c.placer.Destination(ctx, destRoot.Path, destRelPath, path.Join(sourceRoot, media.RelPath), media.SizeBytes); err != nil {
+			return undo(fmt.Errorf("music: commit unit %q: %w", unit.Directory, err))
 		}
 
 		sourceAbs := path.Join(sourceRoot, media.RelPath)

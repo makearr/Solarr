@@ -81,6 +81,8 @@ func (c Committer) CommitVideoUnit(
 		}
 		if judged.replacing[index] {
 			destRelPath = c.placer.FreeName(destRoot.Path, destRelPath)
+		} else if destRelPath, err = c.placer.Destination(ctx, destRoot.Path, destRelPath, path.Join(sourceRoot, media.RelPath), media.SizeBytes); err != nil {
+			return undo(fmt.Errorf("music: commit video unit %q: %w", unit.Directory, err))
 		}
 		sourceAbs, destAbs := path.Join(sourceRoot, media.RelPath), path.Join(destRoot.Path, destRelPath)
 		method, err := mover.PlaceOneOnDisk(ctx, c.fsys, sourceAbs, destAbs, media.SizeBytes, methods)

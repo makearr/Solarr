@@ -490,6 +490,42 @@ func (q *Queries) ResumeMoveJob(ctx context.Context, id int64) (int64, error) {
 	return result.RowsAffected()
 }
 
+const setMoveItemCompanionDestination = `-- name: SetMoveItemCompanionDestination :exec
+UPDATE move_item_companion SET dest_rel_path = ? WHERE move_job_id = ? AND media_object_id = ? AND source_rel_path = ?
+`
+
+type SetMoveItemCompanionDestinationParams struct {
+	DestRelPath   string
+	MoveJobID     int64
+	MediaObjectID int64
+	SourceRelPath string
+}
+
+func (q *Queries) SetMoveItemCompanionDestination(ctx context.Context, arg SetMoveItemCompanionDestinationParams) error {
+	_, err := q.db.ExecContext(ctx, setMoveItemCompanionDestination,
+		arg.DestRelPath,
+		arg.MoveJobID,
+		arg.MediaObjectID,
+		arg.SourceRelPath,
+	)
+	return err
+}
+
+const setMoveItemDestination = `-- name: SetMoveItemDestination :exec
+UPDATE move_item SET dest_rel_path = ? WHERE move_job_id = ? AND media_object_id = ?
+`
+
+type SetMoveItemDestinationParams struct {
+	DestRelPath   string
+	MoveJobID     int64
+	MediaObjectID int64
+}
+
+func (q *Queries) SetMoveItemDestination(ctx context.Context, arg SetMoveItemDestinationParams) error {
+	_, err := q.db.ExecContext(ctx, setMoveItemDestination, arg.DestRelPath, arg.MoveJobID, arg.MediaObjectID)
+	return err
+}
+
 const setMoveItemState = `-- name: SetMoveItemState :exec
 UPDATE move_item SET state = ?1, error = ?2
 WHERE move_job_id = ?3 AND media_object_id = ?4

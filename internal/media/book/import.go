@@ -252,6 +252,8 @@ func (p placing) Place(ctx context.Context, request batch.Request, unit inspect.
 		}
 		if upgrade || slices.ContainsFunc(placed, func(done placer.Placed) bool { return done.Rel == destRel }) {
 			destRel = p.config.Placer.FreeName(destRoot.Path, destRel)
+		} else if destRel, err = p.config.Placer.Destination(ctx, destRoot.Path, destRel, path.Join(request.SourcePath, file.RelPath), file.SizeBytes); err != nil {
+			return undo(err)
 		}
 		sourceAbs, destAbs := path.Join(request.SourcePath, file.RelPath), path.Join(destRoot.Path, destRel)
 		method, err := mover.PlaceOneOnDisk(ctx, p.config.FS, sourceAbs, destAbs, file.SizeBytes, methods)

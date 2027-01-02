@@ -113,7 +113,7 @@ func TestImportJudgesACopyByItsPictureOnlyForTheEpisodeItIsNamedAs(t *testing.T)
 	if replacing.Placements[0] == nil {
 		t.Fatalf("a copy of a file below its cutoff is placed beside it: %+v", replacing.Decisions[0])
 	}
-	if _, err := fsys.Stat("/library/Example Show/Season 1/Example Show - S01E01 - Episode [upgrade].mkv"); err != nil {
+	if _, err := fsys.Stat("/library/Example Show/Season 1/Example Show - S01E01 - Episode (1).mkv"); err != nil {
 		t.Errorf("the copy was filed beside the episode it is: %v", err)
 	}
 

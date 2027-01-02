@@ -184,6 +184,28 @@ func (m MoveJobs) Companions(ctx context.Context, jobID, mediaObjectID int64) ([
 	return companions, nil
 }
 
+// SetItemDestination records the name an item's file and its companions take instead of the planned one.
+func (m MoveJobs) SetItemDestination(ctx context.Context, jobID, mediaObjectID int64, relPath string, companions []MoveCompanion) error {
+	err := m.store.Write(ctx, store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
+		queries := librarydb.New(tx)
+		if err := queries.SetMoveItemDestination(ctx, librarydb.SetMoveItemDestinationParams{DestRelPath: relPath, MoveJobID: jobID, MediaObjectID: mediaObjectID}); err != nil {
+			return err
+		}
+		for _, companion := range companions {
+			if err := queries.SetMoveItemCompanionDestination(ctx, librarydb.SetMoveItemCompanionDestinationParams{
+				DestRelPath: companion.DestRelPath, MoveJobID: jobID, MediaObjectID: mediaObjectID, SourceRelPath: companion.SourceRelPath,
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return fmt.Errorf("library: destination of move item %d/%d: %w", jobID, mediaObjectID, err)
+	}
+	return nil
+}
+
 // SetRunning transitions a job from PLANNED to RUNNING -- once, at the start
 // of the first Apply attempt; a resumed Apply on an already-RUNNING job
 // leaves this alone.

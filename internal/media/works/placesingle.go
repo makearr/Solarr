@@ -92,6 +92,8 @@ func PlaceSingleFile(
 	}
 	if upgrade {
 		destRel = deps.Placer.FreeName(destRoot.Path, destRel)
+	} else if destRel, err = deps.Placer.Destination(ctx, destRoot.Path, destRel, sourceAbs, file.SizeBytes); err != nil {
+		return nil, err
 	}
 	destAbs := path.Join(destRoot.Path, destRel)
 	methods := deps.Placer.Methods(request.Ladder)

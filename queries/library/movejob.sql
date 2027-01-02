@@ -92,6 +92,12 @@ INSERT INTO move_item_companion (move_job_id, media_object_id, source_rel_path, 
 SELECT move_job_id, media_object_id, source_rel_path, dest_rel_path
 FROM move_item_companion WHERE move_job_id = ? AND media_object_id = ? ORDER BY source_rel_path;
 
+-- name: SetMoveItemDestination :exec
+UPDATE move_item SET dest_rel_path = ? WHERE move_job_id = ? AND media_object_id = ?;
+
+-- name: SetMoveItemCompanionDestination :exec
+UPDATE move_item_companion SET dest_rel_path = ? WHERE move_job_id = ? AND media_object_id = ? AND source_rel_path = ?;
+
 -- name: SetMoveJobLibraryChange :exec
 INSERT INTO move_job_library_change (move_job_id, change_json) VALUES (?, ?)
 ON CONFLICT (move_job_id) DO UPDATE SET change_json = excluded.change_json;

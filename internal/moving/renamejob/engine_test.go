@@ -346,3 +346,30 @@ func (n renamerByWork) NameFiles(_ context.Context, _ settings.Category, workID 
 	}
 	return named, nil
 }
+
+// A file named with a number beside the file that holds its name is named already; once that name is free it takes it.
+func TestEngine_ANumberedFileIsNotRenamedWhileItsNameIsHeld(t *testing.T) {
+	for name, held := range map[string]bool{"name held": true, "name free": false} {
+		t.Run(name, func(t *testing.T) {
+			fsys := fsx.NewMem(clock.NewFakeAtEpoch())
+			onDisk(t, fsys, "Show/Show - S01E01 (1).mkv")
+			if held {
+				onDisk(t, fsys, "Show/Show - S01E01.mkv")
+			}
+			recorded := &recordedJobs{}
+			files := &listedFiles{files: []library.RenameFile{listed(1, 5, "Show/Show - S01E01 (1).mkv")}}
+			namer := &namesByID{names: map[int64]string{1: "Show/Show - S01E01.mkv"}}
+			plan, _, _, err := engine(t, fsys, files, recorded).Start(t.Context(), namer, settings.Category{ID: 1}, 1, 5, false)
+			if err != nil {
+				t.Fatal(err)
+			}
+			want := 1
+			if held {
+				want = 0
+			}
+			if len(plan.Moves) != want {
+				t.Errorf("moves = %+v, want %d", plan.Moves, want)
+			}
+		})
+	}
+}

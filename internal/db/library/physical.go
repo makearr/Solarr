@@ -626,6 +626,9 @@ func (p Physical) ObjectBytes(ctx context.Context, mediaObjectID int64) (int64, 
 	return object.SizeBytes, object.QuickHash, nil
 }
 
+// PathRow is one recorded path of a media object, for the callers that may not name the generated type.
+type PathRow = librarydb.LibraryPath
+
 // PathsForObject answers every library_path of an object, primary first, since ADR-11 hardlinking gives one set of bytes several paths and removal (ADR-53) must reach all.
 func (p Physical) PathsForObject(ctx context.Context, mediaObjectID int64) ([]librarydb.LibraryPath, error) {
 	rows, err := librarydb.New(p.store.Read()).ListPathsForObject(ctx, mediaObjectID)

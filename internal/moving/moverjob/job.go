@@ -10,6 +10,8 @@ import (
 	"io/fs"
 	"log/slog"
 	"path"
+	"slices"
+	"strings"
 
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/jobs"
@@ -285,6 +287,7 @@ func (j *Job) settle(ctx context.Context, r run, item library.Item, err error) e
 		return fmt.Errorf("moverjob: record failure for item %d: %w", item.MediaObjectID, setErr)
 	}
 	r.names.release(item)
+	r.names.stuck[source(item)] = true
 	return nil
 }
 
@@ -347,6 +350,12 @@ func (j *Job) applyItem(
 		if item.SourceRootID != 0 && candidate.RootFolderID == item.SourceRootID && !candidate.MissingSince.Valid &&
 			(candidate.RelPath == item.SourceRelPath || candidate.RelPath == parkedName(item.SourceRelPath, item.MoveJobID)) {
 			primary = candidate
+		}
+	}
+
+	if primary.RootFolderID != item.DestRootID || primary.RelPath != item.DestRelPath {
+		if primary, item, err = j.settleNames(ctx, names, paths, primary, item); err != nil {
+			return err
 		}
 	}
 
@@ -431,6 +440,89 @@ func (j *Job) applyItem(
 	j.tidy(path.Dir(sourceAbs), sourceRoot.Path)
 
 	return j.moveJobs.SetItemState(ctx, item.MoveJobID, item.MediaObjectID, library.MoveItemDone, "")
+}
+
+// errSourceGone is a file no longer where the library last saw it: renamed or removed since the move was planned.
+var errSourceGone = errors.New("the source file is gone")
+
+// settleNames reads where the file is now, and gives it a numbered name when its destination holds other content.
+func (j *Job) settleNames(
+	ctx context.Context, names *order, paths []library.PathRow, primary library.PathRow, item library.Item,
+) (library.PathRow, library.Item, error) {
+	sourceRoot, sourceKnown := j.roots.RootFolder(primary.RootFolderID)
+	destRoot, destKnown := j.roots.RootFolder(item.DestRootID)
+	if !sourceKnown || !destKnown {
+		return primary, item, nil
+	}
+	sourceAbs, there, err := j.present(sourceRoot.Path, primary.RelPath)
+	// A rescan may have recorded the file's new name beside the one the move was planned from.
+	for _, candidate := range paths {
+		if err != nil || there {
+			break
+		}
+		if root, ok := j.roots.RootFolder(candidate.RootFolderID); ok && candidate.IsPrimary == 1 && !candidate.MissingSince.Valid {
+			abs, found, statErr := j.present(root.Path, candidate.RelPath)
+			if statErr == nil && found {
+				primary, sourceRoot, sourceAbs, there = candidate, root, abs, true
+			}
+		}
+	}
+	if err != nil {
+		return primary, item, fmt.Errorf("source path: %w", err)
+	}
+	if !there {
+		// A rename that went through before the process stopped leaves the file at its destination.
+		destAbs, err := mover.RootRelativePath(j.fsys, destRoot.Path, item.DestRelPath)
+		if err == nil && !item.KeepSource && sourceRoot.FSID != "" && sourceRoot.FSID == destRoot.FSID {
+			if info, err := j.fsys.Lstat(destAbs); err == nil && info.Size == item.Bytes {
+				return primary, item, nil
+			}
+		}
+		return primary, item, fmt.Errorf("%w: %q, renamed or removed since the move was planned; a rescan of the library finds it again", errSourceGone, sourceAbs)
+	}
+	// A swap whose other half failed stays as it was: numbering would leave both files under names nobody asked for.
+	if names.stuck[place{item.DestRootID, item.DestRelPath}] {
+		return primary, item, nil
+	}
+	used, err := mover.FreeDestination(ctx, j.fsys, sourceAbs, destRoot.Path, item.DestRelPath, item.Bytes)
+	if err != nil || used == item.DestRelPath {
+		return primary, item, err
+	}
+	companions, err := j.moveJobs.Companions(ctx, item.MoveJobID, item.MediaObjectID)
+	if err != nil {
+		return primary, item, err
+	}
+	// Kept before anything moves, so a process that stops mid-way looks for the file at the name it was given.
+	if err := j.moveJobs.SetItemDestination(ctx, item.MoveJobID, item.MediaObjectID, used, renumbered(companions, item.DestRelPath, used)); err != nil {
+		return primary, item, err
+	}
+	item.DestRelPath = used
+	return primary, item, nil
+}
+
+func (j *Job) present(root, rel string) (string, bool, error) {
+	abs, err := mover.RootRelativePath(j.fsys, root, rel)
+	if err != nil {
+		return "", false, err
+	}
+	if _, err := j.fsys.Lstat(abs); errors.Is(err, fs.ErrNotExist) {
+		return abs, false, nil
+	} else if err != nil {
+		return abs, false, err
+	}
+	return abs, true, nil
+}
+
+// renumbered gives the companions named after the file its new name.
+func renumbered(companions []library.MoveCompanion, planned, used string) []library.MoveCompanion {
+	oldStem, newStem := strings.TrimSuffix(planned, path.Ext(planned)), strings.TrimSuffix(used, path.Ext(used))
+	out := slices.Clone(companions)
+	for index, companion := range out {
+		if ending, ok := strings.CutPrefix(companion.DestRelPath, oldStem); ok && ending != "" && strings.ContainsRune(".-_ ", rune(ending[0])) {
+			out[index].DestRelPath = newStem + ending
+		}
+	}
+	return out
 }
 
 // undoRename puts a file renamed on one filesystem back to its old name; a copy left its source, so nothing is undone.

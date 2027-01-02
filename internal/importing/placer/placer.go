@@ -114,21 +114,26 @@ func (p Placer) Methods(ladder []string) []mover.PlaceMethod {
 	return methods
 }
 
-// FreeName keeps an upgrade from landing on the file it replaces, or on an earlier upgrade, when they are named alike.
+// FreeName is rel when nothing holds it, else the first numbered name beside it: a file that stays is never placed over.
 func (p Placer) FreeName(rootPath, rel string) string {
-	extension := path.Ext(rel)
-	stem := strings.TrimSuffix(rel, extension)
 	free := rel
 	for n := 1; n <= maxFreeNames; n++ {
 		if _, err := p.config.FS.Stat(path.Join(rootPath, free)); err != nil {
 			break
 		}
-		free = stem + " [upgrade]" + extension
-		if n > 1 {
-			free = stem + " [upgrade " + strconv.Itoa(n) + "]" + extension
-		}
+		free = mover.Numbered(rel, n)
 	}
 	return free
+}
+
+// Destination is the name an arriving file takes: rel, or a numbered one when other content holds rel. The same bytes
+// at rel keep it, so the placing refuses them as there already.
+func (p Placer) Destination(ctx context.Context, rootPath, rel, sourceAbs string, size int64) (string, error) {
+	free, err := mover.FreeDestination(ctx, p.config.FS, sourceAbs, rootPath, rel, size)
+	if err != nil {
+		return "", fmt.Errorf("placer: destination %q: %w", rel, err)
+	}
+	return free, nil
 }
 
 // maxFreeNames bounds the names tried beside each other.

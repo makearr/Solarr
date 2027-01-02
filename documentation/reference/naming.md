@@ -117,3 +117,13 @@ one with the most room), named by the **target's** naming, companions along, thr
 records each as a further path of the same file and gives the target the same items, unmonitored. Refused, with the
 reason, when the target holds another media type, its maximum rating does not admit the work, it holds the work
 already, or it has no root taking new files; a file another work also holds stays and refuses the plan.
+
+## A name that is taken
+
+Nothing is ever placed over another file. When a move, a rename or an import finds other content at a file's new name,
+the file takes the next free number before its extension (`Name (1).mkv`, `Name (2).mkv`), its subtitles and nfo follow,
+and the library records that name. The same content at the name counts as done for a move, and refuses an import as
+already there. A file at a numbered name is not renamed or counted up while another file holds the name itself; once the
+name is free the next rename gives it back. The number settles names only: whether a file is taken at all is decided by
+the quality profile before anything is placed. If a move's file is no longer where the library saw it, the move fails
+saying so; a rescan finds it again.
