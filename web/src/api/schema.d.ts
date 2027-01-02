@@ -3345,6 +3345,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/discover/rows/fields": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What an own row of a library can be built from; what its sources cannot answer is not named. */
+        get: operations["getDiscoverRowFields"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/discover/rows/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Choices for a field only a source knows. An empty q names the followed and favourite people for `person`, and titles the library holds for `similar`. */
+        get: operations["listDiscoverRowOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/discover/rows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** A page of an own row of one library, its sources read first when what the pool holds is old. */
+        post: operations["readDiscoverRow"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/discover/genres": {
         parameters: {
             query?: never;
@@ -18718,6 +18769,38 @@ export interface components {
              */
             library_id?: number;
         };
+        DiscoverOption: {
+            id: string;
+            name: string;
+            detail: string;
+        };
+        DiscoverRowFields: {
+            /** @description genre, years, language, country, rating, votes, recent, person, studio, service, similar, sort_rating, sort_newest, sort_revenue */
+            fields: string[];
+            genres: components["schemas"]["DiscoverOption"][];
+        };
+        /** @description What an own row asks for; an absent field does not narrow. `similar` takes no other field. */
+        DiscoverRowFilter: {
+            genre?: string;
+            year_from?: number;
+            year_to?: number;
+            language?: string;
+            country?: string;
+            min_rating?: number;
+            /** Format: int64 */
+            min_votes?: number;
+            /** Format: int64 */
+            max_votes?: number;
+            /** @description Released within this many days up to today. */
+            recent_days?: number;
+            person?: string;
+            studio?: string;
+            service?: string;
+            region?: string;
+            similar?: string;
+            /** @enum {string} */
+            sort?: "rating" | "newest" | "revenue";
+        };
         RecommendationPage: {
             items: components["schemas"]["Recommendation"][];
             /** @description Absent on the last page. */
@@ -25826,6 +25909,92 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description One page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecommendationPage"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    getDiscoverRowFields: {
+        parameters: {
+            query: {
+                category_id: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The fields and the genres to choose from. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiscoverRowFields"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    listDiscoverRowOptions: {
+        parameters: {
+            query: {
+                category_id: number;
+                field: "person" | "studio" | "service" | "similar";
+                q?: string;
+                /** @description The country of a streaming service (ISO 3166-1). */
+                region?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The choices. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiscoverOption"][];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    readDiscoverRow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: int64 */
+                    category_id: number;
+                    filter: components["schemas"]["DiscoverRowFilter"];
+                    cursor?: string;
+                    limit?: number;
+                };
+            };
+        };
         responses: {
             /** @description One page. */
             200: {

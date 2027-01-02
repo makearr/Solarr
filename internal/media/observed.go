@@ -466,6 +466,15 @@ func (w observedRecommending) Recommend(ctx context.Context, query RecommendQuer
 	return items, more, err
 }
 
+// RowOptions keeps the choices of an own row reachable through the wrapper, counted like the reads.
+func (w observedRecommending) RowOptions(ctx context.Context, categoryID int64, field RowField, query, region string) (options []RowOption, err error) {
+	err = w.o.run("discover", func() (e error) {
+		options, e = RowOptionsOf(ctx, w.Recommending, categoryID, field, query, region)
+		return
+	})
+	return options, err
+}
+
 type observedWeeklyReleasing struct {
 	WeeklyReleasing
 	o observer

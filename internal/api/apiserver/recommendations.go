@@ -34,6 +34,8 @@ type DiscoverQuery struct {
 	HasCursor                bool
 	AfterRank                float64
 	AfterID                  int64
+	// Row narrows to one own row; nil is the library's lists.
+	Row *DiscoverPoolRow
 }
 
 // DiscoverFeedState is how far a feed was read and how its last read ended.
@@ -105,7 +107,7 @@ func recommendationView(item DiscoverItem) gen.Recommendation {
 	view := gen.Recommendation{
 		Id: item.ID, CategoryId: item.CategoryID, Kind: item.Kind, Provider: item.Provider, ExternalId: item.ExternalID, Title: item.Title,
 		Subtitle: item.Subtitle, Overview: item.Overview, PosterUrl: item.PosterURL, Year: item.Year, Rating: item.Rating, Votes: item.Votes,
-		Genres: nonNil(item.Genres), Types: nonNil(item.Types),
+		Genres: nonNil(item.Genres), Types: listTypes(item.Types),
 	}
 	if item.WorkID != 0 {
 		view.LibraryId = &item.WorkID

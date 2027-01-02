@@ -83,23 +83,46 @@ WITH favoured(recommendation_id) AS (
   JOIN organisation o ON f.subject_type = 'organisation' AND o.id = f.subject_id
   JOIN recommendation_credit c ON c.subject_type = 'organisation' AND c.external_id = '' AND c.name = o.name COLLATE NOCASE
   WHERE f.user_id = CAST(sqlc.arg(viewer_id) AS INTEGER)
+),
+ranked AS (
+  SELECT r.id, r.category_id, r.kind, r.provider, r.external_id, r.title, r.subtitle, r.overview, r.poster_url, r.year, r.released_on, r.popularity,
+         r.rating, r.votes, r.original_language, r.certification, r.networks_json, r.work_id, r.fetched_at, CAST(CASE CAST(sqlc.arg(order_by) AS TEXT)
+      WHEN 'rating' THEN r.rating
+      WHEN 'newest' THEN CAST(replace(r.released_on, '-', '') AS INTEGER)
+      WHEN 'revenue' THEN -COALESCE((SELECT MIN(f.rank) FROM recommendation_feed_item f WHERE f.recommendation_id = r.id AND f.type = sqlc.arg(row_list)), 1000000)
+      ELSE r.popularity * CASE WHEN r.id IN (SELECT recommendation_id FROM favoured) THEN 3.0 ELSE 1.0 END
+    END AS REAL) AS ranking
+  FROM recommendation r
+  WHERE r.category_id IN (SELECT value FROM json_each(sqlc.arg(category_ids)))
+    AND (sqlc.arg(kind) = '' OR r.kind = sqlc.arg(kind))
+    AND (sqlc.arg(type) = '' OR EXISTS (SELECT 1 FROM recommendation_feed_item f WHERE f.recommendation_id = r.id AND f.type = sqlc.arg(type)))
+    AND (sqlc.arg(genre) = '' OR EXISTS (SELECT 1 FROM recommendation_genre g WHERE g.recommendation_id = r.id AND g.genre = sqlc.arg(genre)))
+    AND (sqlc.arg(title) = '' OR instr(lower(r.title), lower(sqlc.arg(title))) > 0)
+    -- What only an own row read shows in that row alone.
+    AND (CAST(sqlc.arg(row_list) AS TEXT) <> ''
+         OR EXISTS (SELECT 1 FROM recommendation_feed_item f WHERE f.recommendation_id = r.id AND f.type NOT LIKE 'row:%'))
+    AND (CAST(sqlc.arg(row_list) AS TEXT) = ''
+         OR EXISTS (SELECT 1 FROM recommendation_feed_item f WHERE f.recommendation_id = r.id AND f.type = sqlc.arg(row_list))
+         OR (CAST(sqlc.arg(match_pool) AS INTEGER) = 1
+             AND (CAST(sqlc.arg(row_genre) AS TEXT) = ''
+                  OR EXISTS (SELECT 1 FROM recommendation_genre g WHERE g.recommendation_id = r.id AND g.genre = sqlc.arg(row_genre) COLLATE NOCASE))
+             AND (CAST(sqlc.arg(year_from) AS INTEGER) = 0 OR r.year >= sqlc.arg(year_from))
+             AND (CAST(sqlc.arg(year_to) AS INTEGER) = 0 OR (r.year > 0 AND r.year <= sqlc.arg(year_to)))
+             AND (CAST(sqlc.arg(language) AS TEXT) = '' OR r.original_language = sqlc.arg(language))
+             AND r.rating >= CAST(sqlc.arg(min_rating) AS REAL) AND r.votes >= CAST(sqlc.arg(min_votes) AS INTEGER)
+             AND (CAST(sqlc.arg(max_votes) AS INTEGER) = 0 OR r.votes <= sqlc.arg(max_votes))))
+    AND NOT EXISTS (SELECT 1 FROM recommendation_dismissal d
+                    WHERE d.user_id IN (sqlc.arg(user_id), 0) AND d.provider = r.provider AND d.external_id = r.external_id AND d.kind IN (r.kind, 'any')
+                      AND d.media_type = COALESCE(json_extract(sqlc.arg(media_types), '$."' || r.category_id || '"'), d.media_type))
+    AND NOT EXISTS (SELECT 1 FROM work_external_id e JOIN desired_item di ON di.work_id = e.work_id
+                    WHERE e.provider = r.provider AND e.external_id = r.external_id AND di.monitored = 1)
 )
-SELECT r.id, r.category_id, r.kind, r.provider, r.external_id, r.title, r.subtitle, r.overview, r.poster_url, r.year, r.released_on, r.popularity,
-       r.rating, r.votes, r.original_language, r.certification, r.networks_json, r.work_id, r.fetched_at,
-       CAST(r.popularity * CASE WHEN r.id IN (SELECT recommendation_id FROM favoured) THEN 3.0 ELSE 1.0 END AS REAL) AS ranking
-FROM recommendation r
-WHERE r.category_id IN (SELECT value FROM json_each(sqlc.arg(category_ids)))
-  AND (sqlc.arg(kind) = '' OR r.kind = sqlc.arg(kind))
-  AND (sqlc.arg(type) = '' OR EXISTS (SELECT 1 FROM recommendation_feed_item f WHERE f.recommendation_id = r.id AND f.type = sqlc.arg(type)))
-  AND (sqlc.arg(genre) = '' OR EXISTS (SELECT 1 FROM recommendation_genre g WHERE g.recommendation_id = r.id AND g.genre = sqlc.arg(genre)))
-  AND (sqlc.arg(title) = '' OR instr(lower(r.title), lower(sqlc.arg(title))) > 0)
-  AND (sqlc.arg(has_cursor) = 0 OR r.popularity * CASE WHEN r.id IN (SELECT recommendation_id FROM favoured) THEN 3.0 ELSE 1.0 END < sqlc.arg(after_rank) OR (r.popularity * CASE WHEN r.id IN (SELECT recommendation_id FROM favoured) THEN 3.0 ELSE 1.0 END = sqlc.arg(after_rank) AND r.id < sqlc.arg(after_id)))
-  AND NOT EXISTS (SELECT 1 FROM recommendation_dismissal d
-                  WHERE d.user_id IN (sqlc.arg(user_id), 0) AND d.provider = r.provider AND d.external_id = r.external_id AND d.kind IN (r.kind, 'any')
-                    AND d.media_type = COALESCE(json_extract(sqlc.arg(media_types), '$."' || r.category_id || '"'), d.media_type))
-  AND NOT EXISTS (SELECT 1 FROM work_external_id e JOIN desired_item di ON di.work_id = e.work_id
-                  WHERE e.provider = r.provider AND e.external_id = r.external_id AND di.monitored = 1)
-ORDER BY r.popularity * CASE WHEN r.id IN (SELECT recommendation_id FROM favoured) THEN 3.0 ELSE 1.0 END DESC, r.id DESC
+SELECT id, category_id, kind, provider, external_id, title, subtitle, overview, poster_url, year, released_on, popularity,
+       rating, votes, original_language, certification, networks_json, work_id, fetched_at, ranking
+FROM ranked
+WHERE (CAST(sqlc.arg(has_cursor) AS INTEGER) = 0 OR ranking < CAST(sqlc.arg(after_rank) AS REAL)
+       OR (ranking = CAST(sqlc.arg(after_rank) AS REAL) AND id < CAST(sqlc.arg(after_id) AS INTEGER)))
+ORDER BY ranking DESC, id DESC
 LIMIT sqlc.arg(page_size);
 
 -- name: DeleteRecommendationCredits :exec
@@ -262,4 +285,43 @@ JOIN desired_item di ON di.work_id = a.subject_id AND di.category_id = sqlc.arg(
 WHERE a.subject_type = 'work'
 GROUP BY t.id, t.name
 ORDER BY works DESC, t.id
+LIMIT sqlc.arg(page_size);
+
+-- The popularity a stored 100 stands for, by source, over a library's lists.
+-- name: ListRecommendationFeedScales :many
+SELECT source, CAST(MAX(popularity_max) AS REAL) AS scale FROM recommendation_feed WHERE category_id = ? GROUP BY source ORDER BY source;
+
+-- name: ListStaleRecommendationLists :many
+SELECT DISTINCT type FROM recommendation_feed
+WHERE category_id = ? AND type LIKE CAST(sqlc.arg(prefix) AS TEXT) || '%' AND refreshed_at < sqlc.arg(before)
+ORDER BY type LIMIT 200;
+
+-- name: DeleteRecommendationListItems :exec
+DELETE FROM recommendation_feed_item
+WHERE type = sqlc.arg(type) AND recommendation_id IN (SELECT r.id FROM recommendation r WHERE r.category_id = sqlc.arg(category_id));
+
+-- name: DeleteRecommendationList :exec
+DELETE FROM recommendation_feed WHERE category_id = ? AND type = ?;
+
+-- name: DeleteUnlistedRecommendations :exec
+DELETE FROM recommendation
+WHERE category_id = ? AND NOT EXISTS (SELECT 1 FROM recommendation_feed_item f WHERE f.recommendation_id = recommendation.id);
+
+-- The people a person favourited, and those followed, that TMDB names: the first choices of an own row by person.
+-- name: ListFavouredPeople :many
+SELECT DISTINCT e.external_id, p.name
+FROM person p
+JOIN person_external_id e ON e.person_id = p.id AND e.provider = sqlc.arg(provider)
+WHERE p.id IN (SELECT f.subject_id FROM favorite f WHERE f.user_id = sqlc.arg(user_id) AND f.subject_type = 'person'
+               UNION SELECT s.subject_id FROM subscription s WHERE s.subject_type = 'person')
+ORDER BY p.name, e.external_id
+LIMIT sqlc.arg(page_size);
+
+-- The latest held titles of a library that a provider names: the first choices of "because you have".
+-- name: ListHeldTitlesOfCategory :many
+SELECT e.external_id, w.canonical_title, CAST(COALESCE(w.year, 0) AS INTEGER) AS year
+FROM work w
+JOIN work_external_id e ON e.work_id = w.id AND e.provider = sqlc.arg(provider)
+WHERE EXISTS (SELECT 1 FROM desired_item d WHERE d.work_id = w.id AND d.category_id = sqlc.arg(category_id) AND d.state IN ('COMPLETE', 'UPGRADABLE'))
+ORDER BY w.id DESC
 LIMIT sqlc.arg(page_size);

@@ -50,6 +50,18 @@ type pool struct {
 	appended []replaced
 	// held is what FeedKeys answers.
 	held map[string]bool
+	// scales is what FeedScales answers; pruned is what PruneFeeds was asked for.
+	scales map[string]float64
+	pruned []string
+}
+
+func (p *pool) FeedScales(context.Context, int64) (map[string]float64, error) { return p.scales, nil }
+
+func (p *pool) PruneFeeds(_ context.Context, _ int64, prefix string, before int64) error {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.pruned = append(p.pruned, fmt.Sprintf("%s %d", prefix, before))
+	return nil
 }
 
 func (p *pool) FeedKeys(context.Context, library.FeedRef) (map[string]bool, error) {

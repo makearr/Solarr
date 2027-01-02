@@ -17,6 +17,8 @@ const (
 	RecommendUpcoming     RecommendationType = "upcoming"
 	RecommendClassics     RecommendationType = "classics"
 	RecommendCollections  RecommendationType = "collections"
+	// RecommendFiltered is the feed a source answers an own row's filter with; never a list a library enables.
+	RecommendFiltered RecommendationType = "filtered"
 )
 
 // RecommendationFeed is one list a type can read: a recommendation type for one of its add kinds.
@@ -33,6 +35,10 @@ type RecommendationFeed struct {
 	// NoVoteCounts is true when the source may not state how many ratings stand behind a score: an item of it with no
 	// count is unknown, not unvoted, so the votes gate of auto-add skips it.
 	NoVoteCounts bool
+	// Fields are what a filtered feed can narrow by.
+	Fields RowField
+	// PersonIDs and TitleIDs are the providers whose ids a filtered feed takes for a person and for a similar title.
+	PersonIDs, TitleIDs string
 }
 
 // RecommendQuery asks one page of a feed; the exclusions are hints a source may push down, never relied on.
@@ -45,6 +51,8 @@ type RecommendQuery struct {
 	ExcludeGenres   []string
 	// MaxAge is the library's maximum age rating, -1 for no limit.
 	MaxAge int64
+	// Filter is what a filtered feed is asked for.
+	Filter RowFilter
 }
 
 // Recommendation is one thing a feed names, addable by Kind, Provider and ExternalID through the type's AddWork.

@@ -3,6 +3,7 @@ package tmdbfeeds_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"reflect"
 	"strconv"
 	"sync/atomic"
@@ -16,6 +17,7 @@ import (
 )
 
 type charts struct {
+	beside               []string
 	trending, discovered []string
 	query                tmdb.DiscoverQuery
 	page                 int
@@ -33,6 +35,31 @@ func (c *charts) Trending(_ context.Context, media, window string, page int) (tm
 	return c.answer, c.err
 }
 
+func (c *charts) Recommendations(_ context.Context, media string, id int64, page int) (tmdb.ListPage, error) {
+	c.beside, c.page = append(c.beside, fmt.Sprintf("%s/%d", media, id)), page
+	return c.answer, c.err
+}
+
+func (c *charts) SearchPeople(context.Context, string) ([]tmdb.PersonHit, error) {
+	return []tmdb.PersonHit{{ID: 4, Name: "Some Person", KnownForDepartment: "Acting"}}, c.err
+}
+
+func (c *charts) SearchCompanies(context.Context, string) ([]tmdb.Named, error) {
+	return []tmdb.Named{{ID: 5, Name: "Some Studio"}}, c.err
+}
+
+func (c *charts) WatchProviders(context.Context, string, string) ([]tmdb.Named, error) {
+	return []tmdb.Named{{ID: 8, Name: "Stream One"}, {ID: 9, Name: "Other"}}, c.err
+}
+
+func (c *charts) SearchMovies(context.Context, string, int, int) ([]tmdb.MovieHit, error) {
+	return []tmdb.MovieHit{{ID: 6, Title: "Some Film", ReleaseDate: "1999-01-02"}}, c.err
+}
+
+func (c *charts) Search(context.Context, string, int) ([]tmdb.Hit, error) {
+	return []tmdb.Hit{{ID: 7, Name: "Some Show", FirstAirDate: "2001-03-04"}}, c.err
+}
+
 func feeds(c *charts, media string) tmdbfeeds.Feeds {
 	return tmdbfeeds.Feeds{Media: media, Charts: c, Clock: clock.NewFake(time.Date(2026, 11, 23, 12, 0, 0, 0, time.UTC)), Configured: func() bool { return true }}
 }
@@ -41,7 +68,7 @@ func TestFeedsAreUnavailableWithoutAKeyAndSayWhy(t *testing.T) {
 	f := feeds(&charts{}, tmdb.MediaMovie)
 	f.Configured = func() bool { return false }
 	usable, unavailable := f.RecommendationFeeds(t.Context(), 1)
-	if len(usable) != 0 || len(unavailable) != 4 {
+	if len(usable) != 0 || len(unavailable) != 5 {
 		t.Fatalf("usable %v, unavailable %v", usable, unavailable)
 	}
 	for _, reason := range unavailable {
@@ -191,5 +218,36 @@ func TestAFilmCarriesTheCreditsItsDetailNamed(t *testing.T) {
 	items, _, err := f.Recommend(t.Context(), media.RecommendQuery{Feed: media.RecommendationFeed{Type: media.RecommendTrending}, Page: 1})
 	if err != nil || !reflect.DeepEqual(items[0].Credits, billed) {
 		t.Errorf("credits = %+v, %v; want %+v", items[0].Credits, err, billed)
+	}
+}
+
+func TestAnOwnRowBecomesADiscoverQuery(t *testing.T) {
+	c := &charts{}
+	query := media.RecommendQuery{Feed: media.RecommendationFeed{Type: media.RecommendFiltered}, Page: 1, Filter: media.RowFilter{
+		Genre: "Horror", YearFrom: 1990, YearTo: 1999, Country: "jp", MinRating: 7.5, MinVotes: 100, MaxVotes: 900,
+		Person: "4", Studio: "5", Service: "8", Region: "de", Sort: media.RowByRevenue,
+	}}
+	if _, _, err := feeds(c, tmdb.MediaMovie).Recommend(t.Context(), query); err != nil {
+		t.Fatal(err)
+	}
+	want := tmdb.DiscoverQuery{SortBy: "revenue.desc", MinVotes: 100, MaxVotes: 900, MinRating: 7.5, ReleasedFrom: "1990-01-01", ReleasedTo: "1999-12-31",
+		WithGenres: []int64{27}, OriginCountry: "JP", Person: 4, Company: 5, Provider: 8, WatchRegion: "de"}
+	if !reflect.DeepEqual(c.query, want) {
+		t.Errorf("asked %+v, want %+v", c.query, want)
+	}
+	query.Filter = media.RowFilter{RecentDays: 45}
+	if _, _, err := feeds(c, tmdb.MediaMovie).Recommend(t.Context(), query); err != nil {
+		t.Fatal(err)
+	}
+	if c.query.ReleasedFrom != "2026-10-09" || c.query.ReleasedTo != "2026-11-23" {
+		t.Errorf("recent = %s to %s", c.query.ReleasedFrom, c.query.ReleasedTo)
+	}
+	query.Filter = media.RowFilter{Similar: "6"}
+	if _, _, err := feeds(c, tmdb.MediaMovie).Recommend(t.Context(), query); err != nil || !reflect.DeepEqual(c.beside, []string{tmdb.MediaMovie + "/6"}) {
+		t.Errorf("similar = %v, %v", c.beside, err)
+	}
+	query.Filter = media.RowFilter{Genre: "No Such"}
+	if _, _, err := feeds(c, tmdb.MediaMovie).Recommend(t.Context(), query); !errors.Is(err, media.ErrNotWired) {
+		t.Errorf("unknown genre = %v", err)
 	}
 }

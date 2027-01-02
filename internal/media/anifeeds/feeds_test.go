@@ -69,10 +69,10 @@ func TestEveryFeedTypeMapsToAChartAndUpcomingAsksUnreleased(t *testing.T) {
 	c := &charts{}
 	feeds := anifeeds.Feeds{Charts: c, Resolve: resolver, Clock: clock.NewFake(time.Unix(0, 0))}
 	usable, unavailable := feeds.RecommendationFeeds(t.Context(), 1)
-	if len(usable) != 4 || len(unavailable) != 0 {
+	if len(usable) != 5 || len(unavailable) != 0 {
 		t.Fatalf("usable = %v, unavailable = %v", usable, unavailable)
 	}
-	for _, feed := range usable {
+	for _, feed := range usable[:4] {
 		if _, _, err := feeds.Recommend(t.Context(), media.RecommendQuery{Feed: feed, Page: 1}); err != nil {
 			t.Fatal(err)
 		}
@@ -80,5 +80,19 @@ func TestEveryFeedTypeMapsToAChartAndUpcomingAsksUnreleased(t *testing.T) {
 	sorts := []string{c.asked[0].Sort, c.asked[1].Sort, c.asked[2].Sort, c.asked[3].Sort}
 	if want := []string{"TRENDING_DESC", "SCORE_DESC", "POPULARITY_DESC", "SCORE_DESC"}; !reflect.DeepEqual(sorts, want) || c.asked[2].Status != anilist.StatusNotYetReleased {
 		t.Errorf("sorts = %v, asked = %+v", sorts, c.asked)
+	}
+}
+
+func TestAnOwnRowBecomesAnAniListChart(t *testing.T) {
+	c := &charts{}
+	feeds := anifeeds.Feeds{Charts: c, Resolve: resolver, Clock: clock.NewFake(time.Unix(0, 0))}
+	query := media.RecommendQuery{Feed: media.RecommendationFeed{Type: media.RecommendFiltered}, Page: 1,
+		Filter: media.RowFilter{Genre: "Mecha", YearFrom: 1990, YearTo: 1999, MinRating: 7.5, Sort: media.RowByNewest}}
+	if _, _, err := feeds.Recommend(t.Context(), query); err != nil {
+		t.Fatal(err)
+	}
+	got := c.asked[0]
+	if got.Genre != "Mecha" || got.StartedAfter != 19891231 || got.StartedBefore != 20000101 || got.MinScore != 74 || got.Sort != anilist.SortNewest {
+		t.Errorf("chart = %+v", got)
 	}
 }

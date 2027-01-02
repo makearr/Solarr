@@ -77,6 +77,13 @@ func (g searchedLibrariesOnly) RecommendationFeeds(ctx context.Context, category
 	return g.inner.RecommendationFeeds(ctx, categoryID)
 }
 
+func (g searchedLibrariesOnly) RowOptions(ctx context.Context, categoryID int64, field media.RowField, query, region string) ([]media.RowOption, error) {
+	if category, found := g.category(categoryID); found && g.unsearched(category) {
+		return nil, nil
+	}
+	return media.RowOptionsOf(ctx, g.inner, categoryID, field, query, region)
+}
+
 func (g searchedLibrariesOnly) Recommend(ctx context.Context, query media.RecommendQuery) ([]media.Recommendation, bool, error) {
 	return g.inner.Recommend(ctx, query)
 }
@@ -270,6 +277,10 @@ func (f seriesFeeds) of(categoryID int64) media.Recommending {
 
 func (f seriesFeeds) RecommendationFeeds(ctx context.Context, categoryID int64) ([]media.RecommendationFeed, map[media.RecommendationFeed]string) {
 	return f.of(categoryID).RecommendationFeeds(ctx, categoryID)
+}
+
+func (f seriesFeeds) RowOptions(ctx context.Context, categoryID int64, field media.RowField, query, region string) ([]media.RowOption, error) {
+	return media.RowOptionsOf(ctx, f.of(categoryID), categoryID, field, query, region)
 }
 
 func (f seriesFeeds) Recommend(ctx context.Context, query media.RecommendQuery) ([]media.Recommendation, bool, error) {

@@ -1146,6 +1146,7 @@ func (p *process) newServer(authConfig apiserver.AuthConfig, prober *egress.Prob
 		PreviewsDir:              filepath.Join(p.config.Paths.ConfigDir, "previews"),
 		VideoPictures:            videoPictures{process: p},
 		DiscoverRefresher:        discoverRefresher{process: p},
+		DiscoverRows:             discoverRows{process: p},
 		DiscoverAutoAddPreviewer: discoverPreviewer{process: p},
 		DiscoverPool:             persons.Recommendations{Pool: library.NewRecommendations(p.library), AgeOf: p.certificationAge, MediaTypeOf: p.mediaTypeOf},
 		UnreadableFiles:          unreadableFiles{process: p},

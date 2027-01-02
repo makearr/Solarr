@@ -484,6 +484,8 @@ type Querier interface {
 	DeleteRecommendationCredits(ctx context.Context, recommendationID int64) error
 	DeleteRecommendationFeedsOfCategory(ctx context.Context, categoryID int64) error
 	DeleteRecommendationGenres(ctx context.Context, recommendationID int64) error
+	DeleteRecommendationList(ctx context.Context, arg DeleteRecommendationListParams) error
+	DeleteRecommendationListItems(ctx context.Context, arg DeleteRecommendationListItemsParams) error
 	// A work added by any path leaves the pool at once.
 	DeleteRecommendationsByExternalID(ctx context.Context, arg DeleteRecommendationsByExternalIDParams) error
 	DeleteRecommendationsOfCategory(ctx context.Context, categoryID int64) error
@@ -525,6 +527,7 @@ type Querier interface {
 	// A file that resolves on a later sweep leaves the queue entirely -- there is no
 	// "resolved" state to keep around.
 	DeleteUnidentified(ctx context.Context, mediaObjectID int64) error
+	DeleteUnlistedRecommendations(ctx context.Context, categoryID int64) error
 	// An item an import created goes with its revert, unless it holds a file again or a person wants it.
 	DeleteUnwantedEmptyItem(ctx context.Context, arg DeleteUnwantedEmptyItemParams) error
 	// What ties an album to a provider, leaving the local name an unverified album goes by.
@@ -1089,6 +1092,8 @@ type Querier interface {
 	// Every failed fetch, or the one named, for a person who asks for another try.
 	ListFailedPeerFetches(ctx context.Context, arg ListFailedPeerFetchesParams) ([]ListFailedPeerFetchesRow, error)
 	ListFavoriteIDs(ctx context.Context, arg ListFavoriteIDsParams) ([]int64, error)
+	// The people a person favourited, and those followed, that TMDB names: the first choices of an own row by person.
+	ListFavouredPeople(ctx context.Context, arg ListFavouredPeopleParams) ([]ListFavouredPeopleRow, error)
 	// The roots of the given files, so a bulk action can be checked against the library it was asked in.
 	ListFileDefectRoots(ctx context.Context, ids any) ([]ListFileDefectRootsRow, error)
 	// The defective files on the given roots, the primary path of each and the work it belongs to; keyset on the media object id.
@@ -1145,6 +1150,8 @@ type Querier interface {
 	ListHeldReleaseGroupsByArtist(ctx context.Context, categoryID int64) ([]ListHeldReleaseGroupsByArtistRow, error)
 	// The studios named on the works of one media type, for telling that a file belongs to them by its name.
 	ListHeldStudioNames(ctx context.Context, mediaType string) ([]string, error)
+	// The latest held titles of a library that a provider names: the first choices of "because you have".
+	ListHeldTitlesOfCategory(ctx context.Context, arg ListHeldTitlesOfCategoryParams) ([]ListHeldTitlesOfCategoryRow, error)
 	// When each of a work's desired items was last searched, for the album
 	// detail's own "last searched" column. Absent means never.
 	ListHuntSearchTimesForWork(ctx context.Context, workID int64) ([]ListHuntSearchTimesForWorkRow, error)
@@ -1405,6 +1412,8 @@ type Querier interface {
 	ListRecommendationAutoAddedKeys(ctx context.Context, categoryID int64) ([]ListRecommendationAutoAddedKeysRow, error)
 	ListRecommendationDismissals(ctx context.Context, userID int64) ([]ListRecommendationDismissalsRow, error)
 	ListRecommendationFeedItemKeys(ctx context.Context, arg ListRecommendationFeedItemKeysParams) ([]ListRecommendationFeedItemKeysRow, error)
+	// The popularity a stored 100 stands for, by source, over a library's lists.
+	ListRecommendationFeedScales(ctx context.Context, categoryID int64) ([]ListRecommendationFeedScalesRow, error)
 	ListRecommendationFeedTypesOf(ctx context.Context, ids any) ([]ListRecommendationFeedTypesOfRow, error)
 	ListRecommendationFeeds(ctx context.Context, categoryID int64) ([]RecommendationFeed, error)
 	// The genre facet of a library and kind.
@@ -1474,6 +1483,7 @@ type Querier interface {
 	// Files whose probe predates what the probe now reads of every file (below_version), read once more, and those that kept
 	// a three-letter language before languages_version turned them into two letters.
 	ListStaleProbes(ctx context.Context, arg ListStaleProbesParams) ([]ListStaleProbesRow, error)
+	ListStaleRecommendationLists(ctx context.Context, arg ListStaleRecommendationListsParams) ([]string, error)
 	// Video files whose probe predates what the probe now reads of a video (below_version): the picture, the subtitle
 	// tracks and the encoder's CRF.
 	ListStaleVideoProbes(ctx context.Context, arg ListStaleVideoProbesParams) ([]ListStaleVideoProbesRow, error)

@@ -4587,6 +4587,87 @@ paths:
         "401": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
 
+  /discover/rows/fields:
+    get:
+      operationId: getDiscoverRowFields
+      tags: [discover]
+      summary: What an own row of a library can be built from; what its sources cannot answer is not named.
+      parameters:
+        - name: category_id
+          in: query
+          required: true
+          schema: { type: integer, format: int64 }
+      responses:
+        "200":
+          description: The fields and the genres to choose from.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DiscoverRowFields" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
+  /discover/rows/options:
+    get:
+      operationId: listDiscoverRowOptions
+      tags: [discover]
+      summary: >-
+        Choices for a field only a source knows. An empty q names the followed and favourite people for `person`, and
+        titles the library holds for `similar`.
+      parameters:
+        - name: category_id
+          in: query
+          required: true
+          schema: { type: integer, format: int64 }
+        - name: field
+          in: query
+          required: true
+          schema: { type: string, enum: [person, studio, service, similar] }
+        - name: q
+          in: query
+          schema: { type: string }
+        - name: region
+          in: query
+          description: The country of a streaming service (ISO 3166-1).
+          schema: { type: string }
+      responses:
+        "200":
+          description: The choices.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/DiscoverOption" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
+  /discover/rows:
+    post:
+      operationId: readDiscoverRow
+      tags: [discover]
+      summary: A page of an own row of one library, its sources read first when what the pool holds is old.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [category_id, filter]
+              properties:
+                category_id: { type: integer, format: int64 }
+                filter: { $ref: "#/components/schemas/DiscoverRowFilter" }
+                cursor: { type: string }
+                limit: { type: integer, minimum: 1, maximum: 100 }
+      responses:
+        "200":
+          description: One page.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RecommendationPage" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
   /discover/genres:
     get:
       operationId: listRecommendationGenres
@@ -24245,6 +24326,46 @@ components:
         genres: { type: array, items: { type: string } }
         types: { type: array, items: { type: string }, description: The lists that name it. }
         library_id: { type: integer, format: int64, description: The work already held for it, not monitored; absent when it is new. }
+
+    DiscoverOption:
+      type: object
+      required: [id, name, detail]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        detail: { type: string }
+
+    DiscoverRowFields:
+      type: object
+      required: [fields, genres]
+      properties:
+        fields:
+          type: array
+          items: { type: string }
+          description: "genre, years, language, country, rating, votes, recent, person, studio, service, similar, sort_rating, sort_newest, sort_revenue"
+        genres:
+          type: array
+          items: { $ref: "#/components/schemas/DiscoverOption" }
+
+    DiscoverRowFilter:
+      type: object
+      description: What an own row asks for; an absent field does not narrow. `similar` takes no other field.
+      properties:
+        genre: { type: string }
+        year_from: { type: integer }
+        year_to: { type: integer }
+        language: { type: string }
+        country: { type: string }
+        min_rating: { type: number }
+        min_votes: { type: integer, format: int64 }
+        max_votes: { type: integer, format: int64 }
+        recent_days: { type: integer, description: Released within this many days up to today. }
+        person: { type: string }
+        studio: { type: string }
+        service: { type: string }
+        region: { type: string }
+        similar: { type: string }
+        sort: { type: string, enum: [rating, newest, revenue] }
 
     RecommendationPage:
       type: object

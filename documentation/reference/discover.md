@@ -38,6 +38,29 @@ On the page of all libraries titles come from the libraries in turn, each librar
 long lists does not flood the others. Customize has a number of turns per library (left out, or 1 to 5); the dashboard's
 suggestions follow it. A library you may not see is never in the mix.
 
+## Own rows
+
+Customize, New row, builds a row over one library from filters: genre, years, released in the last days, original
+language, country, minimum rating, minimum and maximum votes, a person or author, a studio or publisher, a streaming
+service, "because you have" a title, and the order. Only what the library's sources can answer is offered:
+
+| Source | Can narrow by |
+|---|---|
+| TMDB films | everything above, ordered by popularity, rating, release or box office |
+| TMDB series | all but person and box office |
+| Anime (AniList and TMDB) | genre, years, rating; TMDB's also recent, votes and studio |
+| Manga (AniList) | genre, years, rating |
+| Open Library | genre (subject), years, language, author, publisher, votes |
+| Last.fm | genre |
+| every library | genre, years, language, rating and votes over what is already recommended |
+
+Ready-made starts: In cinemas, Box office now, Hidden gems, 25 years old this year. Before anything is typed, "person"
+offers the people you favourited or follow and "because you have" the latest titles the library holds. There is no
+source for critics' awards, so there is no such row. A row's sources are read when it is opened and then kept for 12
+hours; a row nobody opens for 14 days is dropped from the pool (never from your page). What only a row read does not
+show in the other lists. The usual exclusions apply to rows too. The API is `GET /discover/rows/fields`,
+`GET /discover/rows/options` and `POST /discover/rows`.
+
 ## What is kept out
 
 A recommendation is shown only if all of these hold, and the auto-add preview names each one that fails:

@@ -95,6 +95,11 @@ func (w WithoutSpokenWord) RecommendationFeeds(ctx context.Context, categoryID i
 	return w.Inner.RecommendationFeeds(ctx, categoryID)
 }
 
+// RowOptions implements media.RowOptioning through the sources it filters.
+func (w WithoutSpokenWord) RowOptions(ctx context.Context, categoryID int64, field media.RowField, query, region string) ([]media.RowOption, error) {
+	return media.RowOptionsOf(ctx, w.Inner, categoryID, field, query, region)
+}
+
 // Recommend implements media.Recommending.
 func (w WithoutSpokenWord) Recommend(ctx context.Context, query media.RecommendQuery) ([]media.Recommendation, bool, error) {
 	items, more, err := w.Inner.Recommend(ctx, query)

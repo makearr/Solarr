@@ -108,7 +108,8 @@ func TestModule_OffersNoCapabilityToGoAroundTheCount(t *testing.T) {
 // Every capability that can fail is wrapped when handed out; a new one must be added to observed.go or to the list here.
 func TestCapability_EveryFallibleCapabilityIsObserved(t *testing.T) {
 	// Identifying is not handed out, Jobs counts its handlers through ObservedJobs, a Naming error is a refused template.
-	exempt := []string{"Identifying", "Jobs", "Module", "Naming"}
+	// RowOptioning is asked through Recommending, whose wrapper counts it.
+	exempt := []string{"Identifying", "Jobs", "Module", "Naming", "RowOptioning"}
 	// Capabilities whose interface is declared in another package.
 	aliases := map[string]bool{"Feeding": true, "Upgrading": true, "Renaming": true, "Scanning": true}
 

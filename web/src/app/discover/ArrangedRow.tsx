@@ -2,15 +2,17 @@ import { ChevronDown, ChevronUp } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
 import { t } from "@/lib/i18n";
-import { ArrangeTools, idUnder, trackPointer } from "@/ui/Arrange";
+import { ArrangeTools, idUnder, trackPointer, type ArrangeStep } from "@/ui/Arrange";
 
 /** One row of a page being arranged: drag it onto another, or step it and take it off from its corner. */
-export function ArrangedRow({ id, name, onOnto, onStep, onHide, children }: {
+export function ArrangedRow({ id, name, onOnto, onStep, onHide, more = [], children }: {
   id: string;
   name: string;
   onOnto: (target: string) => void;
   onStep: (by: -1 | 1) => void;
   onHide: () => void;
+  /** Further steps of this row's menu. */
+  more?: readonly ArrangeStep[];
   children: ReactNode;
 }) {
   const [dragged, setDragged] = useState(false);
@@ -33,6 +35,7 @@ export function ArrangedRow({ id, name, onOnto, onStep, onHide, children }: {
         steps={[
           { label: t("dashboard.edit.earlier"), Icon: ChevronUp, run: () => onStep(-1) },
           { label: t("dashboard.edit.later"), Icon: ChevronDown, run: () => onStep(1) },
+          ...more,
         ]}
         onHide={onHide}
       />

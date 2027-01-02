@@ -84,6 +84,18 @@ type RecommendationQuery struct {
 	UserID                   int64
 	After                    *RecommendationCursor
 	Limit                    int64
+	// Row narrows to one own row; nil is the library's lists.
+	Row *PoolRow
+}
+
+// PoolRow is an own row as the pool lists it: the items its sources named, and with MatchPool whatever else matches.
+type PoolRow struct {
+	List                   string
+	MatchPool              bool
+	Genre, Language, Order string
+	YearFrom, YearTo       int64
+	MinRating              float64
+	MinVotes, MaxVotes     int64
 }
 
 // RecommendationDismissal is one thing a person is not interested in.
@@ -305,6 +317,13 @@ func (r Recommendations) List(ctx context.Context, query RecommendationQuery) ([
 		MediaTypes:  string(types),
 		CategoryIds: string(ids), Kind: query.Kind, Type: query.Type, Genre: query.Genre, Title: query.Title, HasCursor: int64(0),
 		UserID: query.UserID, ViewerID: query.UserID, PageSize: query.Limit,
+	}
+	if row := query.Row; row != nil {
+		params.RowList, params.RowGenre, params.Language, params.OrderBy = row.List, row.Genre, row.Language, row.Order
+		params.YearFrom, params.YearTo, params.MinRating, params.MinVotes, params.MaxVotes = row.YearFrom, row.YearTo, row.MinRating, row.MinVotes, row.MaxVotes
+		if row.MatchPool {
+			params.MatchPool = 1
+		}
 	}
 	if query.After != nil {
 		params.HasCursor, params.AfterRank, params.AfterID = int64(1), query.After.Rank, query.After.ID
@@ -681,4 +700,76 @@ func (r Recommendations) PostersOf(ctx context.Context, categoryIDs []int64, lim
 		return nil, fmt.Errorf("library: suggestion pictures: %w", err)
 	}
 	return addresses, nil
+}
+
+// FeedScales is the popularity a stored 100 stands for, by source, over a library's lists.
+func (r Recommendations) FeedScales(ctx context.Context, categoryID int64) (map[string]float64, error) {
+	rows, err := librarydb.New(r.store.Read()).ListRecommendationFeedScales(ctx, categoryID)
+	if err != nil {
+		return nil, fmt.Errorf("library: recommendation scales: %w", err)
+	}
+	scales := make(map[string]float64, len(rows))
+	for _, row := range rows {
+		scales[row.Source] = row.Scale
+	}
+	return scales, nil
+}
+
+// PruneFeeds drops a library's lists with this prefix last read before the time, and what only they named.
+func (r Recommendations) PruneFeeds(ctx context.Context, categoryID int64, prefix string, before int64) error {
+	stale, err := librarydb.New(r.store.Read()).ListStaleRecommendationLists(ctx, librarydb.ListStaleRecommendationListsParams{
+		CategoryID: categoryID, Prefix: prefix, Before: before,
+	})
+	if err != nil {
+		return fmt.Errorf("library: stale recommendation lists: %w", err)
+	}
+	// One list a transaction: each holds few items.
+	for _, list := range stale {
+		err := r.store.Write(ctx, store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
+			queries := librarydb.New(tx)
+			if err := queries.DeleteRecommendationListItems(ctx, librarydb.DeleteRecommendationListItemsParams{Type: list, CategoryID: categoryID}); err != nil {
+				return err
+			}
+			if err := queries.DeleteRecommendationList(ctx, librarydb.DeleteRecommendationListParams{CategoryID: categoryID, Type: list}); err != nil {
+				return err
+			}
+			return queries.DeleteUnlistedRecommendations(ctx, categoryID)
+		})
+		if err != nil {
+			return fmt.Errorf("library: prune recommendation list: %w", err)
+		}
+	}
+	return nil
+}
+
+// NamedID is a person or title by a provider's id.
+type NamedID struct {
+	ExternalID, Name string
+	Year             int64
+}
+
+// FavouredPeople are the people a person favourited or that are followed, as a provider names them.
+func (r Recommendations) FavouredPeople(ctx context.Context, userID int64, provider string, limit int64) ([]NamedID, error) {
+	rows, err := librarydb.New(r.store.Read()).ListFavouredPeople(ctx, librarydb.ListFavouredPeopleParams{Provider: provider, UserID: userID, PageSize: limit})
+	if err != nil {
+		return nil, fmt.Errorf("library: favoured people: %w", err)
+	}
+	out := make([]NamedID, len(rows))
+	for index, row := range rows {
+		out[index] = NamedID{ExternalID: row.ExternalID, Name: row.Name}
+	}
+	return out, nil
+}
+
+// HeldTitles are the latest held works of a library a provider names.
+func (r Recommendations) HeldTitles(ctx context.Context, categoryID int64, provider string, limit int64) ([]NamedID, error) {
+	rows, err := librarydb.New(r.store.Read()).ListHeldTitlesOfCategory(ctx, librarydb.ListHeldTitlesOfCategoryParams{Provider: provider, CategoryID: categoryID, PageSize: limit})
+	if err != nil {
+		return nil, fmt.Errorf("library: held titles: %w", err)
+	}
+	out := make([]NamedID, len(rows))
+	for index, row := range rows {
+		out[index] = NamedID{ExternalID: row.ExternalID, Name: row.CanonicalTitle, Year: row.Year}
+	}
+	return out, nil
 }
