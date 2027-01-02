@@ -1,13 +1,15 @@
-import { useParams } from "@tanstack/react-router";
+import { useNavigate, useParams } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 
 import { api, ok } from "@/api/client";
 import type { components } from "@/api/schema";
 import { t, vocabularyOf } from "@/lib/i18n";
+import { useIsAdministrator } from "@/lib/useAdministrator";
 import { useLibrary } from "@/lib/useLibrary";
 import { useMediaTypes, type MediaTypeInfo } from "@/lib/useMediaTypes";
 import { Tabs, type Tab } from "@/ui/Tabs";
 
+import { MergeWith } from "../MergeWorks";
 import { SubtitlesPanel } from "./Subtitles";
 import { FilesTab } from "./title/FilesTab";
 import { HistoryTab } from "./title/HistoryTab";
@@ -43,6 +45,8 @@ export function WorkPage() {
 
 function WorkView({ work, info, categoryId, tab }: { work: Work; info: MediaTypeInfo | undefined; categoryId: string | undefined; tab: TabKey }) {
   const words = vocabularyOf(info, useLibrary(categoryId)?.kind);
+  const administrator = useIsAdministrator();
+  const navigate = useNavigate();
   const tabLink = (key: TabKey): Tab["link"] =>
     categoryId
       ? { to: "/library/$categoryId/works/$workId/$tab", params: { categoryId, workId: String(work.id), tab: key } }
@@ -60,6 +64,21 @@ function WorkView({ work, info, categoryId, tab }: { work: Work; info: MediaType
         <WorkHeader work={work} info={info} words={words} categoryId={categoryId} lead={lead} interactive={tabLink("search")} />
         <MergeSuggestion work={work} words={words} categoryId={categoryId} />
         <AbsorbedMerges workId={work.id} />
+        {administrator && (
+          <MergeWith
+            work={{ id: work.id, title: work.title, year: work.year }}
+            mediaType={work.media_type}
+            words={words}
+            onMerged={(keepId) => {
+              if (keepId === work.id) return;
+              void navigate(
+                categoryId
+                  ? { to: "/library/$categoryId/works/$workId/$tab", params: { categoryId, workId: String(keepId), tab: "overview" } }
+                  : { to: "/works/$id/$tab", params: { id: String(keepId), tab: "overview" } },
+              );
+            }}
+          />
+        )}
         <Tabs label={work.title} tabs={tabs} active={tab} />
         {/* Search results want the whole width. */}
         <div className={tab === "search" ? "" : "grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_340px]"}>

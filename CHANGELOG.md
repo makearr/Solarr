@@ -4,6 +4,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- Two or more works can be merged by hand: "Merge with..." on a work's page, or tick them in a library and press Merge; you pick which one stays, see what moves first, and can undo it there.
 - A work the sources list twice (a scene once per shop, two entries for one album or book) is merged by itself when the facts are clear; doubtful pairs are listed on the Duplicates page to merge or mark "Not the same". Every merge can be undone.
 - A file whose new name already holds something else is placed as "Name (1)", "Name (2)" and so on (moves, renames and imports, subtitles and nfo follow); nothing is overwritten, and an upgrade kept beside its file takes a number instead of "[upgrade]". A rename gives such a file its own name once that is free. A move whose file was renamed or removed in the meantime says that, not that the destination is occupied.
 - A collection's list and its own page count the same: works held plus works lacked. The counts are filled in for every collection in the background, not only once its page was opened; until one is counted it says only what you hold.

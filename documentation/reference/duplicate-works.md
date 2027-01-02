@@ -43,3 +43,7 @@ type's `DuplicatePolicy` (the `media.Deduplicating` capability); the rules are `
 
 Suggestions are listed under Manage, Files, Duplicates and on a library's Duplicates page, to merge or mark "Not the
 same", one by one or several together.
+
+## By hand
+
+"Merge with..." on a work's page, or tick two or more in a library's list and press Merge. Both ask which one stays.

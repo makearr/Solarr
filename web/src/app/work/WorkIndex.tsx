@@ -1,6 +1,6 @@
 import { useDensityScale } from "@/lib/density";
 import { useMemo, useRef, useState } from "react";
-import { Link, useParams } from "@tanstack/react-router";
+import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { Check, Ellipsis, PanelRight } from "lucide-react";
 import { useMutation, useQueryClient, useInfiniteQuery } from "@tanstack/react-query";
@@ -47,6 +47,7 @@ import { useDetailPanel } from "@/lib/interfacePreferences";
 import { usePanelSelection } from "./usePanelSelection";
 import { WorkPanel } from "./WorkPanel";
 import { PersonFilter } from "../PersonFilter";
+import { MergeDialog, type MergeChoice } from "../MergeWorks";
 import { BulkEditWork } from "./EditWork";
 import { LibraryMoveDialog } from "./LibraryMoveDialog";
 import { formatMinutes } from "./workFormat";
@@ -389,6 +390,7 @@ export function WorkIndex({ wholeLibrary = false }: { wholeLibrary?: boolean }) 
           info={info}
           libraryId={Number(categoryId)}
           explicitIds={list.items.filter((work) => list.isSelected(work.id)).map((work) => work.id)}
+          chosen={list.items.filter((work) => list.isSelected(work.id)).map(({ id, title, year }) => ({ id, title, year }))}
           onDone={() => list.clearSelection()}
         />
       )}
@@ -537,6 +539,7 @@ function BulkBar({
   info,
   libraryId,
   explicitIds,
+  chosen,
   onDone,
 }: {
   selection: BulkSelection;
@@ -544,6 +547,7 @@ function BulkBar({
   info: MediaTypeInfo | undefined;
   libraryId: number;
   explicitIds: number[];
+  chosen: MergeChoice[];
   onDone: () => void;
 }) {
   const queryClient = useQueryClient();
@@ -553,6 +557,8 @@ function BulkBar({
     { kind: "option"; option: string; count: number } | { kind: "remove" }
   >();
   const [editing, setEditing] = useState(false);
+  const [merging, setMerging] = useState(false);
+  const navigate = useNavigate();
   const [movingLibrary, setMovingLibrary] = useState(false);
   const [option, setOption] = useState(info?.monitor_options[0]?.key ?? "");
   const [removal, setRemoval] = useState({ deleteFiles: false, exclude: true });
@@ -672,6 +678,21 @@ function BulkBar({
       )}
       {administrator && info && (
         <Button onClick={() => setMovingLibrary(true)}>{t("workIndex.moveToLibrary")}</Button>
+      )}
+      {administrator && chosen.length >= 2 && chosen.length <= 20 && count === chosen.length && (
+        <Button onClick={() => setMerging(true)}>{t("work.merge.confirm")}</Button>
+      )}
+      {merging && (
+        <MergeDialog
+          works={chosen}
+          words={words}
+          onClose={() => setMerging(false)}
+          onMerged={(keepId) => {
+            onDone();
+            // Where the merges are listed, each with its Undo.
+            void navigate({ to: "/works/$id/$tab", params: { id: String(keepId), tab: "overview" } });
+          }}
+        />
       )}
       {explicitIds.length > 0 && administrator && (
         <Button variant="danger" onClick={() => setConfirm({ kind: "remove" })}>
