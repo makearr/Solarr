@@ -1413,6 +1413,7 @@ func (p *process) arrSync() arrlink.ArrSync {
 		),
 		Clock: clock.NewSystem(), Lidarr: p.arrClientFactory(), Probe: p.arrProbeClientFactory(),
 		Setup: arrlink.ArrSetup{Cache: p.cache, Clock: clock.NewSystem(), FS: p.fsys}, Links: library.NewArrLinks(p.library), Logger: p.logger,
+		Favorites: library.NewFavorites(p.library, clock.NewSystem()),
 		AfterFolders: func(ctx context.Context) {
 			if _, err := p.enqueueLibraryScans(ctx); err != nil {
 				p.logger.Warn("scan after a pull added root folders not started", slog.Any("error", err))

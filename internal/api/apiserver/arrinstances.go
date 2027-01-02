@@ -78,6 +78,13 @@ func (s *Server) UpdateArrInstance(w http.ResponseWriter, r *http.Request, id in
 		writeArrInstanceError(w, s, err, "The connection has problems", "Nothing was changed.")
 		return
 	}
+	if body.SyncPeople != nil && *body.SyncPeople != updated.SyncPeople {
+		if err := s.auth.Settings.SetArrInstanceSyncPeople(r.Context(), id, *body.SyncPeople, s.wall.Now().Unix()); err != nil {
+			writeError(w, s.logger, err)
+			return
+		}
+		updated.SyncPeople = *body.SyncPeople
+	}
 	writeJSON(w, s.logger, http.StatusOK, s.arrInstanceView(updated))
 }
 
@@ -135,7 +142,7 @@ func (s *Server) arrInstanceView(instance settings.ArrInstance) gen.ArrInstance 
 	// HasValue only, no mask hint: a hint would mean decrypting the key for a plain list view.
 	view := gen.ArrInstance{
 		Id: instance.ID, App: gen.ArrApp(instance.App), Name: instance.Name, BaseUrl: instance.BaseURL,
-		CategoryId: instance.CategoryID, Enabled: instance.Enabled, PushMonitoring: &instance.PushMonitoring,
+		CategoryId: instance.CategoryID, Enabled: instance.Enabled, PushMonitoring: &instance.PushMonitoring, SyncPeople: &instance.SyncPeople,
 		ApiKey:    gen.SecretMask{HasValue: true},
 		CreatedAt: unixTime(instance.CreatedAt), UpdatedAt: unixTime(instance.UpdatedAt),
 	}

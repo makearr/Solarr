@@ -248,8 +248,10 @@ type Querier interface {
 	// nonce every call, so writing it back unconditionally would be silent,
 	// pointless churn on every unrelated edit.
 	SetArrInstanceAPIKey(ctx context.Context, arg SetArrInstanceAPIKeyParams) error
+	SetArrInstancePeopleSynced(ctx context.Context, arg SetArrInstancePeopleSyncedParams) error
 	SetArrInstancePushed(ctx context.Context, arg SetArrInstancePushedParams) error
 	SetArrInstanceSyncOptions(ctx context.Context, arg SetArrInstanceSyncOptionsParams) error
+	SetArrInstanceSyncPeople(ctx context.Context, arg SetArrInstanceSyncPeopleParams) error
 	SetArrInstanceSyncResult(ctx context.Context, arg SetArrInstanceSyncResultParams) error
 	SetCategoryAccess(ctx context.Context, arg SetCategoryAccessParams) error
 	SetCategoryAdvisory(ctx context.Context, arg SetCategoryAdvisoryParams) error

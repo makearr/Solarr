@@ -34,6 +34,8 @@ type Options struct {
 	MonitoringOnly bool
 	// Limit stops after the first this many chosen items; zero is all of them.
 	Limit int
+	// SkipPeople leaves performers and studios to the people sync, which knows who changed them.
+	SkipPeople bool
 }
 
 // Chosen says the options bring in something the *Arr holds, by its monitored flag and whether it has files.

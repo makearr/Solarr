@@ -43,6 +43,8 @@ type ArrSync struct {
 	Importers map[settings.ArrApp]arrmap.Importer
 	// Links remembers what each *Arr item is here, for sending monitoring back.
 	Links library.ArrLinks
+	// Favorites hearts what the people sync follows; nil hearts nothing.
+	Favorites apiserver.Favorites
 	// Setup adds the *Arr's indexers and download clients an import brings; nil brings none.
 	Setup ArrSetup
 	// AfterFolders runs after a pull added root folders, to scan them; nil does nothing.
@@ -248,6 +250,7 @@ func (a ArrSync) runAndFinish(
 	// Indexers, clients and lists are small and first, so a long library walk never hides them.
 	notes, setupErr := a.importSetup(ctx, instance, client, options)
 	listsErr := a.importLists(ctx, instance, client, options)
+	started := a.Clock.Now().Unix()
 	counts, syncErr := a.Importers[instance.App].Import(ctx, a.run(importID, instance, client, options))
 	defer a.Progress.clear(importID)
 	if setupErr != nil {
@@ -280,6 +283,12 @@ func (a ArrSync) runAndFinish(
 		}
 		return
 	}
+	// The people of a finished import are agreed on at once, so that a later unfollow here is known as Solarr's change.
+	if options.Monitored && !options.MonitoringOnly && !options.SkipPeople && options.Limit == 0 && state == library.ArrImportDone {
+		if _, err := a.syncPeople(ctx, instance, started); err != nil && a.Logger != nil {
+			a.Logger.Warn("arr import: people not brought into step", slog.Int64("instance_id", instanceID), slog.Any("error", err))
+		}
+	}
 	// Best-effort: a failure here would otherwise hide a completed run
 	// behind an error, and the run's own DONE row is already the source of
 	// truth for what happened.
@@ -304,7 +313,7 @@ func (a ArrSync) run(importID int64, instance settings.ArrInstance, client arrim
 		Client: client, Logger: a.Logger,
 		Options: arrmap.Options{
 			Monitored: options.Monitored, Unmonitored: options.Unmonitored, Present: options.Present, Albums: options.Albums, ProfileMap: options.ProfileMap,
-			MonitoringOnly: options.MonitoringOnly, Limit: options.Limit,
+			MonitoringOnly: options.MonitoringOnly, Limit: options.Limit, SkipPeople: options.SkipPeople,
 		},
 		Place: func(rootFolder string) (int64, bool) {
 			return a.categoryFor(instance, rootFolder, rewritePath(rootFolder, options.PathRewrites), a.Cache.Snapshot().RootFolders())
@@ -507,11 +516,18 @@ func (a ArrSync) GetImport(ctx context.Context, id, afterItemID int64, limit int
 // package's own boundary error, the same shape every other adapter keeps
 // (ImportRevert's own ErrImportSessionReverted pair).
 func (a ArrSync) Revert(ctx context.Context, id int64) (apiserver.ArrImportRevertResult, error) {
+	run, err := a.Imports.Get(ctx, id)
+	if err != nil {
+		return apiserver.ArrImportRevertResult{}, err
+	}
 	result, err := a.Reverter.Revert(ctx, id)
 	if errors.Is(err, library.ErrArrImportNotDone) {
 		return apiserver.ArrImportRevertResult{}, apiserver.ErrArrImportNotDone
 	}
 	if err != nil {
+		return apiserver.ArrImportRevertResult{}, err
+	}
+	if err := a.Links.ForgetSubjects(ctx, run.InstanceID); err != nil {
 		return apiserver.ArrImportRevertResult{}, err
 	}
 	errs := make([]string, len(result.Errors))

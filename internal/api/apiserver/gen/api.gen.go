@@ -8273,8 +8273,11 @@ type ArrInstance struct {
 	PushMonitoring *bool `json:"push_monitoring,omitempty"`
 
 	// PushRunning A send of monitoring is under way.
-	PushRunning *bool     `json:"push_running,omitempty"`
-	UpdatedAt   time.Time `json:"updated_at"`
+	PushRunning *bool `json:"push_running,omitempty"`
+
+	// SyncPeople Keep the performers, studios and person lists of a Whisparr or Radarr in step with follows and favorites. What is sent back also needs push_monitoring.
+	SyncPeople *bool     `json:"sync_people,omitempty"`
+	UpdatedAt  time.Time `json:"updated_at"`
 }
 
 // ArrPreviewFilter defines model for ArrPreviewFilter.
@@ -17994,6 +17997,9 @@ type UpdateArrInstanceRequest struct {
 
 	// PushMonitoring Absent keeps what it is.
 	PushMonitoring *bool `json:"push_monitoring,omitempty"`
+
+	// SyncPeople Absent keeps what it is.
+	SyncPeople *bool `json:"sync_people,omitempty"`
 }
 
 // UpdateDownloaderRequest defines model for UpdateDownloaderRequest.

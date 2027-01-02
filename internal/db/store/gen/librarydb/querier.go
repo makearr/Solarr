@@ -168,6 +168,7 @@ type Querier interface {
 	CopyWorkItemsToCategory(ctx context.Context, arg CopyWorkItemsToCategoryParams) (int64, error)
 	CountAllWorks(ctx context.Context) (int64, error)
 	CountAllowedReleases(ctx context.Context, arg CountAllowedReleasesParams) (int64, error)
+	CountArrLinksWatching(ctx context.Context, arg CountArrLinksWatchingParams) (int64, error)
 	// The "artists" count for one category (ADR-54's person-entity navigation levels,
 	// e.g. music's Artists): distinct persons credited with role 'artist' on a work
 	// visible to the category. Hard-codes the 'artist' role, the same way
@@ -392,6 +393,8 @@ type Querier interface {
 	// A refresh rewrites the numbers one provider gave a part, so a mapping it dropped goes too.
 	DeleteAltNumberingByProvider(ctx context.Context, arg DeleteAltNumberingByProviderParams) error
 	DeleteArrLinksForInstance(ctx context.Context, instanceID int64) error
+	// A reverted import takes its follows along; a link left behind would read that as a person unfollowing.
+	DeleteArrSubjectLinksForInstance(ctx context.Context, instanceID int64) error
 	// What was derived from a file's old bytes goes with them (SetMediaObjectContent).
 	DeleteAudioFingerprint(ctx context.Context, mediaObjectID int64) error
 	DeleteClassificationValue(ctx context.Context, arg DeleteClassificationValueParams) error
@@ -1896,7 +1899,11 @@ type Querier interface {
 	MoveUnidentifiedWithPath(ctx context.Context, arg MoveUnidentifiedWithPathParams) error
 	MoveWorkItemsToCategory(ctx context.Context, arg MoveWorkItemsToCategoryParams) (int64, error)
 	NewestChange(ctx context.Context, categoryID int64) (int64, error)
+	// When the newest enabled follow of anybody was made; 0: nobody follows.
+	NewestEnabledSubscriptionForSubject(ctx context.Context, arg NewestEnabledSubscriptionForSubjectParams) (int64, error)
 	NewestGone(ctx context.Context) (int64, error)
+	// The newest enabled follow a people sync did not make; 0: none.
+	NewestOwnFollow(ctx context.Context, arg NewestOwnFollowParams) (int64, error)
 	NextCategoryItemIDs(ctx context.Context, arg NextCategoryItemIDsParams) ([]int64, error)
 	NextChangeSeq(ctx context.Context) (int64, error)
 	// newest_release.
@@ -2091,6 +2098,7 @@ type Querier interface {
 	SetAcquisitionState(ctx context.Context, arg SetAcquisitionStateParams) error
 	SetArrImportState(ctx context.Context, arg SetArrImportStateParams) error
 	SetArrLinkSynced(ctx context.Context, arg SetArrLinkSyncedParams) error
+	SetArrLinkWatched(ctx context.Context, arg SetArrLinkWatchedParams) error
 	SetAudioFingerprint(ctx context.Context, arg SetAudioFingerprintParams) error
 	SetAudioFingerprintPrefix(ctx context.Context, arg SetAudioFingerprintPrefixParams) error
 	SetCertificationAge(ctx context.Context, arg SetCertificationAgeParams) error

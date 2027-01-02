@@ -33,7 +33,7 @@ const (
 	nameListScheduleCron           = "50 * * * *"    // hourly; each list is read once its own cadence has passed
 	arrPullScheduleCron            = "20 * * * *"    // hourly; only connections whose pull is automatic
 	prowlarrSyncScheduleCron       = "5 * * * *"     // hourly; only connections whose sync is automatic
-	arrPushScheduleCron            = "50 */6 * * *"  // every six hours; only connections that send monitoring back
+	arrPushScheduleCron            = "50 */6 * * *"  // every six hours; people both ways, monitoring back where asked
 	picturesScheduleCron           = "10 * * * *"    // hourly; 1,500 series pictures a run until the library's are all kept
 	tagWritebackScheduleCron       = "45 * * * *"    // every hour, paced to 2000 files a run
 	discographyScheduleCron        = "0 4 * * 1"     // Mondays at 04:00; the provider caches, so only new artists cost requests
@@ -194,7 +194,7 @@ func (p *process) buildTaskRegistry() *jobs.TaskRegistry {
 		Tier: string(settings.TierNormal), Category: jobs.CategoryMetadata, Enqueue: p.enqueueArrPull,
 	})
 	registry.MustRegister(jobs.Task{
-		Key: "arr_push", Name: "Send monitoring back to the *Arrs", DefaultCadence: arrPushScheduleCron,
+		Key: "arr_push", Name: "Keep monitoring in step with the *Arrs", DefaultCadence: arrPushScheduleCron,
 		Tier: string(settings.TierAdvanced), Category: jobs.CategoryMetadata, Enqueue: p.enqueueArrPush,
 	})
 	registry.MustRegister(jobs.Task{

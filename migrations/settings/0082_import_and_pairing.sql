@@ -186,3 +186,7 @@ CREATE TABLE discover_auto_row (
   search      INTEGER NOT NULL DEFAULT 0 CHECK (search IN (0, 1))
 );
 CREATE INDEX discover_auto_row_category ON discover_auto_row(category_id);
+
+-- Whether performers, studios and person lists are kept in step, and since when: older follows are never sent.
+ALTER TABLE arr_instance ADD COLUMN sync_people INTEGER NOT NULL DEFAULT 1 CHECK (sync_people IN (0, 1));
+ALTER TABLE arr_instance ADD COLUMN people_synced_at INTEGER NOT NULL DEFAULT 0;

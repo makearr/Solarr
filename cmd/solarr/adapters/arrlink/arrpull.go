@@ -11,6 +11,7 @@ import (
 	"github.com/makearr/Solarr/internal/api/apiserver"
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/importing/arrimport"
+	"github.com/makearr/Solarr/internal/importing/arrmap"
 	"github.com/makearr/Solarr/internal/jobs"
 	"github.com/makearr/Solarr/internal/media"
 )
@@ -194,6 +195,9 @@ func (a ArrSync) importLists(ctx context.Context, instance settings.ArrInstance,
 	}
 	var failures, skipped []string
 	for _, entry := range found3 {
+		if watcher, ok := a.watcherOf(instance); ok && readsList(watcher, entry.Implementation) {
+			continue
+		}
 		listType, optionKey, optionValue, mapped := mapArrImportList(entry)
 		if !mapped {
 			skipped = append(skipped, entry.Name+" ("+entry.Implementation+")")
@@ -218,6 +222,12 @@ func (a ArrSync) importLists(ctx context.Context, instance settings.ArrInstance,
 		return fmt.Errorf("import lists into %s: %s", category.Name, strings.Join(failures, "; "))
 	}
 	return nil
+}
+
+// readsList says the people sync reads lists of this implementation itself.
+func readsList(watcher arrmap.Watcher, implementation string) bool {
+	lists, ok := watcher.(arrmap.ListWatcher)
+	return ok && strings.EqualFold(implementation, lists.WatchedList())
 }
 
 // mapArrImportList reads an *Arr list as the Solarr list type that reads the same list, with its one setting.

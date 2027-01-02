@@ -20150,6 +20150,11 @@ components:
           description: >-
             Send the monitored flag of what an import brought in back to the *Arr when it changes here. The one write
             Solarr ever makes to an *Arr; off unless turned on.
+        sync_people:
+          type: boolean
+          description: >-
+            Keep the performers, studios and person lists of a Whisparr or Radarr in step with follows and favorites. What
+            is sent back also needs push_monitoring.
         last_pushed_at: { type: string, format: date-time }
         push_running: { type: boolean, description: A send of monitoring is under way. }
         last_push:
@@ -21084,6 +21089,7 @@ components:
         category_id: { type: integer, format: int64 }
         enabled: { type: boolean, default: true }
         push_monitoring: { type: boolean, description: Absent keeps what it is. }
+        sync_people: { type: boolean, description: Absent keeps what it is. }
 
     ArrImportRun:
       type: object

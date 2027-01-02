@@ -1699,8 +1699,8 @@ func (q *Queries) ListPersonIDsByExternalIDs(ctx context.Context, arg ListPerson
 const listSubscriptionsForSubject = `-- name: ListSubscriptionsForSubject :many
 SELECT id, subject_type, subject_id, media_types_json, roles_json, category_id,
        profile_id, filters_json, monitor_back_catalogue, enabled, user_id, created_at
-FROM subscription WHERE subject_type = ? AND subject_id = ? AND user_id IS ?
-ORDER BY category_id, id
+FROM subscription WHERE subject_type = ? AND subject_id = ? AND (user_id IS ? OR user_id IS NULL)
+ORDER BY category_id, user_id IS NULL, id
 `
 
 type ListSubscriptionsForSubjectParams struct {
@@ -1823,6 +1823,23 @@ func (q *Queries) ListTagsForSubjectWithName(ctx context.Context, arg ListTagsFo
 		return nil, err
 	}
 	return items, nil
+}
+
+const newestEnabledSubscriptionForSubject = `-- name: NewestEnabledSubscriptionForSubject :one
+SELECT CAST(COALESCE(MAX(created_at), 0) AS INTEGER) AS newest FROM subscription WHERE subject_type = ? AND subject_id = ? AND enabled = 1
+`
+
+type NewestEnabledSubscriptionForSubjectParams struct {
+	SubjectType string
+	SubjectID   int64
+}
+
+// When the newest enabled follow of anybody was made; 0: nobody follows.
+func (q *Queries) NewestEnabledSubscriptionForSubject(ctx context.Context, arg NewestEnabledSubscriptionForSubjectParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, newestEnabledSubscriptionForSubject, arg.SubjectType, arg.SubjectID)
+	var newest int64
+	err := row.Scan(&newest)
+	return newest, err
 }
 
 const personDependents = `-- name: PersonDependents :one

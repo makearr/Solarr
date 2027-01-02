@@ -67,6 +67,10 @@ type ArrInstance struct {
 	LastPushedAt   *int64
 	// LastPush is what the last send did; nil until one has run.
 	LastPush *ArrPush
+	// SyncPeople keeps performers, studios and person lists in step with follows.
+	SyncPeople bool
+	// PeopleSyncedAt is when that first ran, 0 before it did: follows older than it are never sent.
+	PeopleSyncedAt int64
 	// SyncJSON holds a Prowlarr connection's ProwlarrSync, or another app's ArrPull, empty until set.
 	SyncJSON string
 }
@@ -353,6 +357,28 @@ func (c *Cache) UpdateArrInstance(ctx context.Context, id int64, request ArrInst
 	return c.GetArrInstance(ctx, id)
 }
 
+// SetArrInstanceSyncPeople switches the people sync of one connection.
+func (c *Cache) SetArrInstanceSyncPeople(ctx context.Context, id int64, on bool, at int64) error {
+	err := c.writeRows(ctx, func(ctx context.Context, queries *settingsdb.Queries) error {
+		return queries.SetArrInstanceSyncPeople(ctx, settingsdb.SetArrInstanceSyncPeopleParams{SyncPeople: boolToInt(on), UpdatedAt: at, ID: id})
+	})
+	if err != nil {
+		return fmt.Errorf("settings: arr instance %d people sync: %w", id, err)
+	}
+	return nil
+}
+
+// SetArrInstancePeopleSynced records the first people sync of a connection; a later one leaves it.
+func (c *Cache) SetArrInstancePeopleSynced(ctx context.Context, id, at int64) error {
+	err := c.writeRows(ctx, func(ctx context.Context, queries *settingsdb.Queries) error {
+		return queries.SetArrInstancePeopleSynced(ctx, settingsdb.SetArrInstancePeopleSyncedParams{PeopleSyncedAt: at, ID: id})
+	})
+	if err != nil {
+		return fmt.Errorf("settings: arr instance %d people sync: %w", id, err)
+	}
+	return nil
+}
+
 // SetArrInstanceAPIKey is separate from UpdateArrInstance because Seal makes a fresh nonce each call, so resealing on every edit would be churn.
 func (c *Cache) SetArrInstanceAPIKey(ctx context.Context, id int64, apiKey secrets.Secret, at int64) error {
 	if c.cipher == nil {
@@ -429,7 +455,7 @@ func convertArrInstance(row settingsdb.ArrInstance) ArrInstance {
 		CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt,
 		LastSyncedAt: nullInt64Ptr(row.LastSyncedAt), LastSyncError: row.LastSyncError.String,
 		PushMonitoring: row.PushMonitoring != 0, LastPushedAt: nullInt64Ptr(row.LastPushedAt), SyncJSON: row.SyncJson.String,
-		LastPush: lastPush(row.LastPushJson),
+		LastPush: lastPush(row.LastPushJson), SyncPeople: row.SyncPeople != 0, PeopleSyncedAt: row.PeopleSyncedAt,
 	}
 }
 

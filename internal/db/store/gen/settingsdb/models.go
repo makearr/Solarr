@@ -52,6 +52,8 @@ type ArrInstance struct {
 	LastPushedAt   sql.NullInt64
 	SyncJson       sql.NullString
 	LastPushJson   string
+	SyncPeople     int64
+	PeopleSyncedAt int64
 }
 
 type BlockEntry struct {

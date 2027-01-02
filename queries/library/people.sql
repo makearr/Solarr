@@ -280,11 +280,15 @@ ORDER BY id LIMIT 1;
 -- name: ListSubscriptionsForSubject :many
 SELECT id, subject_type, subject_id, media_types_json, roles_json, category_id,
        profile_id, filters_json, monitor_back_catalogue, enabled, user_id, created_at
-FROM subscription WHERE subject_type = ? AND subject_id = ? AND user_id IS ?
-ORDER BY category_id, id;
+FROM subscription WHERE subject_type = ? AND subject_id = ? AND (user_id IS ? OR user_id IS NULL)
+ORDER BY category_id, user_id IS NULL, id;
 
 -- name: CountEnabledSubscriptionsForSubject :one
 SELECT CAST(COUNT(*) AS INTEGER) AS follows FROM subscription WHERE subject_type = ? AND subject_id = ? AND enabled = 1;
+
+-- When the newest enabled follow of anybody was made; 0: nobody follows.
+-- name: NewestEnabledSubscriptionForSubject :one
+SELECT CAST(COALESCE(MAX(created_at), 0) AS INTEGER) AS newest FROM subscription WHERE subject_type = ? AND subject_id = ? AND enabled = 1;
 
 -- name: DeleteSubscription :exec
 DELETE FROM subscription WHERE id = ?;

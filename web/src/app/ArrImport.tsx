@@ -210,6 +210,7 @@ function InstanceCard({
 
       <ArrConnectionTools instanceId={instance.id} app={instance.app} />
       {instance.app !== "prowlarr" && instance.app !== "kapowarr" && instance.app !== "mylar3" && <PushMonitoring instance={instance} onChanged={onChanged} />}
+      {(instance.app === "whisparr" || instance.app === "radarr") && <SyncPeople instance={instance} onChanged={onChanged} />}
 
       {expanded && <InstanceHistory instanceId={instance.id} />}
     </li>
@@ -289,6 +290,31 @@ function EditInstance({ instance, onDone }: { instance: ArrInstance; onDone: () 
       </Button>
       {save.isError && <p className="w-full text-xs text-danger">{(save.error as { detail?: string }).detail ?? t("arrImport.thatConnectionCouldNotBe")}</p>}
     </form>
+  );
+}
+
+/** Whether performers, studios or person lists of this connection are kept in step with follows. */
+function SyncPeople({ instance, onChanged }: { instance: ArrInstance; onChanged: () => void }) {
+  const toggle = useMutation({
+    meta: { handlesErrors: true },
+    mutationFn: async (on: boolean) => {
+      await ok(api.PATCH("/arr/instances/{id}", {
+        params: { path: { id: instance.id } },
+        body: { name: instance.name, base_url: instance.base_url, category_id: instance.category_id, enabled: instance.enabled, sync_people: on },
+      }));
+    },
+    onSuccess: onChanged,
+  });
+  const radarr = instance.app === "radarr";
+  return (
+    <div className="flex flex-wrap items-center gap-2 text-xs text-ink-muted">
+      <label className="flex items-center gap-1.5">
+        <input type="checkbox" checked={instance.sync_people === true} disabled={toggle.isPending} onChange={(event) => toggle.mutate(event.target.checked)} />
+        <span>{t(radarr ? "arrImport.syncPersonLists" : "arrImport.syncPeople")}</span>
+      </label>
+      <span>{t(radarr ? "arrImport.syncPersonListsHelp" : "arrImport.syncPeopleHelp")}</span>
+      {toggle.isError && <span className="text-danger">{(toggle.error as { detail?: string }).detail ?? t("setup.test.other")}</span>}
+    </div>
   );
 }
 

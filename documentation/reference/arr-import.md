@@ -48,9 +48,25 @@ connection or in the setup assistant). It is the one thing Solarr writes to an *
 - Solarr's state stands: a work is monitored when any of its wanted items is, a person or studio when someone follows them. What
   differs at the *Arr is written over it. To take the *Arr's state instead, run an import for the monitoring status only.
 - Only what is linked is read: books and albums by their ids, in batches, not the app's whole list.
-- It runs every six hours (*Send monitoring back to the *Arrs* in the scheduler), and *Send now* on the connection starts it at
+- It runs every six hours (*Keep monitoring in step with the *Arrs* in the scheduler), and *Send now* on the connection starts it at
   once. It runs apart from the request (`POST /arr/instances/{id}/push` answers 202); the connection shows that it is sending,
   then when it last did, how many items changed and why it stopped short.
+
+## People and studios
+
+A Whisparr (v3 and v5) connection keeps its performers and studios in step with follows, and a Radarr connection its *TMDb
+person* import lists (**on** per connection, `sync_people`). It runs after an import of the connection finished: with that
+import, on the schedule above, and with *Send now*. Reading needs no `push_monitoring` and also happens in safe mode and
+observe mode; nothing is sent there.
+
+- A monitored performer or studio, and the person of an enabled list, is followed (performers and people with their whole
+  back catalogue) and made a favorite of every user.
+- The value both sides last agreed on (`arr_link.synced_monitored`) says who moved. Unmonitored at the app, or the list gone:
+  only a follow the sync made is ended, and only when no other connection monitors that person.
+- A follow or unfollow made in Solarr is sent to Whisparr as `monitored`, with `push_monitoring`. Follows older than the
+  connection's first pass are never sent, nor are follows another connection's sync made. A performer Whisparr does not
+  list is not added to it. Radarr has no monitored cast and is only read.
+- Reverting an import forgets the connection's people links, so the removed follows are not read as unfollows.
 
 ## Living beside the *Arrs
 

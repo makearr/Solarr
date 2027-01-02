@@ -59,3 +59,32 @@ func TestFollows_AreOnePerLibrary(t *testing.T) {
 		t.Errorf("Followed = %v, %v; want false with no follow left", followed, err)
 	}
 }
+
+// An import follows for nobody in particular: every user sees that follow and can end it; another user's stays theirs.
+func TestFollows_OfNoUserAreEverybodys(t *testing.T) {
+	opened, _ := newLibrary(t)
+	subscriptions := library.NewSubscriptions(opened)
+	person := createPerson(t, opened, "Plays And Sings")
+	subject := library.Subject{Type: "person", ID: person.ID}
+	request := library.FollowRequest{CategoryID: 2, MediaType: "tv"}
+	for _, user := range []int64{0, 9} {
+		if _, err := subscriptions.Follow(t.Context(), firstSeen, subject, user, request); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if follows, err := subscriptions.FollowsOf(t.Context(), subject, 7); err != nil || len(follows) != 1 {
+		t.Fatalf("FollowsOf = %+v, %v; want the ownerless follow", follows, err)
+	}
+	if follows, err := subscriptions.FollowsOf(t.Context(), subject, 9); err != nil || len(follows) != 1 {
+		t.Fatalf("FollowsOf = %+v, %v; want one per library", follows, err)
+	}
+	if err := subscriptions.Unfollow(t.Context(), subject, 7, 2); err != nil {
+		t.Fatal(err)
+	}
+	if follows, err := subscriptions.FollowsOf(t.Context(), subject, 7); err != nil || len(follows) != 0 {
+		t.Errorf("after unfollowing: %+v, %v", follows, err)
+	}
+	if follows, err := subscriptions.FollowsOf(t.Context(), subject, 9); err != nil || len(follows) != 1 {
+		t.Errorf("another user's follow: %+v, %v; want it kept", follows, err)
+	}
+}

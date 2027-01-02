@@ -249,3 +249,6 @@ CREATE TABLE work_merge_refused (
   PRIMARY KEY (low_id, high_id)
 ) WITHOUT ROWID;
 CREATE INDEX work_merge_refused_high ON work_merge_refused(high_id);
+
+-- When the *Arr people sync made the follow a link stands for; 0: it made none, so it never ends it.
+ALTER TABLE arr_link ADD COLUMN followed_at INTEGER NOT NULL DEFAULT 0;

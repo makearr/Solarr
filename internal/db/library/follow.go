@@ -115,18 +115,26 @@ func setSubjectMonitored(ctx context.Context, queries *librarydb.Queries, subjec
 func (s Subscriptions) Unfollow(ctx context.Context, subject Subject, userID, categoryID int64) error {
 	err := s.store.Write(ctx, store.PrioInteractive, func(ctx context.Context, tx *sql.Tx) error {
 		queries := librarydb.New(tx)
-		existing, err := queries.GetSubscriptionForSubject(ctx, librarydb.GetSubscriptionForSubjectParams{
-			SubjectType: subject.Type, SubjectID: subject.ID, UserID: sql.NullInt64{Int64: userID, Valid: userID != 0},
-			CategoryID: sql.NullInt64{Int64: categoryID, Valid: categoryID != 0},
-		})
-		if errors.Is(err, sql.ErrNoRows) {
+		// An import's follow has no user, and whoever unfollows must end it with their own.
+		ended := false
+		for _, owner := range []int64{userID, 0} {
+			existing, err := queries.GetSubscriptionForSubject(ctx, librarydb.GetSubscriptionForSubjectParams{
+				SubjectType: subject.Type, SubjectID: subject.ID, UserID: sql.NullInt64{Int64: owner, Valid: owner != 0},
+				CategoryID: sql.NullInt64{Int64: categoryID, Valid: categoryID != 0},
+			})
+			if errors.Is(err, sql.ErrNoRows) {
+				continue
+			}
+			if err != nil {
+				return err
+			}
+			if err := queries.DeleteSubscription(ctx, existing.ID); err != nil {
+				return err
+			}
+			ended = true
+		}
+		if !ended {
 			return nil
-		}
-		if err != nil {
-			return err
-		}
-		if err := queries.DeleteSubscription(ctx, existing.ID); err != nil {
-			return err
 		}
 		remaining, err := queries.CountEnabledSubscriptionsForSubject(ctx, librarydb.CountEnabledSubscriptionsForSubjectParams{
 			SubjectType: subject.Type, SubjectID: subject.ID,
@@ -142,7 +150,7 @@ func (s Subscriptions) Unfollow(ctx context.Context, subject Subject, userID, ca
 	return nil
 }
 
-// FollowsOf answers the user's follows of a subject, one per library.
+// FollowsOf answers the user's follows of a subject, one per library; a follow of no user (an import's) is everybody's.
 func (s Subscriptions) FollowsOf(ctx context.Context, subject Subject, userID int64) ([]Subscription, error) {
 	rows, err := librarydb.New(s.store.Read()).ListSubscriptionsForSubject(ctx, librarydb.ListSubscriptionsForSubjectParams{
 		SubjectType: subject.Type, SubjectID: subject.ID, UserID: sql.NullInt64{Int64: userID, Valid: userID != 0},
@@ -150,9 +158,13 @@ func (s Subscriptions) FollowsOf(ctx context.Context, subject Subject, userID in
 	if err != nil {
 		return nil, fmt.Errorf("library: follows of %s %d: %w", subject.Type, subject.ID, err)
 	}
-	out := make([]Subscription, len(rows))
-	for i, row := range rows {
-		out[i] = subscriptionFrom(row)
+	out := make([]Subscription, 0, len(rows))
+	for _, row := range rows {
+		// The user's own follow sorts before the ownerless one of the same library.
+		if len(out) > 0 && out[len(out)-1].CategoryID == row.CategoryID.Int64 {
+			continue
+		}
+		out = append(out, subscriptionFrom(row))
 	}
 	return out, nil
 }
@@ -166,6 +178,17 @@ func (s Subscriptions) Followed(ctx context.Context, subject Subject) (bool, err
 		return false, fmt.Errorf("library: followed %s %d: %w", subject.Type, subject.ID, err)
 	}
 	return count > 0, nil
+}
+
+// NewestFollow is when the newest enabled follow of the subject by anybody was made; 0 when nobody follows.
+func (s Subscriptions) NewestFollow(ctx context.Context, subject Subject) (int64, error) {
+	newest, err := librarydb.New(s.store.Read()).NewestEnabledSubscriptionForSubject(ctx, librarydb.NewestEnabledSubscriptionForSubjectParams{
+		SubjectType: subject.Type, SubjectID: subject.ID,
+	})
+	if err != nil {
+		return 0, fmt.Errorf("library: newest follow of %s %d: %w", subject.Type, subject.ID, err)
+	}
+	return newest, nil
 }
 
 // Get answers one subscription by id.

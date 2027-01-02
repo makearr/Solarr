@@ -10,6 +10,24 @@ import (
 	"database/sql"
 )
 
+const countArrLinksWatching = `-- name: CountArrLinksWatching :one
+SELECT CAST(COUNT(*) AS INTEGER) AS watching FROM arr_link
+WHERE local_kind = ? AND local_id = ? AND instance_id <> ? AND synced_monitored = 1
+`
+
+type CountArrLinksWatchingParams struct {
+	LocalKind  string
+	LocalID    int64
+	InstanceID int64
+}
+
+func (q *Queries) CountArrLinksWatching(ctx context.Context, arg CountArrLinksWatchingParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countArrLinksWatching, arg.LocalKind, arg.LocalID, arg.InstanceID)
+	var watching int64
+	err := row.Scan(&watching)
+	return watching, err
+}
+
 const deleteArrLinksForInstance = `-- name: DeleteArrLinksForInstance :exec
 DELETE FROM arr_link WHERE instance_id = ?
 `
@@ -19,8 +37,18 @@ func (q *Queries) DeleteArrLinksForInstance(ctx context.Context, instanceID int6
 	return err
 }
 
+const deleteArrSubjectLinksForInstance = `-- name: DeleteArrSubjectLinksForInstance :exec
+DELETE FROM arr_link WHERE instance_id = ? AND local_kind <> 'work'
+`
+
+// A reverted import takes its follows along; a link left behind would read that as a person unfollowing.
+func (q *Queries) DeleteArrSubjectLinksForInstance(ctx context.Context, instanceID int64) error {
+	_, err := q.db.ExecContext(ctx, deleteArrSubjectLinksForInstance, instanceID)
+	return err
+}
+
 const listArrLinksForInstance = `-- name: ListArrLinksForInstance :many
-SELECT source_kind, source_id, local_kind, local_id, synced_monitored FROM arr_link WHERE instance_id = ? ORDER BY source_kind, source_id
+SELECT source_kind, source_id, local_kind, local_id, synced_monitored, followed_at FROM arr_link WHERE instance_id = ? ORDER BY source_kind, source_id
 `
 
 type ListArrLinksForInstanceRow struct {
@@ -29,6 +57,7 @@ type ListArrLinksForInstanceRow struct {
 	LocalKind       string
 	LocalID         int64
 	SyncedMonitored sql.NullInt64
+	FollowedAt      int64
 }
 
 func (q *Queries) ListArrLinksForInstance(ctx context.Context, instanceID int64) ([]ListArrLinksForInstanceRow, error) {
@@ -46,6 +75,7 @@ func (q *Queries) ListArrLinksForInstance(ctx context.Context, instanceID int64)
 			&i.LocalKind,
 			&i.LocalID,
 			&i.SyncedMonitored,
+			&i.FollowedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -76,6 +106,26 @@ func (q *Queries) MoveArrLinks(ctx context.Context, arg MoveArrLinksParams) erro
 	return err
 }
 
+const newestOwnFollow = `-- name: NewestOwnFollow :one
+SELECT CAST(COALESCE(MAX(s.created_at), 0) AS INTEGER) AS newest FROM subscription s
+WHERE s.subject_type = ?1 AND s.subject_id = ?2 AND s.enabled = 1
+  AND NOT (s.user_id IS NULL AND EXISTS (SELECT 1 FROM arr_link l
+           WHERE l.local_kind = s.subject_type AND l.local_id = s.subject_id AND l.followed_at = s.created_at))
+`
+
+type NewestOwnFollowParams struct {
+	SubjectType string
+	SubjectID   int64
+}
+
+// The newest enabled follow a people sync did not make; 0: none.
+func (q *Queries) NewestOwnFollow(ctx context.Context, arg NewestOwnFollowParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, newestOwnFollow, arg.SubjectType, arg.SubjectID)
+	var newest int64
+	err := row.Scan(&newest)
+	return newest, err
+}
+
 const setArrLinkSynced = `-- name: SetArrLinkSynced :exec
 UPDATE arr_link SET synced_monitored = ? WHERE instance_id = ? AND source_kind = ? AND source_id = ?
 `
@@ -90,6 +140,29 @@ type SetArrLinkSyncedParams struct {
 func (q *Queries) SetArrLinkSynced(ctx context.Context, arg SetArrLinkSyncedParams) error {
 	_, err := q.db.ExecContext(ctx, setArrLinkSynced,
 		arg.SyncedMonitored,
+		arg.InstanceID,
+		arg.SourceKind,
+		arg.SourceID,
+	)
+	return err
+}
+
+const setArrLinkWatched = `-- name: SetArrLinkWatched :exec
+UPDATE arr_link SET synced_monitored = ?, followed_at = ? WHERE instance_id = ? AND source_kind = ? AND source_id = ?
+`
+
+type SetArrLinkWatchedParams struct {
+	SyncedMonitored sql.NullInt64
+	FollowedAt      int64
+	InstanceID      int64
+	SourceKind      string
+	SourceID        string
+}
+
+func (q *Queries) SetArrLinkWatched(ctx context.Context, arg SetArrLinkWatchedParams) error {
+	_, err := q.db.ExecContext(ctx, setArrLinkWatched,
+		arg.SyncedMonitored,
+		arg.FollowedAt,
 		arg.InstanceID,
 		arg.SourceKind,
 		arg.SourceID,

@@ -22,14 +22,9 @@ var ErrSafeMode = errors.New("safe mode sends nothing to an *Arr")
 // PushResult is what one send of monitoring did: how many items it looked at and how many it changed at the *Arr.
 type PushResult = apiserver.ArrPushResult
 
-// Run is the job of the schedule that sends monitoring back: every connection that asked for it, one after another.
+// Run is the job of the schedule that keeps monitoring in step: people both ways for every connection that syncs them,
+// then what a connection asked to have sent back. In safe mode people are only read.
 func (a ArrSync) Run(ctx context.Context, _ jobs.Job) error {
-	if a.SafeMode {
-		if a.Logger != nil {
-			a.Logger.Info("skipped: safe mode", "job", "arr monitoring push")
-		}
-		return nil
-	}
 	instances, err := a.Cache.ArrInstances(ctx)
 	if err != nil {
 		return err
@@ -37,7 +32,13 @@ func (a ArrSync) Run(ctx context.Context, _ jobs.Job) error {
 	mode := a.Cache.Snapshot().SolarrMode()
 	var failures []error
 	for _, instance := range instances {
-		if !instance.Enabled || !mode.PushesMonitoring(instance.PushMonitoring) || !a.supported(instance.App) || instance.App.ReadOnly() {
+		if !instance.Enabled || !a.supported(instance.App) {
+			continue
+		}
+		if err := a.runPeople(ctx, instance); err != nil {
+			failures = append(failures, fmt.Errorf("%s: %w", instance.Name, err))
+		}
+		if a.SafeMode || !mode.PushesMonitoring(instance.PushMonitoring) || instance.App.ReadOnly() {
 			continue
 		}
 		// Pull first: a change made in the *Arr since the last run is taken in before Solarr's older value is sent.
@@ -54,23 +55,30 @@ func (a ArrSync) Run(ctx context.Context, _ jobs.Job) error {
 	return errors.Join(failures...)
 }
 
+// runPeople is one connection's people sync of the schedule, after an import of it finished.
+func (a ArrSync) runPeople(ctx context.Context, instance settings.ArrInstance) error {
+	if _, ok := a.watcherOf(instance); !ok {
+		return nil
+	}
+	done, err := a.imported(ctx, instance.ID)
+	if err != nil || !done || !a.Progress.startPush(instance.ID) {
+		return err
+	}
+	defer a.Progress.endPush(instance.ID)
+	_, err = a.syncPeople(ctx, instance, 0)
+	return err
+}
+
 // pullMonitored brings what the *Arr monitors and Solarr lacks into Solarr, as a companion does after sending its own
 // changes. It only follows an import the person ran and finished, so the folders and mappings were chosen by them.
 func (a ArrSync) pullMonitored(ctx context.Context, instance settings.ArrInstance) error {
-	runs, err := a.Imports.ListForInstance(ctx, instance.ID)
-	if err != nil {
+	done, err := a.imported(ctx, instance.ID)
+	if err != nil || !done {
 		return err
 	}
-	finished := false
-	for _, run := range runs {
-		if run.State == library.ArrImportDone {
-			finished = true
-		}
-	}
-	if !finished {
-		return nil
-	}
-	if _, err := a.Sync(ctx, instance.ID, apiserver.ArrSyncOptions{Monitored: true, Albums: "all"}); err != nil && !errors.Is(err, apiserver.ErrArrSyncAlreadyRunning) {
+	_, people := a.watcherOf(instance)
+	options := apiserver.ArrSyncOptions{Monitored: true, Albums: "all", SkipPeople: people}
+	if _, err := a.Sync(ctx, instance.ID, options); err != nil && !errors.Is(err, apiserver.ErrArrSyncAlreadyRunning) {
 		return err
 	}
 	return nil
@@ -326,19 +334,20 @@ func (p *pusher) linkedIDs(kind string) []int64 {
 func (p *pusher) whisparr(ctx context.Context) error {
 	whisparr := p.client.Whisparr()
 	var failures []error
-	performers, err := whisparr.Performers(ctx)
+	// Performers and studios are follows, which the people sync compares both ways.
+	instance, err := p.sync.Cache.GetArrInstance(ctx, p.instanceID)
 	if err != nil {
 		return err
 	}
-	for _, performer := range performers {
-		failures = append(failures, p.send(ctx, arrmap.LinkPerformer, performer.ID, performer.Monitored, arrimport.WhisparrPerformerPath, whisparr.SetMonitored))
-	}
-	studios, err := whisparr.Studios(ctx)
+	done, err := p.sync.imported(ctx, p.instanceID)
 	if err != nil {
-		return errors.Join(append(failures, err)...)
+		return err
 	}
-	for _, studio := range studios {
-		failures = append(failures, p.send(ctx, arrmap.LinkStudio, studio.ID, studio.Monitored, arrimport.WhisparrStudioPath, whisparr.SetMonitored))
+	if done {
+		people, err := p.sync.syncPeople(ctx, instance, 0)
+		p.result.Checked += people.Checked
+		p.result.Changed += people.Changed
+		failures = append(failures, err)
 	}
 	if len(p.links[arrmap.LinkScene]) > 0 {
 		scenes, err := whisparr.Items(ctx)

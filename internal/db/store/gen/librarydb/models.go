@@ -124,6 +124,7 @@ type ArrLink struct {
 	LocalKind       string
 	LocalID         int64
 	SyncedMonitored sql.NullInt64
+	FollowedAt      int64
 }
 
 type Artwork struct {

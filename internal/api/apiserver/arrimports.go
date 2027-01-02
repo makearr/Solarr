@@ -45,6 +45,8 @@ type ArrSyncOptions struct {
 	Indexers, DownloadClients bool
 	// Limit stops after the first this many chosen items, to try an import on a few; zero is all of them.
 	Limit int
+	// SkipPeople is set by a pull that leaves performers and studios to the people sync; no request sets it.
+	SkipPeople bool
 }
 
 // ArrImportPreview is what an import would do, read without changing anything (ADR-52's preview step).

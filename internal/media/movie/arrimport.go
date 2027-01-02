@@ -25,6 +25,10 @@ type RadarrImport struct {
 	// Warm reads in bulk what Wikidata says of the films about to be added; nil warms nothing.
 	Warm     func(ctx context.Context, ids []string)
 	Monitors arrmap.Monitors
+	// Persons names the person of a Radarr person list; nil leaves a person the library lacks unfollowed.
+	Persons interface {
+		Person(ctx context.Context, id int64) (tmdb.Person, error)
+	}
 }
 
 // Import walks Radarr's movies.

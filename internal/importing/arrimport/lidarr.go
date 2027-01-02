@@ -519,6 +519,7 @@ type ImportList struct {
 	Name           string
 	Implementation string
 	Enabled        bool
+	RootFolderPath string
 	Fields         map[string]string
 }
 
@@ -526,7 +527,9 @@ type importListWire struct {
 	Name           string `json:"name"`
 	Implementation string `json:"implementation"`
 	Enable         bool   `json:"enable"`
+	Enabled        bool   `json:"enabled"`
 	EnableAuto     bool   `json:"enableAuto"`
+	RootFolderPath string `json:"rootFolderPath"`
 	Fields         []struct {
 		Name  string          `json:"name"`
 		Value json.RawMessage `json:"value"`
@@ -541,7 +544,8 @@ func (c LidarrClient) importLists(ctx context.Context, path string) ([]ImportLis
 	}
 	out := make([]ImportList, len(wire))
 	for index, entry := range wire {
-		found := ImportList{Name: entry.Name, Implementation: entry.Implementation, Enabled: entry.Enable || entry.EnableAuto, Fields: map[string]string{}}
+		found := ImportList{Name: entry.Name, Implementation: entry.Implementation, Enabled: entry.Enable || entry.Enabled || entry.EnableAuto,
+			RootFolderPath: entry.RootFolderPath, Fields: map[string]string{}}
 		for _, field := range entry.Fields {
 			var text string
 			if json.Unmarshal(field.Value, &text) != nil {

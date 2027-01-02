@@ -15052,6 +15052,8 @@ export interface components {
             last_sync_error?: string;
             /** @description Send the monitored flag of what an import brought in back to the *Arr when it changes here. The one write Solarr ever makes to an *Arr; off unless turned on. */
             push_monitoring?: boolean;
+            /** @description Keep the performers, studios and person lists of a Whisparr or Radarr in step with follows and favorites. What is sent back also needs push_monitoring. */
+            sync_people?: boolean;
             /** Format: date-time */
             last_pushed_at?: string;
             /** @description A send of monitoring is under way. */
@@ -15987,6 +15989,8 @@ export interface components {
             enabled: boolean;
             /** @description Absent keeps what it is. */
             push_monitoring?: boolean;
+            /** @description Absent keeps what it is. */
+            sync_people?: boolean;
         };
         ArrImportRun: {
             /** Format: int64 */

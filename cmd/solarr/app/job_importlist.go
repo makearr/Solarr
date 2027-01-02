@@ -55,7 +55,7 @@ func (p *process) enqueueImportListSync(ctx context.Context) (jobs.EnqueueResult
 }
 
 // arrPushJob sends the monitoring of what an import brought in back to the connections that asked for it.
-var arrPushJob = jobs.Definition{Name: "Sending monitoring back to the *Arrs", Type: "arr.push", Pool: jobs.PoolMetadata, Mutating: true, MaxAttempts: 1}
+var arrPushJob = jobs.Definition{Name: "Keeping monitoring in step with the *Arrs", Type: "arr.push", Pool: jobs.PoolMetadata, Mutating: true, MaxAttempts: 1}
 
 // registerArrPushJob wires that send.
 func (p *process) registerArrPushJob(registry *jobs.Registry, executor *jobs.Executor) error {

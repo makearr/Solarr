@@ -43,7 +43,7 @@ func (p *process) arrImporters() map[settings.ArrApp]arrmap.Importer {
 			Warm: warm("series", wikidata.FactSeries), Monitors: monitors, Tags: library.NewPeople(p.library), Filters: library.NewReleaseFilters(p.library), Logger: p.logger,
 		},
 		settings.ArrAppRadarr: movie.RadarrImport{
-			Adding: p.movieCatalog(), Cache: p.cache, ProfileFor: profileFor, Warm: warm("films", wikidata.FactFilm), Monitors: monitors,
+			Adding: p.movieCatalog(), Cache: p.cache, ProfileFor: profileFor, Warm: warm("films", wikidata.FactFilm), Monitors: monitors, Persons: p.tmdbShared,
 		},
 		settings.ArrAppWhisparr: adult.WhisparrImport{
 			Adding: p.adultCatalog(), Organisations: library.NewOrganisations(p.library), Monitors: monitors,
