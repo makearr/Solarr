@@ -868,7 +868,8 @@ func (c Consumer) match(ctx context.Context, root settings.RootFolder, categoryI
 			match.WorkID, match.Parts, match.Candidates, match.Ignored = unit.WorkID, file.Parts, file.Candidates, file.Ignored
 		}
 		// A source that stayed silent gave the file no real try: it waits and is asked about again.
-		if silence, silent := heard.Silent(request.Units[unitOf[i]]); silent {
+		unplaced := match.WorkID == 0 && (match.Work == nil || match.Work.External.Local())
+		if silence, silent := heard.Silent(request.Units[unitOf[i]]); silent && unplaced {
 			match.Retry, match.RetryAt = true, silence.Until
 		}
 		matches[i] = match

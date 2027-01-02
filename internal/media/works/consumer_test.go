@@ -21,6 +21,7 @@ import (
 	"github.com/makearr/Solarr/internal/media/works"
 	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/internal/platform/fsx"
+	"github.com/makearr/Solarr/internal/platform/httpx"
 	"github.com/makearr/Solarr/internal/platform/mediatool"
 	"github.com/makearr/Solarr/internal/scanning/scan"
 	"github.com/makearr/Solarr/migrations"
@@ -322,6 +323,36 @@ func TestObserve_AnOutageIsNoAnswer(t *testing.T) {
 	}
 	if got := f.linked(t); len(got) != 0 {
 		t.Errorf("linked %q, want nothing", got)
+	}
+}
+
+// oneSourceSilent answers as its matcher does while one of the sources asked has no requests left.
+type oneSourceSilent struct {
+	answers
+	until time.Time
+}
+
+func (o oneSourceSilent) MatchUnits(ctx context.Context, request batch.MatchRequest) []batch.UnitMatch {
+	for _, unit := range request.Units {
+		httpx.Tell(batch.Listening(ctx, unit), httpx.Silence{Source: "test", Until: o.until})
+	}
+	return o.answers.MatchUnits(ctx, request)
+}
+
+func TestObserve_ASilentSourceHoldsOnlyFilesNoOtherPlaced(t *testing.T) {
+	f := newScanFixture(t)
+	observed := f.files(t, "Kept/01.flac", "Open/01.flac")
+	passes := []library.AttemptPass{{Pass: "search", Outcome: "identified"}}
+	f.observe(t, f.consumer(oneSourceSilent{until: time.Unix(1577930000, 0), answers: answers{
+		"Kept/01.flac": {Work: verified("d", "Dune Quiet"), Passes: passes},
+		"Open/01.flac": {Unplaced: true, Candidates: candidate, Passes: passes},
+	}}, nil), observed)
+	if got, want := f.rows(t, `SELECT rel_path, tries, next_try_at FROM identification_queue`), []string{"Open/01.flac 0 1577930000"}; !slices.Equal(got, want) {
+		t.Errorf("queue %q, want %q", got, want)
+	}
+	if got, want := f.rows(t, `SELECT lp.rel_path, a.outcome FROM identification_attempt a JOIN library_path lp ON lp.media_object_id = a.media_object_id ORDER BY 1`),
+		[]string{"Kept/01.flac identified", "Open/01.flac retry"}; !slices.Equal(got, want) {
+		t.Errorf("attempts %q, want %q", got, want)
 	}
 }
 
