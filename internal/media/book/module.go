@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/makearr/Solarr/internal/db/settings"
+	"github.com/makearr/Solarr/internal/identify/samework"
 	"github.com/makearr/Solarr/internal/media"
 	"github.com/makearr/Solarr/internal/media/works"
 	"github.com/makearr/Solarr/internal/moving/naming"
@@ -154,6 +155,11 @@ func (f Format) fileSettings() []media.FileSetting {
 // PlacementKey implements media.AffinityKeyer.
 func (m Module) PlacementKey(subject media.PlacementSubject) string {
 	return PlacementKey(m.Format, subject.Title)
+}
+
+// DuplicatePolicy implements media.Deduplicating: the author makes two records of a title one book.
+func (Module) DuplicatePolicy() samework.Policy {
+	return samework.Policy{MakerIsIdentity: true}
 }
 
 // Descriptor implements media.Module.

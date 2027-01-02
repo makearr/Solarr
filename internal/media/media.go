@@ -14,6 +14,7 @@ import (
 	"github.com/makearr/Solarr/internal/acquiring/rss"
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/identify/model"
+	"github.com/makearr/Solarr/internal/identify/samework"
 	"github.com/makearr/Solarr/internal/importing/batch"
 	"github.com/makearr/Solarr/internal/importing/placer"
 	"github.com/makearr/Solarr/internal/jobs"
@@ -454,6 +455,12 @@ type Rematching interface {
 type Merging interface {
 	// AfterMerge places the files the kept work took over on its own parts.
 	AfterMerge(ctx context.Context, keepID int64) error
+}
+
+// Deduplicating is the capability of a media type whose works are compared for being listed twice by its sources: which
+// facts tell two of them apart and which bring them together.
+type Deduplicating interface {
+	DuplicatePolicy() samework.Policy
 }
 
 // Renumbering is the capability of a media type whose works can be numbered by another of their sources' lists (a

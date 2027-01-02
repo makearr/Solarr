@@ -14542,6 +14542,68 @@ paths:
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
 
+  /duplicate-works:
+    get:
+      operationId: listDuplicateWorks
+      tags: [library]
+      summary: Works of a media type that may be one work listed twice, for a person to merge or keep. Administrator only.
+      description: >-
+        Clear pairs are merged without asking and are not listed; each can be undone on the kept work's page.
+      parameters:
+        - { name: media_type, in: query, required: true, schema: { type: string } }
+        - { name: after, in: query, description: next_after of the previous page; absent on the first., schema: { type: integer, format: int64 } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
+      responses:
+        "200":
+          description: One page.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DuplicateWorkPage" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+
+  /duplicate-works/resolve:
+    post:
+      operationId: resolveDuplicateWorks
+      tags: [library]
+      summary: Merge suggested pairs, or keep them apart for good. Administrator only.
+      description: >-
+        merge folds each work_id into its into_work_id, revertibly. separate remembers each pair as two works, so
+        that it is neither suggested nor merged again.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action, pairs]
+              properties:
+                action: { type: string, enum: [merge, separate] }
+                pairs:
+                  type: array
+                  minItems: 1
+                  maxItems: 200
+                  items:
+                    type: object
+                    required: [work_id, into_work_id]
+                    properties:
+                      work_id: { type: integer, format: int64 }
+                      into_work_id: { type: integer, format: int64 }
+      responses:
+        "200":
+          description: How many pairs were settled and how many were refused (a work gone or of another type).
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [done, failed]
+                properties:
+                  done: { type: integer, format: int64 }
+                  failed: { type: integer, format: int64 }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+
   /works/{id}/remove:
     post:
       operationId: removeWork
@@ -18866,6 +18928,36 @@ components:
         into_work_id: { type: integer, format: int64 }
         title: { type: string }
         lead_name: { type: string }
+
+    DuplicateWorkPage:
+      type: object
+      required: [items, total]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/DuplicateWorkPair" }
+        total: { type: integer, format: int64 }
+        next_after: { type: integer, format: int64 }
+
+    DuplicateWorkPair:
+      type: object
+      required: [work_id, into_work_id, title, into_title, year, into_year, lead_name, into_lead_name, files, into_files, version, reasons]
+      properties:
+        work_id: { type: integer, format: int64, description: The work that would be merged away. }
+        into_work_id: { type: integer, format: int64, description: The work that would stay. }
+        title: { type: string }
+        into_title: { type: string }
+        year: { type: integer, format: int64 }
+        into_year: { type: integer, format: int64 }
+        lead_name: { type: string }
+        into_lead_name: { type: string }
+        files: { type: integer, format: int64 }
+        into_files: { type: integer, format: int64 }
+        version: { type: boolean, description: Two packagings of one work. }
+        reasons:
+          type: array
+          items: { type: string }
+          description: Codes of the facts that agree or stand against it.
 
     WorkMerge:
       type: object

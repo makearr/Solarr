@@ -107,6 +107,7 @@ interface levels *normal / advanced / expert* in the account menu → User profi
 | [users-and-access.md](setup/users-and-access.md) | Roles, the per-library grants (request, add, manage) and hiding tagged items from an account |
 | [benchmarks.md](internals/benchmarks.md) | Resource use in practice, the 500k corpus, the performance targets as tests |
 | [duplicate-videos.md](reference/duplicate-videos.md) | Perceptual hashing of videos, the finder's levels, why not Stash's method, merging |
+| [duplicate-works.md](reference/duplicate-works.md) | One work the sources list under two ids: which pairs merge by themselves, which are suggested, undo |
 | [subtitles.md](reference/subtitles.md) | Subtitle inventory, per-library profiles, providers, scoring, fetching |
 | [codebase-map.md](contributing/codebase-map.md) | The package tree, what depends on what, where to start reading |
 | [findings.md](contributing/findings.md) | Library checks and findings: how to raise one, what a fix does |

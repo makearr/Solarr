@@ -1024,6 +1024,8 @@ func New(config Config) (*Server, error) {
 			secured.Delete("/tags/blocked", server.routeUnblockTag)
 			secured.Post("/tags/{id}/merge", server.withTagID(server.MergeTag))
 			secured.Post("/works/{id}/remove", wrapped.RemoveWork)
+			secured.Get("/duplicate-works", wrapped.ListDuplicateWorks)
+			secured.Post("/duplicate-works/resolve", server.ResolveDuplicateWorks)
 			secured.Get("/works/{id}/merge-suggestion", func(w http.ResponseWriter, r *http.Request) {
 				server.routeWorkID(w, r, server.GetWorkMergeSuggestion)
 			})

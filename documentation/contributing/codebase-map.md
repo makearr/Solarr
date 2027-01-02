@@ -56,7 +56,7 @@ internal/
 │               hdbits  passthepopcorn  beyondhd  broadcasthenet  soulseek
 │               clients: sabnzbd  nzbget  qbittorrent  transmission (+ Vuze)  deluge  rtorrent  utorrent  flood  aria2
 │               slskd  blackhole (Torrent and Usenet)
-├── service/    transcoder (library conversion pipeline, documentation/reference/transcoding.md)  webhook (outbox, presets, signed delivery; documentation/reference/webhooks.md)  follow (ADR-32)  franchisewatch (monitored franchises gain their later works, 25 a run)  franchisefacts (collection picture and count, off the listing request)  importlist (ADR-38, documentation/reference/import-lists.md): every type alike
+├── service/    transcoder (library conversion pipeline, documentation/reference/transcoding.md)  webhook (outbox, presets, signed delivery; documentation/reference/webhooks.md)  follow (ADR-32)  franchisewatch (monitored franchises gain their later works, 25 a run)  franchisefacts (collection picture and count, off the listing request)  duplicates (works listed twice, documentation/reference/duplicate-works.md)  importlist (ADR-38, documentation/reference/import-lists.md): every type alike
 │               orglogos  serverpush  playback  discover  subtitles
 │               franchiselink (collections of different libraries in one provider franchise)
 ├── mediaserver/  jellyfin  navidrome  audiobookshelf  kavita  calibre  komga  stash

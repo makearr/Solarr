@@ -8,6 +8,7 @@ import (
 	"github.com/makearr/Solarr/internal/identify/parsemovie"
 	"github.com/makearr/Solarr/internal/identify/parsetv"
 	"github.com/makearr/Solarr/internal/identify/releasename"
+	"github.com/makearr/Solarr/internal/identify/samework"
 	"github.com/makearr/Solarr/internal/media"
 	"github.com/makearr/Solarr/internal/media/knownfor"
 	"github.com/makearr/Solarr/internal/media/screen"
@@ -145,6 +146,11 @@ func (Module) RecogniseRelease(title string) []media.ReleaseClaim {
 // PlacementKey implements media.AffinityKeyer.
 func (Module) PlacementKey(subject media.PlacementSubject) string {
 	return PlacementKey(subject.Title, subject.Year)
+}
+
+// DuplicatePolicy implements media.Deduplicating: a remake shares title and cast names rarely, never the year within reach.
+func (Module) DuplicatePolicy() samework.Policy {
+	return samework.Policy{CastTellsApart: true, CastContained: true, CastSupports: true, OrgSupports: true, RuntimeSupports: true}
 }
 
 func (Module) Descriptor() media.Descriptor {

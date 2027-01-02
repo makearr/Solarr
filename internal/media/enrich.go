@@ -35,6 +35,8 @@ func EnqueueEnrich(ctx context.Context, queue *jobs.Queue, mediaType string, wor
 type EnrichJob struct {
 	// Refresh is each media type's read of one work again.
 	Refresh map[string]func(ctx context.Context, workID int64) error
+	// Done is told a work was read again; nil tells no one.
+	Done func(ctx context.Context, workID int64)
 }
 
 // Run implements jobs.Handler.
@@ -49,6 +51,9 @@ func (j EnrichJob) Run(ctx context.Context, job jobs.Job) error {
 	}
 	if err := refresh(ctx, payload.WorkID); err != nil {
 		return jobs.Retryablef("works.enrich.refresh", string(job.Type), err)
+	}
+	if j.Done != nil {
+		j.Done(ctx, payload.WorkID)
 	}
 	return nil
 }

@@ -113,6 +113,9 @@ func (t TranslationFolds) fold(ctx context.Context, candidate library.WorkWithPr
 	if err != nil || !found || original == candidate.WorkID {
 		return false, err
 	}
+	if apart, err := t.Identity.MergeRefused(ctx, candidate.WorkID, original); err != nil || apart {
+		return false, err
+	}
 	if _, _, err := t.Identity.MergeWorkRevertibly(ctx, candidate.WorkID, original, "translation of the original"); err != nil {
 		return false, err
 	}
@@ -170,6 +173,13 @@ func (t TranslationFolds) foldByEditions(ctx context.Context, candidate library.
 		original, found, err := t.originalOf(ctx, candidate, edition)
 		if err != nil {
 			return false, err
+		}
+		if found {
+			apart, err := t.Identity.MergeRefused(ctx, candidate.WorkID, original)
+			if err != nil {
+				return false, err
+			}
+			found = !apart
 		}
 		if !found || original == candidate.WorkID {
 			t.Logger.Debug("translation found but no held book matches", slog.Int64("work_id", candidate.WorkID))

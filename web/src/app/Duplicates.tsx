@@ -9,12 +9,14 @@ import { useEffect, useRef, useState } from "react";
 import { api, ok } from "@/api/client";
 import type { components } from "@/api/schema";
 import { type Vocabulary, t, vocabularyOf } from "@/lib/i18n";
+import { useIsAdministrator } from "@/lib/useAdministrator";
 import { invalidateWorkLists } from "@/lib/resources";
 import { useAllPages } from "@/lib/pages";
 import { useLibrary } from "@/lib/useLibrary";
 import { useMediaTypes } from "@/lib/useMediaTypes";
 import { Button } from "@/ui/Button";
 
+import { DuplicateWorks } from "./DuplicateWorks";
 import { SimilarVideos } from "./SimilarVideos";
 import { Copy } from "lucide-react";
 import { EmptyState } from "@/ui/EmptyState";
@@ -290,6 +292,7 @@ export function DuplicatesBody({ categoryId, embedded = false }: { categoryId?: 
   const info = useMediaTypes().find((type) => type.key === library?.media_type);
   const words = vocabularyOf(info);
   const queryClient = useQueryClient();
+  const administrator = useIsAdministrator();
   const report = useAllPages(
     ["duplicates", categoryId],
     (cursor) => ok(api.GET("/categories/{id}/duplicates", { params: { path: { id: Number(categoryId) }, query: { cursor, limit: 200 } } })),
@@ -315,6 +318,7 @@ export function DuplicatesBody({ categoryId, embedded = false }: { categoryId?: 
           {t("duplicates.introRest", { work: words.work ?? "", part: words.part ?? "" })}
         </p>
       </header>
+      {!embedded && administrator && library && <DuplicateWorks mediaType={library.media_type} words={words} />}
       {categoryId !== undefined && <IdenticalCopies categoryId={Number(categoryId)} />}
       {categoryId !== undefined && info?.video_files === true && <SimilarVideos scope={{ categoryId: Number(categoryId) }} />}
       {report.isLoading && <p className="text-sm text-ink-muted">{t("duplicates.looking")}</p>}

@@ -6478,6 +6478,24 @@ func (e ListRecommendationsParamsType) Valid() bool {
 	}
 }
 
+// Defines values for ResolveDuplicateWorksJSONBodyAction.
+const (
+	ResolveDuplicateWorksJSONBodyActionMerge    ResolveDuplicateWorksJSONBodyAction = "merge"
+	ResolveDuplicateWorksJSONBodyActionSeparate ResolveDuplicateWorksJSONBodyAction = "separate"
+)
+
+// Valid indicates whether the value is a known member of the ResolveDuplicateWorksJSONBodyAction enum.
+func (e ResolveDuplicateWorksJSONBodyAction) Valid() bool {
+	switch e {
+	case ResolveDuplicateWorksJSONBodyActionMerge:
+		return true
+	case ResolveDuplicateWorksJSONBodyActionSeparate:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for GetSimilarVideosParamsLevel.
 const (
 	GetSimilarVideosParamsLevelExact  GetSimilarVideosParamsLevel = "exact"
@@ -9951,6 +9969,37 @@ type DuplicateResolveRequest struct {
 
 // DuplicateResolveRequestDropAction defines model for DuplicateResolveRequest.Drop.Action.
 type DuplicateResolveRequestDropAction string
+
+// DuplicateWorkPage defines model for DuplicateWorkPage.
+type DuplicateWorkPage struct {
+	Items     []DuplicateWorkPair `json:"items"`
+	NextAfter *int64              `json:"next_after,omitempty"`
+	Total     int64               `json:"total"`
+}
+
+// DuplicateWorkPair defines model for DuplicateWorkPair.
+type DuplicateWorkPair struct {
+	Files        int64  `json:"files"`
+	IntoFiles    int64  `json:"into_files"`
+	IntoLeadName string `json:"into_lead_name"`
+	IntoTitle    string `json:"into_title"`
+
+	// IntoWorkId The work that would stay.
+	IntoWorkId int64  `json:"into_work_id"`
+	IntoYear   int64  `json:"into_year"`
+	LeadName   string `json:"lead_name"`
+
+	// Reasons Codes of the facts that agree or stand against it.
+	Reasons []string `json:"reasons"`
+	Title   string   `json:"title"`
+
+	// Version Two packagings of one work.
+	Version bool `json:"version"`
+
+	// WorkId The work that would be merged away.
+	WorkId int64 `json:"work_id"`
+	Year   int64 `json:"year"`
+}
 
 // Edition defines model for Edition.
 type Edition struct {
@@ -18989,6 +19038,27 @@ type UpdateDownloadFolderJSONBody struct {
 	Watch          bool      `json:"watch"`
 }
 
+// ListDuplicateWorksParams defines parameters for ListDuplicateWorks.
+type ListDuplicateWorksParams struct {
+	MediaType string `form:"media_type" json:"media_type"`
+
+	// After next_after of the previous page; absent on the first.
+	After *int64 `form:"after,omitempty" json:"after,omitempty"`
+	Limit *int   `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// ResolveDuplicateWorksJSONBody defines body for ResolveDuplicateWorks for application/json ContentType.
+type ResolveDuplicateWorksJSONBody struct {
+	Action ResolveDuplicateWorksJSONBodyAction `json:"action"`
+	Pairs  []struct {
+		IntoWorkId int64 `json:"into_work_id"`
+		WorkId     int64 `json:"work_id"`
+	} `json:"pairs"`
+}
+
+// ResolveDuplicateWorksJSONBodyAction defines model for ResolveDuplicateWorksJSONBody.Action.
+type ResolveDuplicateWorksJSONBodyAction string
+
 // GetSimilarVideosParams defines parameters for GetSimilarVideos.
 type GetSimilarVideosParams struct {
 	// Level How alike two videos must look, as in Stash: exact (identical hashes), high (up to 4 of 64 bits apart), medium (up to 8, the default), low (up to 10) or lowest (up to 14, finds the most and wrong ones too).
@@ -20847,6 +20917,9 @@ type AddDownloadFolderJSONRequestBody AddDownloadFolderJSONBody
 // UpdateDownloadFolderJSONRequestBody defines body for UpdateDownloadFolder for application/json ContentType.
 type UpdateDownloadFolderJSONRequestBody UpdateDownloadFolderJSONBody
 
+// ResolveDuplicateWorksJSONRequestBody defines body for ResolveDuplicateWorks for application/json ContentType.
+type ResolveDuplicateWorksJSONRequestBody ResolveDuplicateWorksJSONBody
+
 // ResolveSimilarVideosJSONRequestBody defines body for ResolveSimilarVideos for application/json ContentType.
 type ResolveSimilarVideosJSONRequestBody = DuplicateResolveRequest
 
@@ -21863,6 +21936,12 @@ type ServerInterface interface {
 	// ListDownloadFolderContents What is sitting in a download folder right now.
 	// (GET /downloadfolders/{id}/contents)
 	ListDownloadFolderContents(w http.ResponseWriter, r *http.Request, id int64)
+	// ListDuplicateWorks Works of a media type that may be one work listed twice, for a person to merge or keep. Administrator only.
+	// (GET /duplicate-works)
+	ListDuplicateWorks(w http.ResponseWriter, r *http.Request, params ListDuplicateWorksParams)
+	// ResolveDuplicateWorks Merge suggested pairs, or keep them apart for good. Administrator only.
+	// (POST /duplicate-works/resolve)
+	ResolveDuplicateWorks(w http.ResponseWriter, r *http.Request)
 	// GetSimilarVideos Videos held in more than one encode across every library, found by perceptual hash (administrator, read only).
 	// (GET /duplicates/similar-videos)
 	GetSimilarVideos(w http.ResponseWriter, r *http.Request, params GetSimilarVideosParams)
@@ -24331,6 +24410,18 @@ func (_ Unimplemented) UpdateDownloadFolder(w http.ResponseWriter, r *http.Reque
 // ListDownloadFolderContents What is sitting in a download folder right now.
 // (GET /downloadfolders/{id}/contents)
 func (_ Unimplemented) ListDownloadFolderContents(w http.ResponseWriter, r *http.Request, id int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListDuplicateWorks Works of a media type that may be one work listed twice, for a person to merge or keep. Administrator only.
+// (GET /duplicate-works)
+func (_ Unimplemented) ListDuplicateWorks(w http.ResponseWriter, r *http.Request, params ListDuplicateWorksParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ResolveDuplicateWorks Merge suggested pairs, or keep them apart for good. Administrator only.
+// (POST /duplicate-works/resolve)
+func (_ Unimplemented) ResolveDuplicateWorks(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -31317,6 +31408,79 @@ func (siw *ServerInterfaceWrapper) ListDownloadFolderContents(w http.ResponseWri
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListDownloadFolderContents(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListDuplicateWorks operation middleware
+func (siw *ServerInterfaceWrapper) ListDuplicateWorks(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListDuplicateWorksParams
+
+	// ------------- Required query parameter "media_type" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "media_type", r.URL.Query(), &params.MediaType, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "media_type"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "media_type", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "after" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "after", r.URL.Query(), &params.After, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "after"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "after", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListDuplicateWorks(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ResolveDuplicateWorks operation middleware
+func (siw *ServerInterfaceWrapper) ResolveDuplicateWorks(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ResolveDuplicateWorks(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -49103,6 +49267,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/works/{id}/merge", wrapper.MergeWork)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/duplicate-works", wrapper.ListDuplicateWorks)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/duplicate-works/resolve", wrapper.ResolveDuplicateWorks)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/works/{id}/remove", wrapper.RemoveWork)

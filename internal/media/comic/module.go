@@ -8,6 +8,7 @@ import (
 
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/identify/model"
+	"github.com/makearr/Solarr/internal/identify/samework"
 	"github.com/makearr/Solarr/internal/media"
 	"github.com/makearr/Solarr/internal/media/works"
 	"github.com/makearr/Solarr/internal/moving/naming"
@@ -222,6 +223,11 @@ var monitorChoices = []media.Choice{
 	{Key: "all", Label: "All issues"}, {Key: "future", Label: "Future issues"},
 	{Key: "missing", Label: "Missing issues"}, {Key: "first", Label: "First issue"},
 	{Key: "latest", Label: "Latest issue"}, {Key: "none", Label: "None"},
+}
+
+// DuplicatePolicy implements media.Deduplicating: publishers restart a series under one title, so a person decides.
+func (Module) DuplicatePolicy() samework.Policy {
+	return samework.Policy{}
 }
 
 // Descriptor implements media.Module.

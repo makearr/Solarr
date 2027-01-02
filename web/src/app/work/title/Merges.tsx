@@ -72,6 +72,14 @@ export function MergeSuggestion({ work, words, categoryId }: { work: Work; words
       );
     },
   });
+  const separate = useMutation({
+    meta: { handlesErrors: true },
+    mutationFn: (into: number) => ok(api.POST("/duplicate-works/resolve", { body: { action: "separate", pairs: [{ work_id: work.id, into_work_id: into }] } })),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["work-merge", work.id] });
+      void queryClient.invalidateQueries({ queryKey: ["duplicate-works"] });
+    },
+  });
   const other = suggestion.data;
   if (!other) return null;
   const otherName = other.lead_name ? `${other.title} (${other.lead_name})` : other.title;
@@ -103,6 +111,9 @@ export function MergeSuggestion({ work, words, categoryId }: { work: Work; words
             {t("work.merge.review")}
           </Button>
         )}
+        <Button variant="ghost" busy={separate.isPending} onClick={() => separate.mutate(other.into_work_id)}>
+          {t("duplicateWorks.separate")}
+        </Button>
         {merge.isError && <Failed error={merge.error} inline>{t("work.merge.failed")}</Failed>}
       </div>
     </div>

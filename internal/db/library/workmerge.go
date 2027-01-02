@@ -153,6 +153,13 @@ func (i Identity) mergeWorkIn(ctx context.Context, tx *sql.Tx, dropID, keepID in
 				return fmt.Errorf("title alias: %w", err)
 			}
 		}
+		if err := carryRefusals(ctx, queries, dropID, keepID, i.store.Now().Unix()); err != nil {
+			return fmt.Errorf("refusals: %w", err)
+		}
+		// The kept work has more to be compared by.
+		if err := queries.ForgetWorkDuplicateCheck(ctx, keepID); err != nil {
+			return fmt.Errorf("duplicate check: %w", err)
+		}
 		if err := deleteWorkRow(ctx, queries, dropID); err != nil {
 			return fmt.Errorf("delete work: %w", err)
 		}
@@ -287,6 +294,13 @@ func (i Identity) MergeSameTitleWorks(ctx context.Context, mediaType string) (in
 	gone := map[int64]bool{}
 	for _, pair := range pairs {
 		if gone[pair.DropID] || gone[pair.KeepID] {
+			continue
+		}
+		refused, err := i.MergeRefused(ctx, pair.DropID, pair.KeepID)
+		if err != nil {
+			return merged, err
+		}
+		if refused {
 			continue
 		}
 		if _, _, err := i.MergeWorkRevertibly(ctx, pair.DropID, pair.KeepID, "same title, author and series position"); err != nil {

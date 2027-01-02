@@ -126,6 +126,10 @@ func (i Identity) UnmergeWork(ctx context.Context, logID int64) (int64, error) {
 				return fmt.Errorf("recount work %d: %w", workID, err)
 			}
 		}
+		// Undone is a person saying these are two works: neither the pass nor a refresh folds them again.
+		if err := refuseMerge(ctx, librarydb.New(tx), dropID, keepID, i.store.Now().Unix()); err != nil {
+			return fmt.Errorf("remember they are two: %w", err)
+		}
 		_, err = tx.ExecContext(ctx, `UPDATE work_merge_log SET reverted_at = ? WHERE id = ?`, i.store.Now().Unix(), logID)
 		return err
 	})

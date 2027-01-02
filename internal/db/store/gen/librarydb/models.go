@@ -1687,6 +1687,12 @@ type WorkDisambiguation struct {
 	Text   string
 }
 
+type WorkDuplicateCheck struct {
+	WorkID    int64
+	IndexedAt int64
+	JudgedAt  int64
+}
+
 type WorkElsewhere struct {
 	WorkID int64
 }
@@ -1749,10 +1755,18 @@ type WorkMergeLog struct {
 	Snapshot   string
 }
 
+type WorkMergeRefused struct {
+	LowID     int64
+	HighID    int64
+	RefusedAt int64
+}
+
 type WorkMergeSuggestion struct {
 	WorkID     int64
 	IntoWorkID int64
 	FoundAt    int64
+	Kind       string
+	Reason     string
 }
 
 type WorkOrganisation struct {
@@ -1847,6 +1861,13 @@ type WorkTitle struct {
 	Language   sql.NullString
 	Kind       string
 	Source     sql.NullString
+}
+
+type WorkTitleKey struct {
+	MediaType string
+	Key       string
+	WorkID    int64
+	Strong    int64
 }
 
 type WorkWriteDigest struct {

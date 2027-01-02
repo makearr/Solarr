@@ -9822,6 +9822,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/duplicate-works": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Works of a media type that may be one work listed twice, for a person to merge or keep. Administrator only.
+         * @description Clear pairs are merged without asking and are not listed; each can be undone on the kept work's page.
+         */
+        get: operations["listDuplicateWorks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/duplicate-works/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Merge suggested pairs, or keep them apart for good. Administrator only.
+         * @description merge folds each work_id into its into_work_id, revertibly. separate remembers each pair as two works, so that it is neither suggested nor merged again.
+         */
+        post: operations["resolveDuplicateWorks"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/works/{id}/remove": {
         parameters: {
             query?: never;
@@ -13919,6 +13959,41 @@ export interface components {
             into_work_id: number;
             title: string;
             lead_name?: string;
+        };
+        DuplicateWorkPage: {
+            items: components["schemas"]["DuplicateWorkPair"][];
+            /** Format: int64 */
+            total: number;
+            /** Format: int64 */
+            next_after?: number;
+        };
+        DuplicateWorkPair: {
+            /**
+             * Format: int64
+             * @description The work that would be merged away.
+             */
+            work_id: number;
+            /**
+             * Format: int64
+             * @description The work that would stay.
+             */
+            into_work_id: number;
+            title: string;
+            into_title: string;
+            /** Format: int64 */
+            year: number;
+            /** Format: int64 */
+            into_year: number;
+            lead_name: string;
+            into_lead_name: string;
+            /** Format: int64 */
+            files: number;
+            /** Format: int64 */
+            into_files: number;
+            /** @description Two packagings of one work. */
+            version: boolean;
+            /** @description Codes of the facts that agree or stand against it. */
+            reasons: string[];
         };
         WorkMerge: {
             /** Format: int64 */
@@ -37823,6 +37898,74 @@ export interface operations {
             403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
             409: components["responses"]["Problem"];
+        };
+    };
+    listDuplicateWorks: {
+        parameters: {
+            query: {
+                media_type: string;
+                /** @description next_after of the previous page; absent on the first. */
+                after?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DuplicateWorkPage"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    resolveDuplicateWorks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    action: "merge" | "separate";
+                    pairs: {
+                        /** Format: int64 */
+                        work_id: number;
+                        /** Format: int64 */
+                        into_work_id: number;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description How many pairs were settled and how many were refused (a work gone or of another type). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: int64 */
+                        done: number;
+                        /** Format: int64 */
+                        failed: number;
+                    };
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
         };
     };
     removeWork: {

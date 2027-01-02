@@ -4,6 +4,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- A work the sources list twice (a scene once per shop, two entries for one album or book) is merged by itself when the facts are clear; doubtful pairs are listed on the Duplicates page to merge or mark "Not the same". Every merge can be undone.
 - A file whose new name already holds something else is placed as "Name (1)", "Name (2)" and so on (moves, renames and imports, subtitles and nfo follow); nothing is overwritten, and an upgrade kept beside its file takes a number instead of "[upgrade]". A rename gives such a file its own name once that is free. A move whose file was renamed or removed in the meantime says that, not that the destination is occupied.
 - A collection's list and its own page count the same: works held plus works lacked. The counts are filled in for every collection in the background, not only once its page was opened; until one is counted it says only what you hold.
 - Review: picking a suggested book that only Hardcover knows no longer fails with "That book could not be applied". It is looked up by its ISBN or Hardcover id, and while no source answers it is added with the title, author and year shown and completed within a day. A pick that still fails says why.

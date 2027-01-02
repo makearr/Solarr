@@ -103,7 +103,7 @@ func (p *process) registerMediaJobs(registry *jobs.Registry, executor *jobs.Exec
 		executor.Handle(definition.Type, handler)
 		return nil
 	}
-	if err := register(media.EnrichDefinition, media.EnrichJob{Refresh: p.enrichRefreshers()}); err != nil {
+	if err := register(media.EnrichDefinition, media.EnrichJob{Refresh: p.enrichRefreshers(), Done: p.compareAfterRefresh}); err != nil {
 		return err
 	}
 	for _, descriptor := range p.media.Descriptors() {

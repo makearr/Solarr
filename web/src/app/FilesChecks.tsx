@@ -3,13 +3,15 @@ import { DuplicateSwitches } from "./VideoDuplicates";
 import { type ReactNode, useState } from "react";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 
-import { t } from "@/lib/i18n";
+import { t, vocabularyOf } from "@/lib/i18n";
 import { useLibraryLabel } from "@/lib/libraryLabel";
-import { useCategories } from "@/lib/resources";
+import { useCategories, useLibraries } from "@/lib/resources";
+import { useMediaTypes } from "@/lib/useMediaTypes";
 import { inputStyle, labelStyle } from "@/ui/form";
 
 import { DefectsBody } from "./Defects";
 import { DuplicatesBody } from "./Duplicates";
+import { DuplicateWorks } from "./DuplicateWorks";
 import { LibraryCheckBody } from "./LibraryCheck";
 import { SimilarVideos } from "./SimilarVideos";
 import { Unidentified } from "./Unidentified";
@@ -89,8 +91,23 @@ export function FilesDuplicates() {
           <SimilarVideos scope="everywhere" />
         </div>
       )}
+      {administrator && <DuplicateWorksByType categoryId={selected === undefined ? undefined : String(selected)} />}
       <PerLibrary render={(categoryId) => <DuplicatesBody categoryId={categoryId} embedded />} />
     </>
+  );
+}
+
+/** The works listed twice are a media type's, not one library's: each type once. */
+function DuplicateWorksByType({ categoryId }: { categoryId: string | undefined }) {
+  const libraries = useLibraries();
+  const types = useMediaTypes();
+  const shown = libraries.data?.filter((library) => categoryId === undefined || String(library.id) === categoryId) ?? [];
+  return (
+    <div className="flex flex-col gap-4 px-6 pt-4">
+      {[...new Set(shown.map((library) => library.media_type))].map((mediaType) => (
+        <DuplicateWorks key={mediaType} mediaType={mediaType} words={vocabularyOf(types.find((type) => type.key === mediaType))} />
+      ))}
+    </div>
   );
 }
 

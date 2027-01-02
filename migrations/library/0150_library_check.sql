@@ -216,3 +216,34 @@ CREATE TABLE collection_absent (
 
 -- Counts stored before collection_absent are a provider's own: counted again.
 UPDATE collection SET facts_checked_at = 0 WHERE kind = 'franchise';
+
+-- The names each work is looked up by when sources list one work under two ids; strong is the title itself.
+CREATE TABLE work_title_key (
+  media_type TEXT    NOT NULL,
+  key        TEXT    NOT NULL,
+  work_id    INTEGER NOT NULL REFERENCES work(id) ON DELETE CASCADE,
+  strong     INTEGER NOT NULL CHECK (strong IN (0, 1)),
+  PRIMARY KEY (media_type, key, work_id)
+) WITHOUT ROWID;
+CREATE INDEX work_title_key_work ON work_title_key(work_id);
+
+-- When a work's names were last written and when it was last compared with the works sharing one.
+CREATE TABLE work_duplicate_check (
+  work_id    INTEGER PRIMARY KEY REFERENCES work(id) ON DELETE CASCADE,
+  indexed_at INTEGER NOT NULL,
+  judged_at  INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX work_duplicate_check_unjudged ON work_duplicate_check(work_id) WHERE judged_at = 0;
+
+ALTER TABLE work_merge_suggestion ADD COLUMN kind TEXT NOT NULL DEFAULT 'weak';
+-- The facts a pair found by comparing rests on, comma-separated codes; '' for a suggestion made another way.
+ALTER TABLE work_merge_suggestion ADD COLUMN reason TEXT NOT NULL DEFAULT '';
+
+-- Pairs a person said are two works; no foreign key, an unmerged work comes back under its id.
+CREATE TABLE work_merge_refused (
+  low_id     INTEGER NOT NULL,
+  high_id    INTEGER NOT NULL,
+  refused_at INTEGER NOT NULL,
+  PRIMARY KEY (low_id, high_id)
+) WITHOUT ROWID;
+CREATE INDEX work_merge_refused_high ON work_merge_refused(high_id);

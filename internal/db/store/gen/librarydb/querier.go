@@ -69,6 +69,7 @@ type Querier interface {
 	AddWorkOrganisation(ctx context.Context, arg AddWorkOrganisationParams) error
 	AddWorkPartTitle(ctx context.Context, arg AddWorkPartTitleParams) (WorkPartTitle, error)
 	AddWorkTitle(ctx context.Context, arg AddWorkTitleParams) (WorkTitle, error)
+	AddWorkTitleKey(ctx context.Context, arg AddWorkTitleKeyParams) error
 	// A correction is a difference, so writes the triggers made since the counts were read stay counted.
 	AdjustCategoryTagCount(ctx context.Context, arg AdjustCategoryTagCountParams) error
 	// excluded.value is the delta: sqlc cannot substitute a named argument inside DO UPDATE.
@@ -228,6 +229,7 @@ type Querier interface {
 	// answers for the denominator (library.CategoryCounters' own precedent) --
 	// "probed" is the numerator a coverage counter reconciles against it.
 	CountMeasuredByRootFolder(ctx context.Context) ([]CountMeasuredByRootFolderRow, error)
+	CountMergeSuggestions(ctx context.Context, mediaType string) (int64, error)
 	// Adds an item to its job's totals the first time it is done; run before the item's state is set.
 	CountMoveItemDone(ctx context.Context, arg CountMoveItemDoneParams) error
 	// The open counts per check over the roots, from the counters the finding triggers keep.
@@ -315,6 +317,7 @@ type Querier interface {
 	// scanned, monitored work has rows on both sides and must count once.
 	// Only works of the library's own media type: a series whose file lies in the movies folder is not a movie.
 	CountWorksVisibleToCategory(ctx context.Context, arg CountWorksVisibleToCategoryParams) (int64, error)
+	CountWorksWithTitleKey(ctx context.Context, arg CountWorksWithTitleKeyParams) (int64, error)
 	// Copies one part's coverage onto another's: the same broadcast held once satisfies both.
 	CoverPartLikeAnother(ctx context.Context, arg CoverPartLikeAnotherParams) error
 	// Which parts of a work have a file still there, by any item.
@@ -402,6 +405,7 @@ type Querier interface {
 	DeleteCollectionLinks(ctx context.Context, id int64) error
 	DeleteCollectionMemberOrigin(ctx context.Context, arg DeleteCollectionMemberOriginParams) error
 	DeleteCollectionMembers(ctx context.Context, collectionID int64) error
+	DeleteComparedMergeSuggestion(ctx context.Context, workID int64) error
 	DeleteCorrectionAlias(ctx context.Context, arg DeleteCorrectionAliasParams) error
 	DeleteCrossoverExcluded(ctx context.Context, arg DeleteCrossoverExcludedParams) error
 	DeleteCrossoverFamilyChecks(ctx context.Context) error
@@ -437,6 +441,7 @@ type Querier interface {
 	DeleteMediaObject(ctx context.Context, id int64) error
 	DeleteMediaServerPending(ctx context.Context, ids any) error
 	DeleteMediaServerPendingOf(ctx context.Context, serverID int64) error
+	DeleteMergeSuggestionBetween(ctx context.Context, arg DeleteMergeSuggestionBetweenParams) error
 	DeleteMissingRecount(ctx context.Context, arg DeleteMissingRecountParams) error
 	DeleteMoveJobLibraryChange(ctx context.Context, moveJobID int64) error
 	// Old finished downloads nothing needs any more: none of their files is still in the library (that is what
@@ -542,6 +547,7 @@ type Querier interface {
 	DeleteWorkPartTitlesByProvider(ctx context.Context, arg DeleteWorkPartTitlesByProviderParams) error
 	DeleteWorkReleaseFilters(ctx context.Context, workID int64) error
 	DeleteWorkTags(ctx context.Context, subjectID int64) error
+	DeleteWorkTitleKeys(ctx context.Context, workID int64) error
 	DeleteWorkTitlesBySource(ctx context.Context, arg DeleteWorkTitlesBySourceParams) error
 	DemotePrimaryRolesOfObject(ctx context.Context, mediaObjectID int64) error
 	DequeueReady(ctx context.Context, candidateID int64) error
@@ -656,6 +662,7 @@ type Querier interface {
 	ForgetObjectsInAcquisitions(ctx context.Context, objectIds any) error
 	ForgetPathsInAcquisitions(ctx context.Context, pathIds any) error
 	ForgetSeedingAcquisition(ctx context.Context, acquisitionID int64) error
+	ForgetWorkDuplicateCheck(ctx context.Context, workID int64) error
 	ForgetWorksInImports(ctx context.Context, workIds any) error
 	ForgetWorksInPackItems(ctx context.Context, workIds any) error
 	// A request approved and carried out in one step: the work it created is recorded with the decision.
@@ -842,6 +849,7 @@ type Querier interface {
 	IsBlocklisted(ctx context.Context, arg IsBlocklistedParams) (int64, error)
 	IsTagBlocked(ctx context.Context, slug string) (int64, error)
 	IsTagInSubtree(ctx context.Context, arg IsTagInSubtreeParams) (int64, error)
+	IsWorkMergeRefused(ctx context.Context, arg IsWorkMergeRefusedParams) (int64, error)
 	JoinTagSubtree(ctx context.Context, arg JoinTagSubtreeParams) error
 	// A merged release's old id still names its edition, or files tagged with it open a second one.
 	KeepEditionAlias(ctx context.Context, arg KeepEditionAliasParams) error
@@ -1248,6 +1256,7 @@ type Querier interface {
 	// when the person also has work in another library, which a merge in this one must leave alone.
 	ListMergeCandidatesForCategory(ctx context.Context, categoryID int64) ([]ListMergeCandidatesForCategoryRow, error)
 	ListMergeDuplicates(ctx context.Context, arg ListMergeDuplicatesParams) ([]ListMergeDuplicatesRow, error)
+	ListMergeSuggestions(ctx context.Context, arg ListMergeSuggestionsParams) ([]ListMergeSuggestionsRow, error)
 	// The merged view of every list: one line per name of one thing, whichever lists bring it.
 	ListMergedAliases(ctx context.Context, arg ListMergedAliasesParams) ([]ListMergedAliasesRow, error)
 	// A franchise member whose media type differs from its franchise: it joined before siblings per media type existed.
@@ -1614,6 +1623,11 @@ type Querier interface {
 	ListWorkClassifications(ctx context.Context, workID int64) ([]WorkClassification, error)
 	ListWorkDates(ctx context.Context, workID int64) ([]WorkDate, error)
 	ListWorkDisambiguation(ctx context.Context, workID int64) ([]string, error)
+	ListWorkDuplicateCredits(ctx context.Context, ids any) ([]ListWorkDuplicateCreditsRow, error)
+	// What a work is compared by when sources list one work under two ids.
+	ListWorkDuplicateFacts(ctx context.Context, ids any) ([]ListWorkDuplicateFactsRow, error)
+	ListWorkDuplicateForms(ctx context.Context, ids any) ([]ListWorkDuplicateFormsRow, error)
+	ListWorkDuplicateOrganisations(ctx context.Context, ids any) ([]ListWorkDuplicateOrganisationsRow, error)
 	// One row per removal (the ids of one removed work share title and moment), read in pages.
 	ListWorkExclusionRemovals(ctx context.Context, arg ListWorkExclusionRemovalsParams) ([]ListWorkExclusionRemovalsRow, error)
 	ListWorkExclusions(ctx context.Context, mediaType string) ([]WorkExclusion, error)
@@ -1652,6 +1666,8 @@ type Querier interface {
 	ListWorkItemsInLibrary(ctx context.Context, arg ListWorkItemsInLibraryParams) ([]int64, error)
 	// A removal a person made: one row per library the work is taken out of, before its wanted items go.
 	ListWorkLibraries(ctx context.Context, workID int64) ([]int64, error)
+	// What was refused of a work merged away holds for the work that took it over.
+	ListWorkMergeRefusals(ctx context.Context, workID int64) ([]int64, error)
 	// Merges into a work that were not undone, newest first.
 	ListWorkMergesInto(ctx context.Context, keepID int64) ([]ListWorkMergesIntoRow, error)
 	// Every work of a media type with its name, for finding which belong together.
@@ -1682,6 +1698,7 @@ type Querier interface {
 	ListWorkSubtitleTracks(ctx context.Context, workID int64) ([]SubtitleTrack, error)
 	// The present files of one work, for the retag preview.
 	ListWorkTagFiles(ctx context.Context, workID int64) ([]ListWorkTagFilesRow, error)
+	ListWorkTitleKeys(ctx context.Context, workID int64) ([]ListWorkTitleKeysRow, error)
 	ListWorkTitles(ctx context.Context, workID int64) ([]WorkTitle, error)
 	ListWorkTitlesForPush(ctx context.Context, ids any) ([]ListWorkTitlesForPushRow, error)
 	// The facts a library's rules read of each of its works (plan 10-libraries L5).
@@ -1732,10 +1749,14 @@ type Querier interface {
 	ListWorksToAskOrganisation(ctx context.Context, arg ListWorksToAskOrganisationParams) ([]ListWorksToAskOrganisationRow, error)
 	// Works of a media type known to a provider, with their first edition's label, that a collection source has not asked about since a time.
 	ListWorksToCheckForCollections(ctx context.Context, arg ListWorksToCheckForCollectionsParams) ([]ListWorksToCheckForCollectionsRow, error)
+	// A work new in the last day is looked at again each hour, as its credits arrive after it; every other once a week.
+	ListWorksToIndexForDuplicates(ctx context.Context, arg ListWorksToIndexForDuplicatesParams) ([]int64, error)
+	ListWorksToJudgeForDuplicates(ctx context.Context, pageSize int64) ([]int64, error)
 	// The works holding a file one sweep found gone, so their counts can follow.
 	ListWorksWithPathsMissingSince(ctx context.Context, arg ListWorksWithPathsMissingSinceParams) ([]int64, error)
 	// Works of a media type that carry an id of one provider (an ISBN), in id order, for a pass that asks that provider about each.
 	ListWorksWithProviderID(ctx context.Context, arg ListWorksWithProviderIDParams) ([]ListWorksWithProviderIDRow, error)
+	ListWorksWithTitleKey(ctx context.Context, arg ListWorksWithTitleKeyParams) ([]int64, error)
 	// A work still wanted, filed on a root folder or holding a file stays; the others are the library's own and go.
 	ListWorksWithoutPresence(ctx context.Context, workIds any) ([]int64, error)
 	MarkAcquisitionMissing(ctx context.Context, arg MarkAcquisitionMissingParams) error
@@ -1946,6 +1967,7 @@ type Querier interface {
 	// root rather than assumed to be free (ADR-12).
 	RecycledBytesForRoot(ctx context.Context, rootFolderID sql.NullInt64) (int64, error)
 	RefusePersonExternalID(ctx context.Context, arg RefusePersonExternalIDParams) error
+	RefuseWorkMerge(ctx context.Context, arg RefuseWorkMergeParams) error
 	ReleaseIdentificationHold(ctx context.Context, mediaObjectID int64) error
 	RelocateLibraryPath(ctx context.Context, arg RelocateLibraryPathParams) (int64, error)
 	// A pass that no longer finds a work in a franchise takes it out; one a person put there stays.
@@ -2051,6 +2073,7 @@ type Querier interface {
 	// A provider's own count stands only until the collection's works were counted.
 	SetCollectionProviderCount(ctx context.Context, arg SetCollectionProviderCountParams) error
 	SetCollectionSource(ctx context.Context, arg SetCollectionSourceParams) error
+	SetComparedMergeSuggestion(ctx context.Context, arg SetComparedMergeSuggestionParams) error
 	SetCounter(ctx context.Context, arg SetCounterParams) error
 	SetCrossoverFamilyChecked(ctx context.Context, arg SetCrossoverFamilyCheckedParams) error
 	SetDesiredItemAvailability(ctx context.Context, arg SetDesiredItemAvailabilityParams) error
@@ -2170,6 +2193,8 @@ type Querier interface {
 	SetWorkDate(ctx context.Context, arg SetWorkDateParams) error
 	SetWorkDescription(ctx context.Context, arg SetWorkDescriptionParams) error
 	SetWorkDisambiguation(ctx context.Context, arg SetWorkDisambiguationParams) error
+	SetWorkDuplicateIndexed(ctx context.Context, arg SetWorkDuplicateIndexedParams) error
+	SetWorkDuplicateJudged(ctx context.Context, arg SetWorkDuplicateJudgedParams) error
 	SetWorkField(ctx context.Context, arg SetWorkFieldParams) error
 	// A work is listed under the first person credited in the role: a movie's director.
 	SetWorkLeadFromRole(ctx context.Context, arg SetWorkLeadFromRoleParams) error

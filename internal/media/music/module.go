@@ -9,6 +9,7 @@ import (
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/identify/parse"
 	"github.com/makearr/Solarr/internal/identify/releasename"
+	"github.com/makearr/Solarr/internal/identify/samework"
 	"github.com/makearr/Solarr/internal/media"
 	"github.com/makearr/Solarr/internal/media/works"
 	"github.com/makearr/Solarr/internal/moving/naming"
@@ -168,6 +169,11 @@ func (Module) FiltersReleases() {}
 // PlacementKey implements media.AffinityKeyer: an album places under its artist.
 func (Module) PlacementKey(subject media.PlacementSubject) string {
 	return artistAffinityKey(subject.Lead)
+}
+
+// DuplicatePolicy implements media.Deduplicating: another credit or label is another release, and only its artist makes it the same one.
+func (Module) DuplicatePolicy() samework.Policy {
+	return samework.Policy{MakerIsIdentity: true, CastEqual: true, OrgsTellUnsure: true}
 }
 
 // Descriptor implements media.Module.

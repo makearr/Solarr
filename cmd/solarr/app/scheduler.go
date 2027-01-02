@@ -24,6 +24,7 @@ const (
 	franchiseExpandScheduleCron    = "25 */12 * * *" // every 12 hours; at most 25 works a run
 	franchiseFactsScheduleCron     = "40 * * * *"    // hourly; at most 15 collections a library a run
 	franchiseLinkScheduleCron      = "55 */6 * * *"  // every six hours; reads the franchise ids already held
+	duplicateWorksScheduleCron     = "*/10 * * * *"  // every ten minutes; reads only works new, changed or due their weekly look
 	musicCollectionsScheduleCron   = "50 4 * * *"    // daily; a bulk read of Wikidata and at most 120 MusicBrainz requests
 	bookSeriesKeysScheduleCron     = "15 5 * * *"    // daily; one bulk read of Wikidata for the book series
 	discoverScheduleCron           = "30 3 * * *"    // daily; reads at most five pages of each enabled feed of each enabled library
@@ -162,6 +163,11 @@ func (p *process) buildTaskRegistry() *jobs.TaskRegistry {
 		Key: "franchise_link", Name: "Link the collections of different libraries", DefaultCadence: franchiseLinkScheduleCron,
 		Tier: string(settings.TierAdvanced), Category: jobs.CategoryMetadata, Startup: jobs.StartupOn,
 		Enqueue: p.enqueueFranchiseLink,
+	})
+	registry.MustRegister(jobs.Task{
+		Key: "duplicate_works", Name: "Merge works listed twice", DefaultCadence: duplicateWorksScheduleCron,
+		Tier: string(settings.TierAdvanced), Category: jobs.CategoryMetadata, Startup: jobs.StartupOn,
+		Enqueue: p.enqueueDuplicateWorks,
 	})
 	registry.MustRegister(jobs.Task{
 		Key: "import_lists", Name: "Add what import lists name", DefaultCadence: importListScheduleCron,
