@@ -11,7 +11,7 @@ import { inputStyle, labelStyle } from "@/ui/form";
 import { trimmedFilter, type OwnRow, type RowFilter } from "./pageRows";
 
 type Library = components["schemas"]["DiscoverLibrary"];
-type Lookup = "person" | "studio" | "similar";
+type Lookup = "person" | "studio" | "similar" | "network";
 
 /** Ready-made filters; one is offered only where the library's sources answer every field it uses. */
 export function presets(year: number): { key: string; name: MessageKey; needs: string[]; filter: RowFilter }[] {
@@ -19,6 +19,7 @@ export function presets(year: number): { key: string; name: MessageKey; needs: s
     { key: "in_cinemas", name: "discover.preset.inCinemas", needs: ["recent", "sort_revenue"], filter: { recent_days: 45 } },
     { key: "box_office", name: "discover.preset.boxOffice", needs: ["recent", "sort_revenue"], filter: { recent_days: 90, sort: "revenue" } },
     { key: "hidden_gems", name: "discover.preset.hiddenGems", needs: ["rating", "votes", "sort_rating"], filter: { min_rating: 7.5, min_votes: 100, max_votes: 1500, sort: "rating" } },
+    { key: "new_season", name: "discover.preset.newSeason", needs: ["new_season"], filter: { new_season: true } },
     { key: "anniversary", name: "discover.preset.anniversary", needs: ["years"], filter: { year_from: year - 25, year_to: year - 25 } },
   ];
 }
@@ -55,7 +56,7 @@ export function OwnRowDialog({ libraries, row, category, onSave, onClose }: {
     setFilter((current) => (field === "similar" && id ? { similar: id } : { ...current, [field]: id || undefined }));
     setLabels((current) => ({ ...current, [field]: label }));
   };
-  const alone = !!filter.similar;
+  const alone = !!filter.similar || !!filter.new_season;
   const save = () => {
     const kept = trimmedFilter({ ...filter, region: filter.service ? region.toUpperCase() : undefined });
     onSave({ id: row?.id ?? newId(), name: name.trim(), category_id: library, filter: kept, labels });
@@ -100,6 +101,15 @@ export function OwnRowDialog({ libraries, row, category, onSave, onClose }: {
             </select>
           </Field>
         )}
+        {has("new_season") && (
+          <label className="col-span-full flex items-start gap-2 text-sm">
+            <input type="checkbox" checked={!!filter.new_season} onChange={(event) => setFilter(event.target.checked ? { new_season: true } : {})} />
+            <span className="flex flex-col">
+              {t("discover.newSeason")}
+              <span className="text-xs text-ink-muted">{t("discover.newSeasonHelp")}</span>
+            </span>
+          </label>
+        )}
         {!alone && has("genre") && (
           <Field label={t("discover.genre")}>
             <select value={filter.genre ?? ""} onChange={(event) => set({ genre: event.target.value })} className={inputStyle}>
@@ -132,10 +142,10 @@ export function OwnRowDialog({ libraries, row, category, onSave, onClose }: {
             </select>
           </Field>
         )}
-        {!alone && (["person", "studio"] as const).filter(has).map((field) => (
+        {!alone && (["person", "studio", "network"] as const).filter(has).map((field) => (
           <Choice key={field} field={field} library={library} chosen={filter[field] ? labels[field] ?? filter[field] : undefined} onChoose={(id, label) => choose(field, id, label)} />
         ))}
-        {has("similar") && (
+        {!filter.new_season && has("similar") && (
           <Choice field="similar" library={library} chosen={filter.similar ? labels.similar ?? filter.similar : undefined} onChoose={(id, label) => choose("similar", id, label)} />
         )}
         {!alone && has("service") && (
@@ -155,7 +165,7 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-const CHOICE_LABELS: Record<Lookup, MessageKey> = { person: "discover.person", studio: "discover.studio", similar: "discover.similar" };
+const CHOICE_LABELS: Record<Lookup, MessageKey> = { person: "discover.person", studio: "discover.studio", similar: "discover.similar", network: "discover.network" };
 
 function useOptions(library: number, field: Lookup | "service", q: string, region: string, enabled: boolean) {
   return useQuery({

@@ -4621,7 +4621,7 @@ paths:
         - name: field
           in: query
           required: true
-          schema: { type: string, enum: [person, studio, service, similar] }
+          schema: { type: string, enum: [person, studio, service, similar, network] }
         - name: q
           in: query
           schema: { type: string }
@@ -24394,6 +24394,8 @@ components:
         votes: { type: integer, format: int64 }
         genres: { type: array, items: { type: string } }
         types: { type: array, items: { type: string }, description: The lists that name it. }
+        season: { type: integer, format: int64, description: The new season of a held work. }
+        season_date: { type: string, description: When that season starts; absent when no date is announced. }
         library_id: { type: integer, format: int64, description: The work already held for it, not monitored; absent when it is new. }
 
     DiscoverOption:
@@ -24434,6 +24436,8 @@ components:
         service: { type: string }
         region: { type: string }
         similar: { type: string }
+        network: { type: string, description: The source's id of a TV network. }
+        new_season: { type: boolean, description: "Held works with a new or announced season, from the library itself. Takes no other filter." }
         sort: { type: string, enum: [rating, newest, revenue] }
 
     DiscoverAutoRow:

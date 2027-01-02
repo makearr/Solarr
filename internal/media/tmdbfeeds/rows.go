@@ -26,6 +26,9 @@ var (
 // rowFields are what TMDB can narrow by: anime keeps its own country and language, shows have no cast or box office.
 func (f Feeds) rowFields() media.RowField {
 	fields := media.RowGenre | media.RowYears | media.RowRating | media.RowVotes | media.RowRecent | media.RowStudio | media.RowSortRating | media.RowSortNewest
+	if f.Media == tmdb.MediaTV {
+		fields |= media.RowNetwork
+	}
 	if f.Anime {
 		return fields
 	}
@@ -40,7 +43,7 @@ func (f Feeds) rowFields() media.RowField {
 func (f Feeds) filtered(ctx context.Context, query media.RecommendQuery, discover tmdb.DiscoverQuery) (tmdb.ListPage, error) {
 	filter := query.Filter
 	ids := map[string]int64{}
-	for name, text := range map[string]string{"similar": filter.Similar, "person": filter.Person, "studio": filter.Studio, "service": filter.Service} {
+	for name, text := range map[string]string{"similar": filter.Similar, "person": filter.Person, "studio": filter.Studio, "service": filter.Service, "network": filter.Network} {
 		if text == "" {
 			continue
 		}
@@ -53,7 +56,7 @@ func (f Feeds) filtered(ctx context.Context, query media.RecommendQuery, discove
 	if filter.Similar != "" {
 		return f.Charts.Recommendations(ctx, f.Media, ids["similar"], query.Page)
 	}
-	discover.Person, discover.Company, discover.Provider, discover.WatchRegion = ids["person"], ids["studio"], ids["service"], filter.Region
+	discover.Network, discover.Person, discover.Company, discover.Provider, discover.WatchRegion = ids["network"], ids["person"], ids["studio"], ids["service"], filter.Region
 	if filter.Genre != "" {
 		if discover.WithGenres = append(discover.WithGenres, genreIDs([]string{filter.Genre})...); len(genreIDs([]string{filter.Genre})) == 0 {
 			return tmdb.ListPage{}, fmt.Errorf("TMDB has no genre %q: %w", filter.Genre, media.ErrNotWired)

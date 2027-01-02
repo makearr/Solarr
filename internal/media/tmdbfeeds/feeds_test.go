@@ -246,6 +246,17 @@ func TestAnOwnRowBecomesADiscoverQuery(t *testing.T) {
 	if _, _, err := feeds(c, tmdb.MediaMovie).Recommend(t.Context(), query); err != nil || !reflect.DeepEqual(c.beside, []string{tmdb.MediaMovie + "/6"}) {
 		t.Errorf("similar = %v, %v", c.beside, err)
 	}
+	query.Filter = media.RowFilter{Network: "9"}
+	if _, _, err := feeds(c, tmdb.MediaTV).Recommend(t.Context(), query); err != nil || c.query.Network != 9 {
+		t.Errorf("network = %+v, %v", c.query, err)
+	}
+	for kind, want := range map[string]string{tmdb.MediaTV: "tmdb", tmdb.MediaMovie: ""} {
+		listed, _ := feeds(c, kind).RecommendationFeeds(t.Context(), 1)
+		last := listed[len(listed)-1]
+		if last.NetworkIDs != want || (last.Fields&media.RowNetwork != 0) != (want != "") {
+			t.Errorf("%s: networks by %q, fields %b", kind, last.NetworkIDs, last.Fields)
+		}
+	}
 	query.Filter = media.RowFilter{Genre: "No Such"}
 	if _, _, err := feeds(c, tmdb.MediaMovie).Recommend(t.Context(), query); !errors.Is(err, media.ErrNotWired) {
 		t.Errorf("unknown genre = %v", err)

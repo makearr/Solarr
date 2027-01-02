@@ -3,6 +3,7 @@ package apiserver_test
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"reflect"
 	"testing"
@@ -20,6 +21,14 @@ type fakeDiscoverRows struct {
 func (f *fakeDiscoverRows) Preview(_ context.Context, row settings.DiscoverAutoRow) ([]apiserver.DiscoverPreviewItem, error) {
 	f.previewed = append(f.previewed, row)
 	return []apiserver.DiscoverPreviewItem{{Title: "Film", WouldAdd: true}}, nil
+}
+
+func (*fakeDiscoverRows) NewSeasons(context.Context, int64) ([]apiserver.DiscoverItem, error) {
+	return []apiserver.DiscoverItem{
+		{ID: 1, CategoryID: 1, WorkID: 1, Title: "One", Season: 2, SeasonDate: "2027-01-01", Age: 6, Types: []string{}, Genres: []string{}},
+		{ID: 2, CategoryID: 1, WorkID: 2, Title: "Two", Season: 3, Age: 18, Types: []string{}, Genres: []string{}},
+		{ID: 3, CategoryID: 1, WorkID: 3, Title: "Three", Season: 4, Age: 6, Types: []string{}, Genres: []string{}},
+	}, nil
 }
 
 func (*fakeDiscoverRows) Added(context.Context) ([]apiserver.DiscoverRowAddition, error) {
@@ -133,5 +142,47 @@ func TestDiscoverRows_AnAdministratorSavesARowThatAddsByItself(t *testing.T) {
 	}
 	if stored, _ := fixture.cache.DiscoverAutoRows(t.Context()); len(stored) != 0 {
 		t.Errorf("still stored: %+v", stored)
+	}
+}
+
+func TestDiscoverRows_NewSeasonsComeFromTheLibraryPageByPage(t *testing.T) {
+	fixture := newWorksFixture(t)
+	user := fixture.createUser(t, "admin", settings.RoleAdmin)
+	cookies := fixture.signIn(t, "admin")
+	movies, _ := fixture.cache.CreateCategory(t.Context(), "movie", "Movies", 10)
+	if err := fixture.cache.SetDiscoverEnabled(t.Context(), fixture.clock, true); err != nil {
+		t.Fatal(err)
+	}
+	var seen []string
+	cursor := ""
+	for range 3 {
+		recorder := fixture.do(authedPost(t, cookies, "/api/v1/discover/rows", `{"category_id":`+itoa(movies.ID)+`,"filter":{"new_season":true},"limit":2,"cursor":"`+cursor+`"}`))
+		var page gen.RecommendationPage
+		if err := json.Unmarshal(recorder.Body.Bytes(), &page); err != nil || recorder.Code != http.StatusOK {
+			t.Fatalf("POST = %d, %s", recorder.Code, recorder.Body)
+		}
+		for _, item := range page.Items {
+			seen = append(seen, fmt.Sprintf("%s %d %d", item.Title, *item.Season, *item.LibraryId))
+		}
+		if page.NextCursor == nil {
+			break
+		}
+		cursor = *page.NextCursor
+	}
+	if want := []string{"One 2 1", "Two 3 2", "Three 4 3"}; !reflect.DeepEqual(seen, want) {
+		t.Errorf("seen %v, want %v", seen, want)
+	}
+	if len(fixture.discoverPool.queries) != 0 || len(fixture.discoverRows.asked) != 0 {
+		t.Errorf("the pool was asked: %+v", fixture.discoverPool.queries)
+	}
+	age := int64(12)
+	user.Limits.MaxAge = &age
+	if err := fixture.cache.SetUserLimits(t.Context(), user.ID, user.Limits); err != nil {
+		t.Fatal(err)
+	}
+	recorder := fixture.do(authedPost(t, cookies, "/api/v1/discover/rows", `{"category_id":`+itoa(movies.ID)+`,"filter":{"new_season":true}}`))
+	var page gen.RecommendationPage
+	if err := json.Unmarshal(recorder.Body.Bytes(), &page); err != nil || len(page.Items) != 2 {
+		t.Errorf("a limited account saw %s, %v", recorder.Body, err)
 	}
 }

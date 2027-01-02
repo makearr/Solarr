@@ -774,6 +774,41 @@ func (r Recommendations) HeldTitles(ctx context.Context, categoryID int64, provi
 	return out, nil
 }
 
+// HeldNetworks are the TV networks of the works a library holds.
+func (r Recommendations) HeldNetworks(ctx context.Context, categoryID int64, provider string, limit int64) ([]NamedID, error) {
+	rows, err := librarydb.New(r.store.Read()).ListHeldNetworksOfCategory(ctx, librarydb.ListHeldNetworksOfCategoryParams{Provider: provider, CategoryID: categoryID, PageSize: limit})
+	if err != nil {
+		return nil, fmt.Errorf("library: held networks: %w", err)
+	}
+	out := make([]NamedID, len(rows))
+	for index, row := range rows {
+		out[index] = NamedID{ExternalID: row.ExternalID, Name: row.Name}
+	}
+	return out, nil
+}
+
+// SeasonOpener is the first part of one season of a held work.
+type SeasonOpener struct {
+	WorkID, Year     int64
+	Title, Ref, Date string
+}
+
+// SeasonOpeners are the seasons of a library's works that start on or after since, or are announced undated by a work
+// that aired since activeSince; announced first, then the latest.
+func (r Recommendations) SeasonOpeners(ctx context.Context, categoryID int64, openers, since, activeSince string) ([]SeasonOpener, error) {
+	rows, err := librarydb.New(r.store.Read()).ListSeasonOpenersOfCategory(ctx, librarydb.ListSeasonOpenersOfCategoryParams{
+		Openers: openers, CategoryID: categoryID, Since: since, ActiveSince: activeSince,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("library: season openers: %w", err)
+	}
+	out := make([]SeasonOpener, len(rows))
+	for index, row := range rows {
+		out[index] = SeasonOpener{WorkID: row.ID, Year: row.Year, Title: row.CanonicalTitle, Ref: row.MediaRef, Date: row.Date}
+	}
+	return out, nil
+}
+
 // RowAddition is one work an own row added by itself.
 type RowAddition struct {
 	CategoryID      int64

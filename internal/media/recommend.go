@@ -39,6 +39,8 @@ type RecommendationFeed struct {
 	Fields RowField
 	// PersonIDs and TitleIDs are the providers whose ids a filtered feed takes for a person and for a similar title.
 	PersonIDs, TitleIDs string
+	// NetworkIDs is the provider whose network ids it takes.
+	NetworkIDs string
 }
 
 // RecommendQuery asks one page of a feed; the exclusions are hints a source may push down, never relied on.

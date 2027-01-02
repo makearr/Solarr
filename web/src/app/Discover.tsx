@@ -160,7 +160,8 @@ export function Discover() {
       {hidden ? <HiddenList />
         : inRows ? <Rows libraries={all} library={current} customize={customize} onAll={(list) => change({ list })} onEdit={setBuilding}
           steps={administrator ? {
-            own: (row) => [{ label: t("discover.auto.step"), Icon: CopyPlus, run: () => setAutomating(row), closes: true }],
+            // What is held already is not added again.
+            own: (row) => (row.filter.new_season ? [] : [{ label: t("discover.auto.step"), Icon: CopyPlus, run: () => setAutomating(row), closes: true }]),
             list: [{ label: t("discover.auto.librarySettings"), Icon: CopyPlus, run: () => void navigate({ to: "/settings/discover" }), closes: true }],
           } : undefined}
           onDelete={(row) => {
@@ -483,6 +484,8 @@ export function RecommendationCard({
   onMonitor?: () => void;
   onDismiss: () => void;
 }) {
+  // A new season of something held: nothing to add or to hide, only the way to it.
+  const held = item.season !== undefined && item.library_id !== undefined;
   return (
     <article className="flex min-w-0 flex-col gap-1 text-sm">
       {item.poster_url ? (
@@ -493,13 +496,18 @@ export function RecommendationCard({
         </div>
       )}
       <h3 className="truncate font-medium" title={item.title}>
-        {item.library_id ? item.title : <ExternalTitle categoryId={item.category_id} provider={item.provider} externalId={item.external_id} title={item.title} kind={item.kind} />}
+        {held ? <Link to="/works/$id" params={{ id: String(item.library_id) }}>{item.title}</Link> : item.library_id ? item.title : <ExternalTitle categoryId={item.category_id} provider={item.provider} externalId={item.external_id} title={item.title} kind={item.kind} />}
       </h3>
       <p className="truncate text-xs text-ink-muted">
         {[item.year > 0 ? item.year : "", item.rating > 0 ? `${item.rating.toFixed(1)} (${item.votes})` : "", item.subtitle].filter(Boolean).join(" · ")}
       </p>
-      {libraryName && <p className="truncate text-xs text-ink-muted" title={libraryName}>{t("discover.addsTo", { library: libraryName })}</p>}
-      <div className="flex items-center gap-1">
+      {held && (
+        <p className="truncate text-xs text-ink-muted">
+          {item.season_date ? t("discover.seasonFrom", { number: item.season!, date: new Date(`${item.season_date}T00:00:00`).toLocaleDateString() }) : t("discover.seasonAnnounced", { number: item.season! })}
+        </p>
+      )}
+      {libraryName && !held && <p className="truncate text-xs text-ink-muted" title={libraryName}>{t("discover.addsTo", { library: libraryName })}</p>}
+      {!held && <div className="flex items-center gap-1">
         {item.library_id && requestOnly && (
           <Link to="/works/$id" params={{ id: String(item.library_id) }} className="flex-1 px-1 text-xs text-accent">{t("discover.inLibrary")}</Link>
         )}
@@ -514,9 +522,9 @@ export function RecommendationCard({
         <Button variant="secondary" className="px-2" aria-label={t("discover.dismiss")} title={t("discover.dismiss")} onClick={onDismiss}>
           <EyeOff aria-hidden className="size-4" />
         </Button>
-      </div>
+      </div>}
       <div className="flex flex-wrap gap-1">
-        {item.types.map((type) => <Chip key={type}>{t(LISTS[type] ?? "discover.list.trending")}</Chip>)}
+        {!held && item.types.map((type) => <Chip key={type}>{t(LISTS[type] ?? "discover.list.trending")}</Chip>)}
       </div>
     </article>
   );

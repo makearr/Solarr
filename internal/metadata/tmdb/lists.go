@@ -103,6 +103,8 @@ type DiscoverQuery struct {
 	// MinRating and MaxVotes narrow by the vote average and count; 0 is open.
 	MinRating float64
 	MaxVotes  int
+	// Network narrows shows to one TV network.
+	Network int64
 	// Person, Company and Provider are TMDB ids, 0 for any; a provider is a streaming service of WatchRegion.
 	Person, Company, Provider int64
 	WatchRegion               string
@@ -166,6 +168,9 @@ func (c Client) Discover(ctx context.Context, media string, query DiscoverQuery,
 	}
 	if query.MinRating > 0 {
 		values.Set("vote_average.gte", strconv.FormatFloat(query.MinRating, 'f', -1, 64))
+	}
+	if query.Network > 0 {
+		values.Set("with_networks", strconv.FormatInt(query.Network, 10))
 	}
 	if query.Person > 0 {
 		values.Set("with_people", strconv.FormatInt(query.Person, 10))

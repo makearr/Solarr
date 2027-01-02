@@ -21,6 +21,9 @@ const (
 	RowSortRating
 	RowSortNewest
 	RowSortRevenue
+	RowNetwork
+	// RowNewSeason is answered by the library itself: held works with a new or announced season.
+	RowNewSeason
 )
 
 // RowFieldNames are the fields by the word the API and a stored row use.
@@ -30,7 +33,7 @@ var RowFieldNames = []struct {
 }{
 	{RowGenre, "genre"}, {RowYears, "years"}, {RowLanguage, "language"}, {RowCountry, "country"}, {RowRating, "rating"}, {RowVotes, "votes"},
 	{RowRecent, "recent"}, {RowPerson, "person"}, {RowStudio, "studio"}, {RowService, "service"}, {RowSimilar, "similar"},
-	{RowSortRating, "sort_rating"}, {RowSortNewest, "sort_newest"}, {RowSortRevenue, "sort_revenue"},
+	{RowSortRating, "sort_rating"}, {RowSortNewest, "sort_newest"}, {RowSortRevenue, "sort_revenue"}, {RowNetwork, "network"}, {RowNewSeason, "new_season"},
 }
 
 // PoolRowFields are the fields what is already recommended can be narrowed by, whatever the media type.
@@ -61,6 +64,9 @@ type RowFilter struct {
 	Region  string `json:"region,omitempty"`
 	Similar string `json:"similar,omitempty"`
 	Sort    string `json:"sort,omitempty"`
+	// Network is the source's id of a TV network.
+	Network   string `json:"network,omitempty"`
+	NewSeason bool   `json:"new_season,omitempty"`
 }
 
 // Fields are the fields the filter uses.
@@ -85,7 +91,17 @@ func (f RowFilter) Fields() RowField {
 	use(f.Sort == RowByRating, RowSortRating)
 	use(f.Sort == RowByNewest, RowSortNewest)
 	use(f.Sort == RowByRevenue, RowSortRevenue)
+	use(f.Network != "", RowNetwork)
+	use(f.NewSeason, RowNewSeason)
 	return out
+}
+
+// Seasonal is a type whose works arrive in seasons, so a row can show those that got a new one.
+type Seasonal interface {
+	// SeasonOpeners is the LIKE pattern of the ref of a season's first part.
+	SeasonOpeners() string
+	// OpenedSeason is the number of the season such a ref opens; 0 for specials and any other ref.
+	OpenedSeason(ref string) int
 }
 
 // RowOption is one choice for a field whose values only a source knows.

@@ -102,6 +102,9 @@ func (s Service) RowIDs(ctx context.Context, categoryID int64, field media.RowFi
 			if field == media.RowPerson {
 				return feed.PersonIDs, nil
 			}
+			if field == media.RowNetwork {
+				return feed.NetworkIDs, nil
+			}
 			return feed.TitleIDs, nil
 		}
 	}

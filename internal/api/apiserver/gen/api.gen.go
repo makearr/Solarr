@@ -6501,6 +6501,7 @@ func (e ListRecommendationsParamsType) Valid() bool {
 
 // Defines values for ListDiscoverRowOptionsParamsField.
 const (
+	ListDiscoverRowOptionsParamsFieldNetwork ListDiscoverRowOptionsParamsField = "network"
 	ListDiscoverRowOptionsParamsFieldPerson  ListDiscoverRowOptionsParamsField = "person"
 	ListDiscoverRowOptionsParamsFieldService ListDiscoverRowOptionsParamsField = "service"
 	ListDiscoverRowOptionsParamsFieldSimilar ListDiscoverRowOptionsParamsField = "similar"
@@ -6510,6 +6511,8 @@ const (
 // Valid indicates whether the value is a known member of the ListDiscoverRowOptionsParamsField enum.
 func (e ListDiscoverRowOptionsParamsField) Valid() bool {
 	switch e {
+	case ListDiscoverRowOptionsParamsFieldNetwork:
+		return true
 	case ListDiscoverRowOptionsParamsFieldPerson:
 		return true
 	case ListDiscoverRowOptionsParamsFieldService:
@@ -9627,7 +9630,13 @@ type DiscoverRowFilter struct {
 	MaxVotes  *int64   `json:"max_votes,omitempty"`
 	MinRating *float32 `json:"min_rating,omitempty"`
 	MinVotes  *int64   `json:"min_votes,omitempty"`
-	Person    *string  `json:"person,omitempty"`
+
+	// Network The source's id of a TV network.
+	Network *string `json:"network,omitempty"`
+
+	// NewSeason Held works with a new or announced season, from the library itself. Takes no other filter.
+	NewSeason *bool   `json:"new_season,omitempty"`
+	Person    *string `json:"person,omitempty"`
 
 	// RecentDays Released within this many days up to today.
 	RecentDays *int                   `json:"recent_days,omitempty"`
@@ -15554,9 +15563,15 @@ type Recommendation struct {
 	Provider  string `json:"provider"`
 
 	// Rating 0 to 10
-	Rating   float64 `json:"rating"`
-	Subtitle string  `json:"subtitle"`
-	Title    string  `json:"title"`
+	Rating float64 `json:"rating"`
+
+	// Season The new season of a held work.
+	Season *int64 `json:"season,omitempty"`
+
+	// SeasonDate When that season starts; absent when no date is announced.
+	SeasonDate *string `json:"season_date,omitempty"`
+	Subtitle   string  `json:"subtitle"`
+	Title      string  `json:"title"`
 
 	// Types The lists that name it.
 	Types []string `json:"types"`

@@ -82,12 +82,13 @@ func (f Feeds) RecommendationFeeds(context.Context, int64) ([]media.Recommendati
 	for index, one := range feedTypes {
 		feeds[index] = media.RecommendationFeed{Type: one, Source: "TMDB", SourceKey: sourceKey, HasRating: true}
 	}
-	titles := tmdb.KeyMovie
+	titles, networks := tmdb.KeyMovie, ""
 	if f.Media == tmdb.MediaTV {
-		titles = tmdb.KeySeries
+		// A network's id is stored under the source's bare name.
+		titles, networks = tmdb.KeySeries, sourceKey
 	}
 	feeds = append(feeds, media.RecommendationFeed{Type: media.RecommendFiltered, Source: "TMDB", SourceKey: sourceKey, HasRating: true,
-		Fields: f.rowFields(), PersonIDs: sourceKey, TitleIDs: titles})
+		Fields: f.rowFields(), PersonIDs: sourceKey, TitleIDs: titles, NetworkIDs: networks})
 	if f.Configured != nil && !f.Configured() {
 		unavailable := map[media.RecommendationFeed]string{}
 		for _, feed := range feeds {

@@ -1145,6 +1145,8 @@ type Querier interface {
 	ListHeldCoverageOfWork(ctx context.Context, workID int64) ([]ListHeldCoverageOfWorkRow, error)
 	// The external ids the library holds works under, what a bulk dump is narrowed to.
 	ListHeldExternalIDs(ctx context.Context, provider string) ([]ListHeldExternalIDsRow, error)
+	// The TV networks of the works a library holds, by the ids a source takes.
+	ListHeldNetworksOfCategory(ctx context.Context, arg ListHeldNetworksOfCategoryParams) ([]ListHeldNetworksOfCategoryRow, error)
 	// Of the given paths of a root, those whose file a person took the match back of.
 	ListHeldPaths(ctx context.Context, arg ListHeldPathsParams) ([]string, error)
 	// The artists with something held in a library, and the release groups they hold there: what a discography is
@@ -1467,6 +1469,8 @@ type Querier interface {
 	// unless a person undid that very merge.
 	ListSameTitleWorkPairs(ctx context.Context, arg ListSameTitleWorkPairsParams) ([]ListSameTitleWorkPairsRow, error)
 	ListScanStates(ctx context.Context) ([]ScanState, error)
+	// Season openers of a library's works dated since a day, or announced without a date by a work that aired since another.
+	ListSeasonOpenersOfCategory(ctx context.Context, arg ListSeasonOpenersOfCategoryParams) ([]ListSeasonOpenersOfCategoryRow, error)
 	ListSeedingAcquisitions(ctx context.Context) ([]Acquisition, error)
 	// Every series with the ids Wikidata is asked by.
 	ListSeriesProviderIDs(ctx context.Context, mediaType string) ([]ListSeriesProviderIDsRow, error)

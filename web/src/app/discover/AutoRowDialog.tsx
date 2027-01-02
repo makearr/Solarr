@@ -27,6 +27,9 @@ export function useStopAutoRow() {
   });
 }
 
+// The server answers a filter's fields in its own order.
+const sameFilter = (filter: object) => JSON.stringify(Object.entries(filter).sort(([a], [b]) => a.localeCompare(b)));
+
 /** Lets one own row add its new matches to its library. Saving waits for a preview of exactly what is saved. */
 export function AutoRowDialog({ row, library, stored, onClose }: { row: OwnRow; library: string; stored: AutoRow | undefined; onClose: () => void }) {
   const queryClient = useQueryClient();
@@ -49,7 +52,7 @@ export function AutoRowDialog({ row, library, stored, onClose }: { row: OwnRow; 
   const stop = useStopAutoRow();
   const previewed = preview.data !== undefined && JSON.stringify(preview.variables) === JSON.stringify(body);
   const failed = (preview.error ?? save.error) as { detail?: string } | null;
-  const changed = stored !== undefined && JSON.stringify(stored.filter) !== JSON.stringify(row.filter);
+  const changed = stored !== undefined && sameFilter(stored.filter) !== sameFilter(row.filter);
   return (
     <Dialog
       title={t("discover.auto.title", { name: row.name })}

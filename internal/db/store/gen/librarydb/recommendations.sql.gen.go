@@ -496,6 +496,52 @@ func (q *Queries) ListFavouredPeople(ctx context.Context, arg ListFavouredPeople
 	return items, nil
 }
 
+const listHeldNetworksOfCategory = `-- name: ListHeldNetworksOfCategory :many
+SELECT DISTINCT e.external_id, o.name
+FROM organisation o
+JOIN organisation_external_id e ON e.organisation_id = o.id AND e.provider = ?1
+JOIN work_organisation wo ON wo.organisation_id = o.id
+WHERE o.kind = 'network'
+  AND EXISTS (SELECT 1 FROM desired_item d WHERE d.work_id = wo.work_id AND d.category_id = ?2)
+ORDER BY o.name, e.external_id
+LIMIT ?3
+`
+
+type ListHeldNetworksOfCategoryParams struct {
+	Provider   string
+	CategoryID int64
+	PageSize   int64
+}
+
+type ListHeldNetworksOfCategoryRow struct {
+	ExternalID string
+	Name       string
+}
+
+// The TV networks of the works a library holds, by the ids a source takes.
+func (q *Queries) ListHeldNetworksOfCategory(ctx context.Context, arg ListHeldNetworksOfCategoryParams) ([]ListHeldNetworksOfCategoryRow, error) {
+	rows, err := q.db.QueryContext(ctx, listHeldNetworksOfCategory, arg.Provider, arg.CategoryID, arg.PageSize)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListHeldNetworksOfCategoryRow{}
+	for rows.Next() {
+		var i ListHeldNetworksOfCategoryRow
+		if err := rows.Scan(&i.ExternalID, &i.Name); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listHeldTitlesOfCategory = `-- name: ListHeldTitlesOfCategory :many
 SELECT e.external_id, w.canonical_title, CAST(COALESCE(w.year, 0) AS INTEGER) AS year
 FROM work w
@@ -1280,6 +1326,67 @@ func (q *Queries) ListRecommendations(ctx context.Context, arg ListRecommendatio
 			&i.WorkID,
 			&i.FetchedAt,
 			&i.Ranking,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listSeasonOpenersOfCategory = `-- name: ListSeasonOpenersOfCategory :many
+SELECT w.id, w.canonical_title, CAST(COALESCE(w.year, 0) AS INTEGER) AS year, p.media_ref, CAST(COALESCE(p.date, '') AS TEXT) AS date
+FROM work_part p
+JOIN work w ON w.id = p.work_id
+WHERE p.media_ref LIKE CAST(?1 AS TEXT)
+  AND EXISTS (SELECT 1 FROM desired_item d WHERE d.work_id = p.work_id AND d.category_id = ?2)
+  AND (COALESCE(p.date, '') >= CAST(?3 AS TEXT)
+       OR (COALESCE(p.date, '') = '' AND EXISTS (SELECT 1 FROM work_part a WHERE a.work_id = p.work_id AND a.sort_key < p.sort_key AND a.date >= CAST(?4 AS TEXT))))
+ORDER BY COALESCE(p.date, '') = '' DESC, p.date DESC, p.sort_key DESC, w.id DESC
+`
+
+type ListSeasonOpenersOfCategoryParams struct {
+	Openers     string
+	CategoryID  int64
+	Since       string
+	ActiveSince string
+}
+
+type ListSeasonOpenersOfCategoryRow struct {
+	ID             int64
+	CanonicalTitle string
+	Year           int64
+	MediaRef       string
+	Date           string
+}
+
+// Season openers of a library's works dated since a day, or announced without a date by a work that aired since another.
+func (q *Queries) ListSeasonOpenersOfCategory(ctx context.Context, arg ListSeasonOpenersOfCategoryParams) ([]ListSeasonOpenersOfCategoryRow, error) {
+	rows, err := q.db.QueryContext(ctx, listSeasonOpenersOfCategory,
+		arg.Openers,
+		arg.CategoryID,
+		arg.Since,
+		arg.ActiveSince,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListSeasonOpenersOfCategoryRow{}
+	for rows.Next() {
+		var i ListSeasonOpenersOfCategoryRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.CanonicalTitle,
+			&i.Year,
+			&i.MediaRef,
+			&i.Date,
 		); err != nil {
 			return nil, err
 		}

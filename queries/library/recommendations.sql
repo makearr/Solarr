@@ -338,3 +338,25 @@ JOIN work_external_id e ON e.work_id = w.id AND e.provider = sqlc.arg(provider)
 WHERE EXISTS (SELECT 1 FROM desired_item d WHERE d.work_id = w.id AND d.category_id = sqlc.arg(category_id) AND d.state IN ('COMPLETE', 'UPGRADABLE'))
 ORDER BY w.id DESC
 LIMIT sqlc.arg(page_size);
+
+-- The TV networks of the works a library holds, by the ids a source takes.
+-- name: ListHeldNetworksOfCategory :many
+SELECT DISTINCT e.external_id, o.name
+FROM organisation o
+JOIN organisation_external_id e ON e.organisation_id = o.id AND e.provider = sqlc.arg(provider)
+JOIN work_organisation wo ON wo.organisation_id = o.id
+WHERE o.kind = 'network'
+  AND EXISTS (SELECT 1 FROM desired_item d WHERE d.work_id = wo.work_id AND d.category_id = sqlc.arg(category_id))
+ORDER BY o.name, e.external_id
+LIMIT sqlc.arg(page_size);
+
+-- Season openers of a library's works dated since a day, or announced without a date by a work that aired since another.
+-- name: ListSeasonOpenersOfCategory :many
+SELECT w.id, w.canonical_title, CAST(COALESCE(w.year, 0) AS INTEGER) AS year, p.media_ref, CAST(COALESCE(p.date, '') AS TEXT) AS date
+FROM work_part p
+JOIN work w ON w.id = p.work_id
+WHERE p.media_ref LIKE CAST(sqlc.arg(openers) AS TEXT)
+  AND EXISTS (SELECT 1 FROM desired_item d WHERE d.work_id = p.work_id AND d.category_id = sqlc.arg(category_id))
+  AND (COALESCE(p.date, '') >= CAST(sqlc.arg(since) AS TEXT)
+       OR (COALESCE(p.date, '') = '' AND EXISTS (SELECT 1 FROM work_part a WHERE a.work_id = p.work_id AND a.sort_key < p.sort_key AND a.date >= CAST(sqlc.arg(active_since) AS TEXT))))
+ORDER BY COALESCE(p.date, '') = '' DESC, p.date DESC, p.sort_key DESC, w.id DESC;

@@ -18819,6 +18819,13 @@ export interface components {
             types: string[];
             /**
              * Format: int64
+             * @description The new season of a held work.
+             */
+            season?: number;
+            /** @description When that season starts; absent when no date is announced. */
+            season_date?: string;
+            /**
+             * Format: int64
              * @description The work already held for it
              */
             library_id?: number;
@@ -18852,6 +18859,10 @@ export interface components {
             service?: string;
             region?: string;
             similar?: string;
+            /** @description The source's id of a TV network. */
+            network?: string;
+            /** @description Held works with a new or announced season, from the library itself. Takes no other filter. */
+            new_season?: boolean;
             /** @enum {string} */
             sort?: "rating" | "newest" | "revenue";
         };
@@ -26042,7 +26053,7 @@ export interface operations {
         parameters: {
             query: {
                 category_id: number;
-                field: "person" | "studio" | "service" | "similar";
+                field: "person" | "studio" | "service" | "similar" | "network";
                 q?: string;
                 /** @description The country of a streaming service (ISO 3166-1). */
                 region?: string;

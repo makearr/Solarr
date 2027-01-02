@@ -24,6 +24,9 @@ type DiscoverItem struct {
 	Genres, Types []string
 	// Age is the age the item is rated for, -1 when it is unrated.
 	Age int64
+	// Season and SeasonDate are the new season of a held work.
+	Season     int64
+	SeasonDate string
 }
 
 // DiscoverQuery asks one page of the pool for one person.
@@ -108,6 +111,12 @@ func recommendationView(item DiscoverItem) gen.Recommendation {
 		Id: item.ID, CategoryId: item.CategoryID, Kind: item.Kind, Provider: item.Provider, ExternalId: item.ExternalID, Title: item.Title,
 		Subtitle: item.Subtitle, Overview: item.Overview, PosterUrl: item.PosterURL, Year: item.Year, Rating: item.Rating, Votes: item.Votes,
 		Genres: nonNil(item.Genres), Types: listTypes(item.Types),
+	}
+	if item.Season != 0 {
+		view.Season = &item.Season
+	}
+	if item.SeasonDate != "" {
+		view.SeasonDate = &item.SeasonDate
 	}
 	if item.WorkID != 0 {
 		view.LibraryId = &item.WorkID

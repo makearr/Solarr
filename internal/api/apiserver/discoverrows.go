@@ -18,21 +18,23 @@ var ErrRowNotOffered = errors.New("this library's sources cannot answer that row
 
 // DiscoverRowFilter is what an own row asks for; a zero field does not narrow.
 type DiscoverRowFilter struct {
-	Genre      string  `json:"genre"`
-	YearFrom   int     `json:"year_from"`
-	YearTo     int     `json:"year_to"`
-	Language   string  `json:"language"`
-	Country    string  `json:"country"`
-	MinRating  float64 `json:"min_rating"`
-	MinVotes   int64   `json:"min_votes"`
-	MaxVotes   int64   `json:"max_votes"`
-	RecentDays int     `json:"recent_days"`
-	Person     string  `json:"person"`
-	Studio     string  `json:"studio"`
-	Service    string  `json:"service"`
-	Region     string  `json:"region"`
-	Similar    string  `json:"similar"`
-	Sort       string  `json:"sort"`
+	Genre      string  `json:"genre,omitempty"`
+	YearFrom   int     `json:"year_from,omitempty"`
+	YearTo     int     `json:"year_to,omitempty"`
+	Language   string  `json:"language,omitempty"`
+	Country    string  `json:"country,omitempty"`
+	MinRating  float64 `json:"min_rating,omitempty"`
+	MinVotes   int64   `json:"min_votes,omitempty"`
+	MaxVotes   int64   `json:"max_votes,omitempty"`
+	RecentDays int     `json:"recent_days,omitempty"`
+	Person     string  `json:"person,omitempty"`
+	Studio     string  `json:"studio,omitempty"`
+	Service    string  `json:"service,omitempty"`
+	Region     string  `json:"region,omitempty"`
+	Similar    string  `json:"similar,omitempty"`
+	Sort       string  `json:"sort,omitempty"`
+	Network    string  `json:"network,omitempty"`
+	NewSeason  bool    `json:"new_season,omitempty"`
 }
 
 // DiscoverPoolRow is an own row as the pool lists it: what its sources named, and with MatchPool whatever else matches.
@@ -55,6 +57,8 @@ type DiscoverRows interface {
 	Options(ctx context.Context, userID, categoryID int64, field, query, region string) ([]DiscoverOption, error)
 	// Read brings the pool up to date for the row and says how to list it.
 	Read(ctx context.Context, categoryID int64, filter DiscoverRowFilter) (DiscoverPoolRow, error)
+	// NewSeasons are the library's held works with a new or announced season.
+	NewSeasons(ctx context.Context, categoryID int64) ([]DiscoverItem, error)
 	// Preview answers what a row would add by itself now; nothing is added.
 	Preview(ctx context.Context, row settings.DiscoverAutoRow) ([]DiscoverPreviewItem, error)
 	// Added is the latest works rows added by themselves.
@@ -150,6 +154,10 @@ func (s *Server) ReadDiscoverRow(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	if body.Filter.NewSeason {
+		s.writeNewSeasons(w, r, viewerAgeOf(access), body.CategoryID, body.Cursor, body.Limit)
+		return
+	}
 	query := DiscoverQuery{CategoryIDs: []int64{body.CategoryID}, UserID: access.UserID()}
 	if body.Cursor != "" {
 		cursor, valid := decodeDiscoverCursor(body.Cursor)
@@ -180,6 +188,40 @@ func (s *Server) ReadDiscoverRow(w http.ResponseWriter, r *http.Request) {
 		page.NextCursor = &next
 	}
 	for _, item := range items {
+		page.Items = append(page.Items, recommendationView(item))
+	}
+	writeJSON(w, s.logger, http.StatusOK, page)
+}
+
+// writeNewSeasons pages through the held works with a new season; the cursor carries how many were read.
+func (s *Server) writeNewSeasons(w http.ResponseWriter, r *http.Request, age *ViewerAge, categoryID int64, cursor string, limit int) {
+	var from int64
+	if cursor != "" {
+		read, valid := decodeDiscoverCursor(cursor)
+		if !valid || read.ID < 0 {
+			s.badRequest(w, "cursor is not one this server gave")
+			return
+		}
+		from = read.ID
+	}
+	items, err := s.discoverRows.NewSeasons(r.Context(), categoryID)
+	if err != nil {
+		s.writeRowError(w, err)
+		return
+	}
+	items = withinAge(age, items)
+	if limit == 0 {
+		limit = 40
+	}
+	limit = min(max(limit, 1), 100)
+	page := gen.RecommendationPage{Items: []gen.Recommendation{}}
+	from = min(from, int64(len(items)))
+	end := min(from+int64(limit), int64(len(items)))
+	if end < int64(len(items)) {
+		next := encodeDiscoverCursor(DiscoverItem{ID: end})
+		page.NextCursor = &next
+	}
+	for _, item := range items[from:end] {
 		page.Items = append(page.Items, recommendationView(item))
 	}
 	writeJSON(w, s.logger, http.StatusOK, page)

@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 
-import { Discover } from "../Discover";
+import { Discover, RecommendationCard } from "../Discover";
 
 const saved = vi.fn();
 const read = vi.fn();
@@ -120,4 +120,12 @@ test("an own row adds by itself only after a preview, and deleting it stops that
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   await menu("Delete row");
   await waitFor(() => expect(stopped).toHaveBeenCalledWith(7));
+});
+
+test("a new season of something held offers no add and no hiding", () => {
+  const season = { ...item(5, "Held show"), library_id: 9, season: 3, season_date: "2027-02-01", types: ["new_season"] };
+  render(<RecommendationCard item={season as never} libraryName="Series" canAdd onAdd={() => {}} onDismiss={() => {}} />);
+  expect(screen.getByText(/Season 3/)).toBeTruthy();
+  expect(screen.queryAllByRole("button")).toEqual([]);
+  expect(screen.queryByText(/Series$/)).toBeNull();
 });
