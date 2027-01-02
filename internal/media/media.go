@@ -70,6 +70,8 @@ type FollowOption struct {
 	Default []string
 	// Subject limits the option to follows of a "person" or an "organisation"; empty is both.
 	Subject string
+	// Help says in one sentence what a choice leads to, where the labels do not.
+	Help string
 }
 
 // ProgramExtensions are files that run: in a release of pictures, sound or video they are never what was asked for.
@@ -119,6 +121,12 @@ type Descriptor struct {
 	Roles                 []Role
 	// FollowOptions are the settings a follow of a person or organisation offers in this type's libraries.
 	FollowOptions []FollowOption
+	// FollowSubjects are what a follow here can be made of, "person" or "organisation"; none offers no follow.
+	FollowSubjects []string
+	// FollowsEverything says a person's follow takes all they made unless the person asks for new works only.
+	FollowsEverything bool
+	// FollowFamily groups the types whose people come from one kind of source, so one dialog follows into all of them.
+	FollowFamily string
 	// Facets are the type's own fields of its entities, beyond the base ones.
 	Facets []Facet
 	// MonitorOptions are the ways a whole work can be monitored at once (Sonarr's "future episodes"), when a type has them.
@@ -847,6 +855,8 @@ type FollowCandidate struct {
 	PosterURL string
 	// Role is what the person did on it; empty for an organisation.
 	Role string
+	// Traits are what the source says of the work, which a library of one kind admits by; nil leaves it unjudged.
+	Traits *Traits
 	// Held is set when the library already has the work, monitored or not.
 	Held bool
 	// Unmonitored asks for the work to be kept as catalog only: listed, not wanted.

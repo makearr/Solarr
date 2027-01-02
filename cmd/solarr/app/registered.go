@@ -493,6 +493,11 @@ func (p *process) movieModule() movie.Module {
 	})
 	catalog := p.movieCatalog()
 	return movie.Module{
+		Following: movie.Following{
+			People: library.NewPeople(p.library), Subscriptions: library.NewSubscriptions(p.library), Source: p.tmdbShared,
+			Service: p.movieService(), DefaultProfileID: p.defaultQualityProfileID, Categories: settingsview.Categories{Cache: p.cache},
+			Clock: clock.NewSystem(),
+		},
 		Identifying:    p.movieMatcher(),
 		Feeds:          p.tmdbFeeds(tmdb.MediaMovie),
 		Registrations:  p.movieJobs(),

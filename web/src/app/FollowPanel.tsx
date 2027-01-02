@@ -38,13 +38,20 @@ export function FollowPanel({ subject, subjectId, libraryIds }: { subject: Subje
   const mediaTypes = useMediaTypes();
   const followed = follows.data ?? [];
   const ids = [...new Set([...libraryIds, ...followed.map((follow) => follow.category_id)])];
-  // Nothing until the follows are read: a row would offer to follow what is followed already, and saving would replace it.
-  const shown = (follows.data ? (libraries.data ?? []) : []).filter(
-    (library) =>
-      ids.includes(library.id) &&
-      (library.permission === "add" || library.permission === "manage") &&
-      followableIn(mediaTypes.find((type) => type.key === library.media_type), subject),
+  const typeOf = (library: Library) => mediaTypes.find((type) => type.key === library.media_type);
+  // A person known from films is offered for series libraries too: both draw on the same people.
+  const families = new Set(
+    (libraries.data ?? []).filter((library) => ids.includes(library.id)).map((library) => typeOf(library)?.follow_family).filter(Boolean),
   );
+  // Nothing until the follows are read: a row would offer to follow what is followed already, and saving would replace it.
+  const shown = (follows.data ? (libraries.data ?? []) : []).filter((library) => {
+    const type = typeOf(library);
+    return (
+      (ids.includes(library.id) || (subject === "person" && !!type?.follow_family && families.has(type.follow_family))) &&
+      (library.permission === "add" || library.permission === "manage") &&
+      !!type?.follow_subjects.includes(subject)
+    );
+  });
   if (shown.length === 0 && !administrator) return null;
   return (
     <div className="flex flex-col gap-2 text-xs">
@@ -54,8 +61,13 @@ export function FollowPanel({ subject, subjectId, libraryIds }: { subject: Subje
           subject={subject}
           subjectId={subjectId}
           library={library}
-          mediaType={mediaTypes.find((type) => type.key === library.media_type)!}
+          mediaType={typeOf(library)!}
           follow={followed.find((follow) => follow.category_id === library.id)}
+          // The other libraries the same follow can be made into from this dialog.
+          others={shown
+            .filter((other) => other.id !== library.id && !!typeOf(library)?.follow_family && typeOf(other)?.follow_family === typeOf(library)?.follow_family)
+            .filter((other) => !followed.some((follow) => follow.category_id === other.id))
+            .map((other) => ({ library: other, type: typeOf(other)! }))}
           many={shown.length > 1}
         />
       ))}
@@ -72,18 +84,13 @@ export function FollowPanel({ subject, subjectId, libraryIds }: { subject: Subje
   );
 }
 
-/** A type can follow a person when it declares a followable role, and an organisation when it declares organisations. */
-function followableIn(type: MediaTypeInfo | undefined, subject: Subject): boolean {
-  if (!type) return false;
-  return subject === "person" ? type.roles.some((role) => role.followable) : type.organisation.many !== "";
-}
-
 function FollowRow({
   subject,
   subjectId,
   library,
   mediaType,
   follow,
+  others,
   many,
 }: {
   subject: Subject;
@@ -91,17 +98,22 @@ function FollowRow({
   library: Library;
   mediaType: MediaTypeInfo;
   follow?: Follow;
+  others: { library: Library; type: MediaTypeInfo }[];
   many: boolean;
 }) {
   const queryClient = useQueryClient();
   const roles = subject === "person" ? mediaType.roles.filter((role) => role.followable) : [];
-  const offered = mediaType.follow_options.filter((option) => option.subject === undefined || option.subject === subject);
+  const [also, setAlso] = useState<number[]>([]);
+  const alsoTypes = follow ? [] : others.filter((other) => also.includes(other.library.id)).map((other) => other.type);
+  const offered = [...new Map([mediaType, ...alsoTypes].flatMap((type) => type.follow_options).map((option) => [option.key, option])).values()].filter(
+    (option) => option.subject === undefined || option.subject === subject,
+  );
   const defaults = Object.fromEntries(offered.map((option) => [option.key, option.default]));
   const [chosen, setChosen] = useState<string[]>(follow?.roles ?? []);
   const [options, setOptions] = useState<Record<string, string[]>>({ ...defaults, ...(follow?.options ?? {}) });
   // Only what the user set is sent: an option left alone keeps the library's own default where the type has one.
   const [touched, setTouched] = useState<string[]>(Object.keys(follow?.options ?? {}));
-  const [back, setBack] = useState(follow?.back_catalogue ?? false);
+  const [back, setBack] = useState(follow?.back_catalogue ?? (subject === "person" && mediaType.follows_everything));
   const [open, setOpen] = useState(false);
   const request: FollowRequest = {
     category_id: library.id,
@@ -135,12 +147,14 @@ function FollowRow({
   const save = useMutation({
     meta: { handlesErrors: true },
     mutationFn: async ({ search, older }: { search: boolean; older?: boolean }) => {
-      const body = { ...request, search, take_older: older };
-      const { error } =
-        subject === "person"
-          ? await api.PUT("/people/{id}/follow", { params: { path: { id: subjectId } }, body })
-          : await api.PUT("/organisations/{id}/follow", { params: { path: { id: subjectId } }, body });
-      if (error) throw error;
+      for (const categoryId of [library.id, ...(follow ? [] : also)]) {
+        const body = { ...request, category_id: categoryId, search, take_older: older };
+        const { error } =
+          subject === "person"
+            ? await api.PUT("/people/{id}/follow", { params: { path: { id: subjectId } }, body })
+            : await api.PUT("/organisations/{id}/follow", { params: { path: { id: subjectId } }, body });
+        if (error) throw error;
+      }
     },
     onSuccess: () => {
       changed();
@@ -205,6 +219,21 @@ function FollowRow({
               <span className="text-[0.6875rem] text-ink-muted">{t("followPanel.nothingTickedMeansAny")}</span>
             </fieldset>
           )}
+          {!follow && others.length > 0 && (
+            <fieldset className="flex flex-col gap-1">
+              <legend className="mb-1 text-ink-muted">{t("followPanel.followInToo")}</legend>
+              {others.map((other) => (
+                <label key={other.library.id} className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={also.includes(other.library.id)}
+                    onChange={() => setAlso((current) => (current.includes(other.library.id) ? current.filter((id) => id !== other.library.id) : [...current, other.library.id]))}
+                  />
+                  {other.library.name}
+                </label>
+              ))}
+            </fieldset>
+          )}
           {offered.map((option) =>
             option.many ? (
               <fieldset key={option.key} className="flex flex-col gap-1">
@@ -241,6 +270,7 @@ function FollowRow({
                     </option>
                   ))}
                 </select>
+                {option.help && <span className="text-[0.6875rem] text-ink-muted">{option.help}</span>}
               </label>
             ),
           )}
@@ -254,6 +284,12 @@ function FollowRow({
             {preview.isError && <span className="text-ink-muted">{problemOf(preview.error) ?? t("followPanel.thePreviewIsNotAvailable")}</span>}
             {preview.data && preview.data.would_add.length === 0 && (
               <span className="text-ink-muted">{t("followPanel.nothingNewAtTheMoment", { works })}</span>
+            )}
+            {preview.data && preview.data.would_add.length > 0 && (
+              <span>{t("followPanel.wouldBeAdded", { count: preview.data.would_add.length + preview.data.more })}</span>
+            )}
+            {preview.data && preview.data.other_kind > 0 && (
+              <span className="text-[0.6875rem] text-ink-muted">{t("followPanel.otherKind", { count: preview.data.other_kind })}</span>
             )}
             {preview.data && preview.data.would_add.length > 0 && (
               <ul className="flex max-h-64 flex-col gap-1 overflow-y-auto">

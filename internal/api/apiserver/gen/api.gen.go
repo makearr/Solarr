@@ -2851,6 +2851,24 @@ func (e MediaTypeInfoFileSettingsKey) Valid() bool {
 	}
 }
 
+// Defines values for MediaTypeInfoFollowSubjects.
+const (
+	MediaTypeInfoFollowSubjectsOrganisation MediaTypeInfoFollowSubjects = "organisation"
+	MediaTypeInfoFollowSubjectsPerson       MediaTypeInfoFollowSubjects = "person"
+)
+
+// Valid indicates whether the value is a known member of the MediaTypeInfoFollowSubjects enum.
+func (e MediaTypeInfoFollowSubjects) Valid() bool {
+	switch e {
+	case MediaTypeInfoFollowSubjectsOrganisation:
+		return true
+	case MediaTypeInfoFollowSubjectsPerson:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for MediaTypeInfoScanMonitorSetting.
 const (
 	MediaTypeInfoScanMonitorSettingMonitorDiscovered MediaTypeInfoScanMonitorSetting = "monitor_discovered"
@@ -10966,8 +10984,11 @@ type FollowOption struct {
 		Label string `json:"label"`
 	} `json:"choices"`
 	Default []string `json:"default"`
-	Key     string   `json:"key"`
-	Label   string   `json:"label"`
+
+	// Help What a choice leads to
+	Help  *string `json:"help,omitempty"`
+	Key   string  `json:"key"`
+	Label string  `json:"label"`
 
 	// Many Takes a list of choices; otherwise exactly one.
 	Many bool `json:"many"`
@@ -10991,8 +11012,11 @@ type FollowPreview struct {
 	More int `json:"more"`
 
 	// Older Older releases an existing follow leaves out
-	Older    int               `json:"older"`
-	WouldAdd []FollowCandidate `json:"would_add"`
+	Older int `json:"older"`
+
+	// OtherKind Left out because the library takes one kind of work only.
+	OtherKind int               `json:"other_kind"`
+	WouldAdd  []FollowCandidate `json:"would_add"`
 }
 
 // FollowRequest A follow of a person or organisation into one library.
@@ -13206,10 +13230,19 @@ type MediaTypeInfo struct {
 		Text string `json:"text"`
 	} `json:"file_settings"`
 
+	// FollowFamily Types of one family draw their people from one kind of source and are followed from one dialog; empty stands alone.
+	FollowFamily string `json:"follow_family"`
+
 	// FollowOptions The settings a follow of a person or organisation offers in this type's libraries.
 	FollowOptions []FollowOption `json:"follow_options"`
-	GenreTree     GenreTree      `json:"genre_tree"`
-	Group         MediaTerm      `json:"group"`
+
+	// FollowSubjects What a follow into a library of this type can be made of; empty offers none.
+	FollowSubjects []MediaTypeInfoFollowSubjects `json:"follow_subjects"`
+
+	// FollowsEverything A person's follow takes all they made unless new works only are asked for.
+	FollowsEverything bool      `json:"follows_everything"`
+	GenreTree         GenreTree `json:"genre_tree"`
+	Group             MediaTerm `json:"group"`
 
 	// Key Manga, magazines, music videos and adult galleries are categories of these rather than types of their own.
 	Key MediaType `json:"key"`
@@ -13297,6 +13330,9 @@ type MediaTypeInfo struct {
 
 // MediaTypeInfoFileSettingsKey defines model for MediaTypeInfo.FileSettings.Key.
 type MediaTypeInfoFileSettingsKey string
+
+// MediaTypeInfoFollowSubjects defines model for MediaTypeInfo.FollowSubjects.
+type MediaTypeInfoFollowSubjects string
 
 // MediaTypeInfoScanMonitorSetting defines model for MediaTypeInfo.ScanMonitor.Setting.
 type MediaTypeInfoScanMonitorSetting string

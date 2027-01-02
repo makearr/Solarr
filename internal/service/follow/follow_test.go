@@ -37,7 +37,7 @@ type fakeType struct {
 }
 
 func (f fakeType) Descriptor() media.Descriptor {
-	return media.Descriptor{Key: f.key, FollowOptions: []media.FollowOption{
+	return media.Descriptor{Key: f.key, FollowSubjects: []string{"person"}, FollowOptions: []media.FollowOption{
 		{Key: "monitor", Choices: []media.Choice{{Key: "all"}, {Key: "future"}}},
 		{Key: "kinds", Many: true, Choices: []media.Choice{{Key: "a"}, {Key: "b"}}},
 	}}
@@ -107,6 +107,8 @@ type fixture struct {
 	subject  library.Subject
 	// onAdd runs after each addition.
 	onAdd func()
+	// candidates are the module's own list, for a test to change in place.
+	candidates []media.FollowCandidate
 }
 
 func newFixture(t *testing.T, older ...media.FollowCandidate) *fixture {
@@ -126,6 +128,7 @@ func newFixture(t *testing.T, older ...media.FollowCandidate) *fixture {
 			{Provider: "p", ExternalID: "c"}, {Provider: "p", ExternalID: "d"}, {Provider: "p", ExternalID: "e"},
 		},
 	}
+	f.candidates = module.candidates
 	registry, err := media.NewRegistry(module, plainType{})
 	if err != nil {
 		t.Fatal(err)
@@ -322,5 +325,40 @@ func TestFollow_OlderCatalogueReleasesAreCountedAndTaken(t *testing.T) {
 	}
 	if preview, err := f.service.Preview(t.Context(), f.subject, 0, request); err != nil || preview.Older != 0 || !reflect.DeepEqual(forgotten, []int64{followed.ID}) {
 		t.Errorf("older = %d, %v, forgotten %v; want 0 after taking them", preview.Older, err, forgotten)
+	}
+}
+
+func TestFollow_ALibraryOfOneKindTakesItsKindAndOnlyWhatItsTypeOffersIsFollowed(t *testing.T) {
+	f := newFixture(t)
+	var asked []string
+	f.service.Admits = func(_ context.Context, _ settings.Category, traits media.Traits) (bool, error) {
+		asked = append(asked, traits.OriginalLanguage)
+		return traits.OriginalLanguage == "ja", nil
+	}
+	// Of the fixture's three unheld candidates: one of the library's kind, one of another and one unjudged.
+	f.candidates[2].Traits = &media.Traits{OriginalLanguage: "ja"}
+	f.candidates[3].Traits = &media.Traits{OriginalLanguage: "en"}
+	preview, err := f.service.Preview(t.Context(), f.subject, 0, follow.Request{CategoryID: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(preview.WouldAdd) != 2 || preview.OtherKind != 1 {
+		t.Errorf("preview would add %d, other kind %d; want 2 and 1", len(preview.WouldAdd), preview.OtherKind)
+	}
+	if _, err := f.service.Follow(t.Context(), f.subject, 7, follow.Request{CategoryID: 1}); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.service.Run(t.Context(), jobs.Job{}); err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"c", "e"}; !reflect.DeepEqual(f.added, want) {
+		t.Errorf("added %v, want %v", f.added, want)
+	}
+	organisation := library.Subject{Type: "organisation", ID: 9}
+	if _, err := f.service.Follow(t.Context(), organisation, 7, follow.Request{CategoryID: 1}); !errors.Is(err, follow.ErrNotFollowable) {
+		t.Errorf("following what the type does not offer = %v, want ErrNotFollowable", err)
+	}
+	if _, err := f.service.Preview(t.Context(), organisation, 7, follow.Request{CategoryID: 1}); !errors.Is(err, follow.ErrNotFollowable) {
+		t.Errorf("previewing what the type does not offer = %v, want ErrNotFollowable", err)
 	}
 }

@@ -40,7 +40,7 @@ type movieModule struct {
 
 func (*movieModule) Descriptor() media.Descriptor {
 	return media.Descriptor{
-		Key: "rom", Label: "Movies",
+		Key: "rom", Label: "Movies", FollowSubjects: []string{"person", "organisation"},
 		Vocabulary: media.Vocabulary{
 			Work: media.Term{One: "Movie", Many: "Movies"}, LeadPeople: media.Term{One: "Director", Many: "Directors"},
 			Organisation: media.Term{One: "Studio", Many: "Studios"},

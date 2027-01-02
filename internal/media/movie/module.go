@@ -20,6 +20,8 @@ import (
 
 // Module is movies as the media registry sees it. The zero value declares the type; Sweep makes it scannable.
 type Module struct {
+	// Following is movies' part of a follow.
+	Following
 	// Feeds reads the library type's recommendation charts; nil recommends nothing.
 	Feeds media.Recommending
 	// TMDBConfigured says the owner has stored a TMDB key; nil leaves the missing-key note out.
@@ -155,6 +157,7 @@ func (Module) DuplicatePolicy() samework.Policy {
 
 func (Module) Descriptor() media.Descriptor {
 	return media.Descriptor{
+		FollowSubjects: []string{"person", "organisation"}, FollowsEverything: true, FollowFamily: "screen",
 		RefusedPayload:  media.ProgramExtensions,
 		VideoFiles:      true,
 		NamesAnime:      true,

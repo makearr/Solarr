@@ -4,6 +4,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- Following a person now works in Movies too, and in series, anime and documentary libraries it adds their whole filmography unless you leave the older works out; the preview says how many. A library of one kind takes only its kind, one dialog can follow into several film and series libraries, and the follow button is only offered where a follow can work.
 - Two or more works can be merged by hand: "Merge with..." on a work's page, or tick them in a library and press Merge; you pick which one stays, see what moves first, and can undo it there.
 - A work the sources list twice (a scene once per shop, two entries for one album or book) is merged by itself when title, cast, year and length agree, though shops differ in dates, studios, tags and descriptions; the kept one gets the casts and tags of both and the better description. Doubtful pairs are listed on the Duplicates page, strongest first, to merge or mark "Not the same", one by one or all of a library and reason after a preview. Every merge can be undone. Two albums of one name held without year or form are looked up first, so a single and its album are not joined.
 - An own Discover row can add its new matches to its library by itself (Customize, the row's menu): limit per day, minimum rating, search on add, preview before it is switched on, and "Added by rows" with what each added and Undo. Off until you switch it on.

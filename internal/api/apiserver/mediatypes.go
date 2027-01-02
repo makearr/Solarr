@@ -39,6 +39,10 @@ type MediaTypeInfo struct {
 	Roles        []MediaRole
 	// FollowOptions are what a follow offers in this type's libraries, as the generated shape carries them.
 	FollowOptions []gen.FollowOption
+	// FollowSubjects, FollowsEverything and FollowFamily say what can be followed here and how a follow starts out.
+	FollowSubjects    []string
+	FollowsEverything bool
+	FollowFamily      string
 	// Facets are the type's own fields, as the generated shape carries them.
 	Facets []gen.Facet
 	// MonitorOptions are the ways a whole work can be monitored at once.
@@ -201,6 +205,7 @@ func (s *Server) ListMediaTypes(w http.ResponseWriter, _ *http.Request) {
 				Work: termView(info.Work), Part: termView(info.Part), Group: termView(info.Group),
 				LeadPeople: termView(info.LeadPeople), Organisation: termView(info.Organisation),
 				FollowOptions: nonNil(info.FollowOptions), Facets: nonNil(info.Facets),
+				FollowSubjects: followSubjects(info.FollowSubjects), FollowsEverything: info.FollowsEverything, FollowFamily: info.FollowFamily,
 				MonitorOptions: choiceViews(info.MonitorOptions), SearchTerms: choiceViews(info.SearchTerms),
 				WorkImage: gen.MediaTypeInfoWorkImage(info.WorkImage), WantedGrain: gen.MediaTypeInfoWantedGrain(info.WantedGrain),
 				AddKinds: choiceViews(info.AddKinds), CommitsHeldImports: info.CommitsHeldImports, PairsHeldImports: info.PairsHeldImports, CommitGuessFloor: &info.GuessFloor,
@@ -282,4 +287,12 @@ func (s *Server) mediaTypeInfo(key string) (MediaTypeInfo, bool) {
 		}
 	}
 	return MediaTypeInfo{}, false
+}
+
+func followSubjects(subjects []string) []gen.MediaTypeInfoFollowSubjects {
+	views := make([]gen.MediaTypeInfoFollowSubjects, len(subjects))
+	for i, subject := range subjects {
+		views[i] = gen.MediaTypeInfoFollowSubjects(subject)
+	}
+	return views
 }

@@ -487,6 +487,10 @@ type Credit struct {
 	ReleaseDate  string `json:"release_date"`
 	PosterPath   string `json:"poster_path"`
 	EpisodeCount int    `json:"episode_count"`
+	// GenreIDs and OriginalLanguage say which kind of library the work belongs in.
+	GenreIDs         []int64  `json:"genre_ids"`
+	OriginalLanguage string   `json:"original_language"`
+	OriginCountry    []string `json:"origin_country"`
 }
 
 // Person is one human with the biography and every credit TMDB lists.

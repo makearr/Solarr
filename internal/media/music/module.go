@@ -181,6 +181,7 @@ func (Module) DuplicatePolicy() samework.Policy {
 // Descriptor implements media.Module.
 func (Module) Descriptor() media.Descriptor {
 	return media.Descriptor{
+		FollowSubjects:        []string{"person", "organisation"},
 		RefusedPayload:        media.ProgramExtensions,
 		LossyAudio:            []string{".mp3", ".aac", ".ogg", ".opus", ".wma"},
 		Key:                   MediaType,

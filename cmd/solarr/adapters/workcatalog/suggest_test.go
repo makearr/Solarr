@@ -56,6 +56,18 @@ func TestSuggester_NamesTheLibraryAWorkBelongsIn(t *testing.T) {
 		t.Fatal(err)
 	}
 	suggester := workcatalog.Suggester{Registry: registry, Settings: cache, People: people, Works: library.NewWorks(opened)}
+	// A library of a kind takes what its rules name; a plain one takes everything.
+	for name, want := range map[string]bool{"Series": true, "Anime": false, "Kids": false} {
+		category, _ := cache.Snapshot().Category(created[name])
+		admitted, err := suggester.Admits(t.Context(), category, media.Traits{Genres: []string{"Drama"}, OriginalLanguage: "en"})
+		if err != nil || admitted != want {
+			t.Errorf("Admits(%s, drama) = %v (%v), want %v", name, admitted, err, want)
+		}
+	}
+	anime, _ := cache.Snapshot().Category(created["Anime"])
+	if admitted, err := suggester.Admits(t.Context(), anime, media.Traits{Genres: []string{"Animation"}, OriginalLanguage: "ja"}); err != nil || !admitted {
+		t.Errorf("Admits(Anime, Japanese animation) = %v (%v), want true", admitted, err)
+	}
 	suggest := func(traits media.Traits) string {
 		t.Helper()
 		suggestion, found, err := suggester.ForCandidate(t.Context(), "tv", traits)

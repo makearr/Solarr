@@ -130,6 +130,7 @@
         "text": "fileSetting.music.lyrics"
       }
     ],
+    "follow_family": "",
     "follow_options": [
       {
         "choices": [
@@ -275,6 +276,11 @@
         "many": true
       }
     ],
+    "follow_subjects": [
+      "person",
+      "organisation"
+    ],
+    "follows_everything": false,
     "genre_tree": {
       "key": "music",
       "label": "Music"
@@ -736,6 +742,7 @@
         "text": "fileSetting.tv.shared_file_fallback"
       }
     ],
+    "follow_family": "screen",
     "follow_options": [
       {
         "choices": [
@@ -771,11 +778,17 @@
         "default": [
           "future"
         ],
+        "help": "How each series the follow adds is monitored. With Future episodes a series is added without wanting the episodes already aired.",
         "key": "monitor",
         "label": "Monitor",
         "many": false
       }
     ],
+    "follow_subjects": [
+      "person",
+      "organisation"
+    ],
+    "follows_everything": true,
     "genre_tree": {
       "key": "screen",
       "label": "Film and TV"
@@ -1147,7 +1160,13 @@
         "text": "fileSetting.movie.media_server_files"
       }
     ],
+    "follow_family": "screen",
     "follow_options": [],
+    "follow_subjects": [
+      "person",
+      "organisation"
+    ],
+    "follows_everything": true,
     "genre_tree": {
       "key": "screen",
       "label": "Film and TV"
@@ -1412,7 +1431,13 @@
         "text": "fileSetting.adult.change_file_date"
       }
     ],
+    "follow_family": "adult",
     "follow_options": [],
+    "follow_subjects": [
+      "person",
+      "organisation"
+    ],
+    "follows_everything": false,
     "genre_tree": {
       "key": "adult",
       "label": "Adult"
@@ -1659,6 +1684,7 @@
         "text": "fileSetting.comic.reader_files"
       }
     ],
+    "follow_family": "",
     "follow_options": [
       {
         "choices": [
@@ -1680,6 +1706,11 @@
         "subject": "organisation"
       }
     ],
+    "follow_subjects": [
+      "person",
+      "organisation"
+    ],
+    "follows_everything": false,
     "genre_tree": {
       "key": "comics",
       "label": "Comics"
@@ -1974,7 +2005,12 @@
         "text": "fileSetting.book.change_file_date"
       }
     ],
+    "follow_family": "book",
     "follow_options": [],
+    "follow_subjects": [
+      "person"
+    ],
+    "follows_everything": false,
     "genre_tree": {
       "key": "books",
       "label": "Books"
@@ -2228,7 +2264,12 @@
         "text": "fileSetting.audiobook.change_file_date"
       }
     ],
+    "follow_family": "book",
     "follow_options": [],
+    "follow_subjects": [
+      "person"
+    ],
+    "follows_everything": false,
     "genre_tree": {
       "key": "books",
       "label": "Books"

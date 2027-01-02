@@ -76,6 +76,7 @@ type Following struct {
 // followOptions are what a TV follow offers: how each series it adds is monitored.
 var followOptions = []media.FollowOption{{
 	Key: "monitor", Label: "Monitor", Default: []string{string(MonitorFuture)},
+	Help: "How each series the follow adds is monitored. With Future episodes a series is added without wanting the episodes already aired.",
 	Choices: []media.Choice{
 		{Key: string(MonitorFuture), Label: "Future episodes"}, {Key: string(MonitorAll), Label: "All episodes"},
 		{Key: string(MonitorMissing), Label: "Missing episodes"}, {Key: string(MonitorFirstSeason), Label: "First season"},
@@ -159,31 +160,19 @@ func (f Following) held(ctx context.Context, candidate media.FollowCandidate) (b
 	return false, nil
 }
 
-// linkByName gives a person no provider knew by TMDB's id the one TMDB person of exactly their name, so the follow
-// works for anyone a library credits; several of the name are not guessed between.
+// linkByName gives a person no provider knew by TMDB's id the one TMDB person of exactly their name.
 func (f Following) linkByName(ctx context.Context, personID int64) (string, bool, error) {
-	name, err := f.People.Name(ctx, personID)
-	if err != nil || strings.TrimSpace(name) == "" {
-		return "", false, err
-	}
-	hits, err := f.Source.SearchPeople(ctx, name)
-	if err != nil {
-		return "", false, fmt.Errorf("tv: find %q at TMDB: %w", name, err)
-	}
-	var same []tmdb.PersonHit
-	for _, hit := range hits {
-		if normalised(hit.Name) == normalised(name) {
-			same = append(same, hit)
+	return works.LinkByName(ctx, f.People, personID, ProviderTMDB, func(ctx context.Context, name string) ([]works.NamedPerson, error) {
+		hits, err := f.Source.SearchPeople(ctx, name)
+		if err != nil {
+			return nil, fmt.Errorf("tv: find %q at TMDB: %w", name, err)
 		}
-	}
-	if len(same) != 1 {
-		return "", false, nil
-	}
-	external := strconv.FormatInt(same[0].ID, 10)
-	if err := f.People.AddExternalID(ctx, personID, ProviderTMDB, external); err != nil {
-		return "", false, err
-	}
-	return external, true, nil
+		named := make([]works.NamedPerson, len(hits))
+		for i, hit := range hits {
+			named[i] = works.NamedPerson{ID: strconv.FormatInt(hit.ID, 10), Name: hit.Name}
+		}
+		return named, nil
+	})
 }
 
 func (f Following) personCandidates(ctx context.Context, follow media.Follow, since string) ([]media.FollowCandidate, error) {
@@ -219,6 +208,7 @@ func (f Following) personCandidates(ctx context.Context, follow media.Follow, si
 		candidate := media.FollowCandidate{
 			Provider: ProviderTMDB, ExternalID: key, Title: credit.Name, Year: int64(yearOf(credit.FirstAirDate)),
 			PosterURL: tmdb.ImageURL(credit.PosterPath), Role: role,
+			Traits: &media.Traits{Genres: tmdb.Genres(credit.GenreIDs), OriginalLanguage: credit.OriginalLanguage, OriginCountries: credit.OriginCountry},
 		}
 		guest := since == "" && role == RoleActor && credit.EpisodeCount < regularEpisodes
 		if guest || credit.FirstAirDate == "" || credit.FirstAirDate < since {
@@ -319,6 +309,7 @@ func (f Following) tvdbCandidates(ctx context.Context, follow media.Follow, pers
 		}
 		listed = append(listed, media.FollowCandidate{
 			Provider: ProviderTVDB, ExternalID: strconv.FormatInt(credit.SeriesID, 10), Title: credit.Title, Year: int64(credit.Year), Role: role,
+			Traits: &media.Traits{},
 		})
 	}
 	return listed
@@ -343,7 +334,8 @@ func (f Following) wikidataCandidates(ctx context.Context, follow media.Follow, 
 		if entry.Year < sinceYear {
 			continue
 		}
-		candidate := media.FollowCandidate{Title: entry.Title, Year: int64(entry.Year), Role: RoleActor}
+		// Nothing here says what kind of series it is: a library of one kind leaves it out.
+		candidate := media.FollowCandidate{Title: entry.Title, Year: int64(entry.Year), Role: RoleActor, Traits: &media.Traits{}}
 		switch {
 		case entry.TMDB > 0:
 			candidate.Provider, candidate.ExternalID = ProviderTMDB, strconv.FormatInt(entry.TMDB, 10)

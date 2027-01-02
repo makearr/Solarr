@@ -13471,6 +13471,12 @@ export interface components {
             roles: components["schemas"]["MediaRole"][];
             /** @description The settings a follow of a person or organisation offers in this type's libraries. */
             follow_options: components["schemas"]["FollowOption"][];
+            /** @description What a follow into a library of this type can be made of; empty offers none. */
+            follow_subjects: ("person" | "organisation")[];
+            /** @description A person's follow takes all they made unless new works only are asked for. */
+            follows_everything: boolean;
+            /** @description Types of one family draw their people from one kind of source and are followed from one dialog; empty stands alone. */
+            follow_family: string;
             /** @description The type's own fields of its entities beyond the base ones, as lists and pages show them. */
             facets: components["schemas"]["Facet"][];
             /** @description The ways a whole work can be monitored at once, for POST /works/{id}/monitor's option. */
@@ -16570,6 +16576,8 @@ export interface components {
             label: string;
             /** @description Takes a list of choices; otherwise exactly one. */
             many: boolean;
+            /** @description What a choice leads to */
+            help?: string;
             choices: {
                 key: string;
                 label: string;
@@ -16626,6 +16634,8 @@ export interface components {
             limit: number;
             /** @description Older releases an existing follow leaves out */
             older: number;
+            /** @description Left out because the library takes one kind of work only. */
+            other_kind: number;
         };
         KnownFor: {
             provider: string;

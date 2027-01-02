@@ -53,8 +53,10 @@ type Service struct {
 	CatalogueSince func(ctx context.Context, subscriptionID int64) (int64, error)
 	// TakeOlder forgets that start, so the follow takes the older releases of that source too.
 	TakeOlder func(ctx context.Context, subscriptionID int64) error
-	Clock     clock.Clock
-	Logger    *slog.Logger
+	// Admits says a work of these traits belongs in a library of one kind; nil admits every work.
+	Admits func(ctx context.Context, category settings.Category, traits media.Traits) (bool, error)
+	Clock  clock.Clock
+	Logger *slog.Logger
 }
 
 // Request is what a follow asks for in one library.
@@ -80,6 +82,8 @@ type Preview struct {
 	// Held counts candidates the library already has or has excluded.
 	Held  int
 	Limit int
+	// OtherKind counts what the library's kind leaves out: a documentary library takes documentaries.
+	OtherKind int
 	// Older counts what the follow leaves out only for being older than its catalogue start, which TakeOlder would add.
 	Older int
 }
@@ -108,6 +112,23 @@ func (s Service) following(categoryID int64) (media.Following, settings.Category
 		return nil, category, ErrNotFollowable
 	}
 	return module, category, nil
+}
+
+// offered refuses a subject the library's type cannot follow.
+func (s Service) offered(category settings.Category, subjectType string) error {
+	module, ok := s.Media.Module(media.Key(category.MediaType))
+	if !ok || !slices.Contains(module.Descriptor().FollowSubjects, subjectType) {
+		return ErrNotFollowable
+	}
+	return nil
+}
+
+// admitted says the library the follow goes into takes the candidate.
+func (s Service) admitted(ctx context.Context, category settings.Category, candidate media.FollowCandidate) (bool, error) {
+	if s.Admits == nil || candidate.Traits == nil {
+		return true, nil
+	}
+	return s.Admits(ctx, category, *candidate.Traits)
 }
 
 // filtersJSON stores the options the media type declares, the rest dropped.
@@ -152,6 +173,9 @@ func (s Service) Preview(ctx context.Context, subject library.Subject, userID in
 	if err != nil {
 		return Preview{}, err
 	}
+	if err := s.offered(category, subject.Type); err != nil {
+		return Preview{}, err
+	}
 	filters, err := s.filtersJSON(category.MediaType, request.Options)
 	if err != nil {
 		return Preview{}, err
@@ -182,9 +206,15 @@ func (s Service) Preview(ctx context.Context, subject library.Subject, userID in
 		return Preview{}, err
 	}
 	for _, candidate := range candidates {
+		admitted, err := s.admitted(ctx, category, candidate)
+		if err != nil {
+			return Preview{}, err
+		}
 		switch {
 		case skipping.skipped(candidate):
 			preview.Held++
+		case !admitted:
+			preview.OtherKind++
 		case preview.Limit == 0 || len(preview.WouldAdd) < preview.Limit:
 			preview.WouldAdd = append(preview.WouldAdd, candidate)
 		default:
@@ -249,6 +279,9 @@ func (k skipper) skipped(candidate media.FollowCandidate) bool {
 func (s Service) Follow(ctx context.Context, subject library.Subject, userID int64, request Request) (library.Subscription, error) {
 	_, category, err := s.following(request.CategoryID)
 	if err != nil {
+		return library.Subscription{}, err
+	}
+	if err := s.offered(category, subject.Type); err != nil {
 		return library.Subscription{}, err
 	}
 	filters, err := s.filtersJSON(category.MediaType, request.Options)
@@ -374,6 +407,16 @@ func (s Service) expand(ctx context.Context, subscription library.Subscription, 
 		}
 		if skipping.skipped(candidate) {
 			continue
+		}
+		// A library that is gone has no kind to leave anything out by; the sweep skipped it before.
+		if category, found := s.Libraries.Category(follow.CategoryID); found {
+			admitted, err := s.admitted(ctx, category, candidate)
+			if err != nil {
+				return added, err
+			}
+			if !admitted {
+				continue
+			}
 		}
 		if err := module.AddFollowed(ctx, follow, candidate); err != nil {
 			s.logger().WarnContext(ctx, "follow could not add a work", slog.String("provider", candidate.Provider),

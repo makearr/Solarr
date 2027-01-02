@@ -236,8 +236,12 @@ func (m MediaTypes) List() []apiserver.MediaTypeInfo {
 			LeadPeople:   apiserver.MediaTerm(descriptor.Vocabulary.LeadPeople),
 			Organisation: apiserver.MediaTerm(descriptor.Vocabulary.Organisation),
 		}
+		info.FollowSubjects, info.FollowsEverything, info.FollowFamily = descriptor.FollowSubjects, descriptor.FollowsEverything, descriptor.FollowFamily
 		for _, option := range descriptor.FollowOptions {
 			view := gen.FollowOption{Key: option.Key, Label: option.Label, Many: option.Many, Default: option.Default}
+			if option.Help != "" {
+				view.Help = &option.Help
+			}
 			if option.Subject != "" {
 				view.Subject = new(gen.FollowOptionSubject(option.Subject))
 			}

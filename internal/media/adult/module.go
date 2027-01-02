@@ -156,6 +156,7 @@ func (Module) DuplicatePolicy() samework.Policy {
 
 func (Module) Descriptor() media.Descriptor {
 	return media.Descriptor{
+		FollowSubjects: []string{"person", "organisation"}, FollowFamily: "adult",
 		RefusedPayload:      media.ProgramExtensions,
 		TargetFamily:        "video",
 		MetadataSources:     settings.DefaultAdultSources,

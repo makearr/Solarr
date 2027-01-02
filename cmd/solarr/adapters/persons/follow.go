@@ -90,7 +90,7 @@ func (a Follow) Preview(ctx context.Context, subjectType string, subjectID, user
 	if err != nil {
 		return gen.FollowPreview{}, translateFollowError(err)
 	}
-	view := gen.FollowPreview{More: preview.More, Held: preview.Held, Limit: preview.Limit, Older: preview.Older, WouldAdd: []gen.FollowCandidate{}}
+	view := gen.FollowPreview{More: preview.More, Held: preview.Held, Limit: preview.Limit, Older: preview.Older, OtherKind: preview.OtherKind, WouldAdd: []gen.FollowCandidate{}}
 	for _, candidate := range preview.WouldAdd {
 		entry := gen.FollowCandidate{Provider: candidate.Provider, ExternalId: candidate.ExternalID, Title: candidate.Title}
 		if candidate.Year > 0 {

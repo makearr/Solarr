@@ -61,6 +61,7 @@ interface levels *normal / advanced / expert* in the account menu → User profi
 | [configuration-export.md](setup/configuration-export.md) | Export and import of the settings |
 | [arr-import.md](reference/arr-import.md) | Importing from supported Arr apps, Prowlarr sync and sending monitoring back |
 | [import-lists.md](reference/import-lists.md) | A library's import lists: sources, preview, sync |
+| [following.md](reference/following.md) | Following people, studios and networks: what is added, into which libraries |
 | [discover.md](reference/discover.md) | Discover: recommendations per library, the filters, automatic adding and its preview |
 | [transcoding.md](reference/transcoding.md) | Transcoding: converting library files to the target quality, the pipeline, lanes, originals and restore, the API |
 | [import-rules.md](reference/import-rules.md) | What an import accepts |

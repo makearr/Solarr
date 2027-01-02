@@ -18469,7 +18469,7 @@ components:
 
     MediaTypeInfo:
       type: object
-      required: [key, label, genre_tree, ratings, work, part, group, lead_people, organisation, roles, follow_options, facets, monitor_options, search_terms, work_image, wanted_grain, add_kinds, commits_held_imports, pairs_held_imports, duplicates_by_name, video_files, weekly_releases, retags_releases, adopts_video_works, file_settings, scan_monitor, searches_library, cover_sources, release_filters, part_coverage, previewable_settings]
+      required: [key, label, genre_tree, ratings, work, part, group, lead_people, organisation, roles, follow_options, follow_subjects, follows_everything, follow_family, facets, monitor_options, search_terms, work_image, wanted_grain, add_kinds, commits_held_imports, pairs_held_imports, duplicates_by_name, video_files, weekly_releases, retags_releases, adopts_video_works, file_settings, scan_monitor, searches_library, cover_sources, release_filters, part_coverage, previewable_settings]
       properties:
         key: { $ref: "#/components/schemas/MediaType" }
         label: { type: string, description: Also the default name of a library of this type. }
@@ -18487,6 +18487,12 @@ components:
           type: array
           description: The settings a follow of a person or organisation offers in this type's libraries.
           items: { $ref: "#/components/schemas/FollowOption" }
+        follow_subjects:
+          type: array
+          description: What a follow into a library of this type can be made of; empty offers none.
+          items: { type: string, enum: [person, organisation] }
+        follows_everything: { type: boolean, description: A person's follow takes all they made unless new works only are asked for. }
+        follow_family: { type: string, description: Types of one family draw their people from one kind of source and are followed from one dialog; empty stands alone. }
         facets:
           type: array
           description: The type's own fields of its entities beyond the base ones, as lists and pages show them.
@@ -21644,6 +21650,7 @@ components:
         key: { type: string }
         label: { type: string }
         many: { type: boolean, description: Takes a list of choices; otherwise exactly one. }
+        help: { type: string, description: What a choice leads to, in one sentence. }
         choices:
           type: array
           items:
@@ -21707,7 +21714,7 @@ components:
 
     FollowPreview:
       type: object
-      required: [would_add, more, held, limit, older]
+      required: [would_add, more, held, limit, older, other_kind]
       properties:
         would_add:
           type: array
@@ -21716,6 +21723,7 @@ components:
         held: { type: integer, description: Already in the library, or excluded. }
         limit: { type: integer, description: The most one run adds; 0 is no limit. }
         older: { type: integer, description: Older releases an existing follow leaves out, which take_older would add. }
+        other_kind: { type: integer, description: Left out because the library takes one kind of work only. }
 
     KnownFor:
       type: object

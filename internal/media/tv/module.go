@@ -292,6 +292,7 @@ func (Module) Descriptor() media.Descriptor {
 			{Key: "guest_star", Label: "Guest star", PartScoped: true, Character: true},
 		},
 		FollowOptions:  followOptions,
+		FollowSubjects: []string{"person", "organisation"}, FollowsEverything: true, FollowFamily: "screen",
 		Facets:         facets,
 		MonitorOptions: monitorChoices,
 		WorkImage:      media.ImagePoster,

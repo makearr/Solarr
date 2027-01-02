@@ -75,6 +75,24 @@ func (s Suggester) ForCandidate(ctx context.Context, mediaType string, traits me
 	return suggestion, score > 0, nil
 }
 
+// Admits says a work of the traits belongs in the library: a library of a kind with rules takes what its rules name.
+func (s Suggester) Admits(ctx context.Context, category settings.Category, traits media.Traits) (bool, error) {
+	snapshot := s.Settings.Snapshot()
+	if len(s.KindRules(category.MediaType, category.Kind)) == 0 {
+		return true, nil
+	}
+	module, found := s.Registry.Module(media.Key(category.MediaType))
+	if !found {
+		return true, nil
+	}
+	genres, err := s.People.GenreTree(ctx, module.Descriptor().GenreTree.Key, traits.Genres)
+	if err != nil {
+		return false, err
+	}
+	known := facts{genres: genres, language: traits.OriginalLanguage, countries: traits.OriginCountries, aniList: traits.AniList, ratingAge: -1}
+	return bestRule(s.rulesOf(snapshot, category), known) != nil, nil
+}
+
 // RouteImport is the library of the type an identified unit of a Best match import goes to: the one already holding
 // the work, else the one whose rules its facts fit; 0 when neither says.
 func (s Suggester) RouteImport(ctx context.Context, mediaType string, unit batch.Facts) (int64, error) {
