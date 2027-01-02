@@ -5,6 +5,7 @@ import type { components } from "@/api/schema";
 
 import { candidateSummary, describeDeferral } from "./candidateSummary";
 import { formatBytes } from "@/lib/format";
+import { valueLabel } from "./NameEntries";
 import { Button } from "@/ui/Button";
 import { Dialog } from "@/ui/Dialog";
 
@@ -160,7 +161,7 @@ export function CandidateList({
                     : rejection.rule === "not_the_book"
                     ? (NOT_THE_BOOK[rejection.got]?.() ?? rejection.got)
                     : rejection.rule === "blocked"
-                    ? t("candidateList.blocked", { entry: rejection.got, list: rejection.wanted })
+                    ? t("candidateList.blocked", { entry: rejection.field === "source" ? valueLabel("source", rejection.got) : rejection.got, list: rejection.wanted })
                     : rejection.rule === AMBIGUOUS
                     ? t("candidateList.ambiguousNumbering", { first: rejection.wanted, others: rejection.got })
                     : t("candidateList.wantedGot", { field: rejection.field.replaceAll("_", " "), wanted: rejection.wanted, got: rejection.got })}

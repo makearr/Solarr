@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/csv"
 	"errors"
+	"fmt"
 	"os"
 	"slices"
 	"testing"
@@ -161,5 +162,36 @@ func TestShippedBlockListReadsWhole(t *testing.T) {
 		if block.Category == listfile.CategoryGroup {
 			t.Errorf("group %s stands in the other list", block.Value)
 		}
+	}
+}
+
+type stored struct {
+	lists
+	entries []settings.BlockEntry
+}
+
+func (s *stored) BlockEntries(context.Context) ([]settings.BlockEntry, error) { return s.entries, nil }
+
+func TestOneEntryForSeveralMediaTypesIsOneRowAndTypedOnesComeFirst(t *testing.T) {
+	entry := func(id int64, kind, mediaType, value string) settings.BlockEntry {
+		return settings.BlockEntry{ID: id, ListName: kind, ListKind: kind, Block: listfile.Block{Type: mediaType, Match: listfile.MatchWord, Value: value, Category: listfile.CategoryVersion}}
+	}
+	service := namelist.Service{Lists: &stored{entries: []settings.BlockEntry{
+		entry(1, settings.NameListOwn, "movie", "zzz"), entry(2, settings.NameListOwn, "tv", "zzz"),
+		{ID: 5, ListName: "own", ListKind: settings.NameListOwn, Block: listfile.Block{Type: "tv", Match: listfile.MatchWord, Value: "aaa", Category: listfile.CategoryVersion, Allow: true}},
+		entry(3, settings.NameListDefault, "movie", "aaa"), entry(4, settings.NameListDefault, "tv", "aaa"),
+	}}}
+	merged, err := service.MergedBlocks(t.Context(), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, row := range merged {
+		got = append(got, fmt.Sprintf("%s %v %v allow=%t off=%t", row.Value, row.Types, row.OwnIDs, row.Allow, row.Off))
+	}
+	// The one allowed for series stands apart from the films' entry, which is still refused.
+	want := []string{"aaa [tv] [5] allow=true off=false", "zzz [movie tv] [1 2] allow=false off=false", "aaa [movie] [] allow=false off=false"}
+	if !slices.Equal(got, want) {
+		t.Fatalf("rows = %q, want %q", got, want)
 	}
 }

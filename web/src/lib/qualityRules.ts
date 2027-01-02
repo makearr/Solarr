@@ -42,7 +42,7 @@ export interface AudioRules {
 }
 
 type Target = { when?: Record<string, string>; min?: string; ideal: string; max?: string; weights?: unknown };
-type ScoringRule = { name: string; score: number; specs: { field: string; has?: string; eq?: string; required?: boolean }[] };
+type ScoringRule = { name: string; score: number; specs: { field: string; has?: string; eq?: string; matches?: string; negate?: boolean; required?: boolean }[] };
 type Document = {
   scoring?: ScoringRule[];
   freeleech_score?: number;
@@ -101,6 +101,18 @@ function parseGroups(doc: Document): string[] {
 function groupRules(groups: string[]): ScoringRule[] {
   return groups.map((group) => ({ name: GROUP_PREFIX + group, score: GROUP_SCORE, specs: [{ field: "release_group", eq: group, required: true }] }));
 }
+
+/** TRaSH's "x265 (HD)": one scoring rule, told by its name; it ranks such a release behind an equal one, refusing nothing. */
+export const X265_RULE = "x265 (HD)";
+const x265Rule = (): ScoringRule => ({
+  name: X265_RULE,
+  score: -GROUP_SCORE * 2,
+  specs: [
+    { field: "video_codec", eq: "h265", required: true },
+    { field: "resolution", eq: "2160p", negate: true, required: true },
+    { field: "hdr", matches: ".", negate: true, required: true },
+  ],
+});
 
 function parseLanguages(doc: Document): LanguagePreferences {
   const languages: LanguagePreferences = { audio: [], lyrics: [], subtitle: [] };
@@ -281,6 +293,8 @@ export interface VideoRules {
   /** Audio languages of which at least one must be present; empty means no gate. */
   audioLanguages: string[];
   preferredGroups: string[];
+  /** Rank an x265 release below HD behind an equal one of another codec. */
+  avoidX265: boolean;
   /** What a free download adds to the score, as typed; empty keeps the server default. */
   freeleech: string;
   /** The file types (container formats) in the order they rank. */
@@ -374,6 +388,7 @@ export function parseVideoRules(json: string): VideoRules {
     maxResolution: doc.require?.resolution?.max ?? "",
     audioLanguages: doc.require?.audio_language?.any_of ?? [],
     preferredGroups: parseGroups(doc),
+    avoidX265: (doc.scoring ?? []).some((rule) => rule.name === X265_RULE),
     freeleech: doc.freeleech_score === undefined ? "" : String(doc.freeleech_score),
     containers: canonicalTiers(doc.tiers?.container ?? []),
     videoBitrate: range(doc.targets?.video_bitrate?.[0], "kbps"),
@@ -446,13 +461,14 @@ export function buildVideoRules(json: string, name: string, rules: VideoRules): 
   doc.compare = compare.filter((entry) => entry !== "score").concat("score");
 
   const languageRule = (rule: ScoringRule) => VIDEO_LANGUAGE_FIELDS.some(([, , prefix]) => rule.name.startsWith(prefix));
-  const scoring = (doc.scoring ?? []).filter((rule) => !rule.name.startsWith(GROUP_PREFIX) && !languageRule(rule));
+  const scoring = (doc.scoring ?? []).filter((rule) => !rule.name.startsWith(GROUP_PREFIX) && !languageRule(rule) && rule.name !== X265_RULE);
   for (const [key, field, prefix] of VIDEO_LANGUAGE_FIELDS) {
     for (const code of rules.languages[key]) {
       scoring.push({ name: prefix + code, score: LANGUAGE_SCORE, specs: [{ field, has: code, required: true }] });
     }
   }
   scoring.push(...groupRules(rules.preferredGroups));
+  if (rules.avoidX265) scoring.push(x265Rule());
   if (scoring.length > 0) doc.scoring = scoring;
   else delete doc.scoring;
   setFreeleech(doc, rules.freeleech);

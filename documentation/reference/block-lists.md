@@ -7,7 +7,7 @@ One that an entry matches is refused and shows which entry and which list refuse
 Only offered releases are refused: a file already in a library, and an import, keep their place.
 
 **Settings > Block lists** shows every list's entries as one, searchable, each with the lists that bring it. An entry that
-several lists bring counts once. Your own entries count before an added list's, and an added list's before Solarr's.
+several lists bring counts once, and one listed alike for several media types is one row; allowing or removing it acts on all of them. Your own entries come first in the list, and count before an added list's, and an added list's before Solarr's.
 
 ## The lists Solarr ships
 

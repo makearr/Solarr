@@ -109,27 +109,86 @@ func (s Service) DeleteAlias(ctx context.Context, id int64) error {
 
 // Import adds a pasted list to the entries typed here.
 func (s Service) Import(ctx context.Context, purpose, format string, text []byte) (Outcome, error) {
-	list, err := s.own(ctx, purpose)
-	if err != nil {
-		return Outcome{}, err
-	}
-	var aliases []library.ListAlias
+	var aliases []listfile.Entry
 	var blocks []listfile.Block
-	report, err := parse(purpose, format, text, func(e listfile.Entry) { aliases = append(aliases, listAlias(e)) },
+	report, err := parse(purpose, format, text, func(e listfile.Entry) { aliases = append(aliases, e) },
 		func(b listfile.Block) { blocks = append(blocks, b) })
 	if err != nil {
 		return Outcome{Report: report, Failure: failureOf(err)}, nil
 	}
 	if purpose == settings.PurposeBlock {
-		if err := s.Lists.AddBlockEntries(ctx, list.ID, blocks); err != nil {
-			return Outcome{}, err
-		}
-		return Outcome{Report: report}, s.countBlocks(ctx, list)
+		return Outcome{Report: report}, s.AddOwnBlocks(ctx, blocks)
+	}
+	return Outcome{Report: report}, s.AddOwnAliases(ctx, aliases)
+}
+
+// AddOwnBlocks adds checked entries to the ones typed here, changing those that are there already.
+func (s Service) AddOwnBlocks(ctx context.Context, blocks []listfile.Block) error {
+	list, err := s.own(ctx, settings.PurposeBlock)
+	if err != nil {
+		return err
+	}
+	if err := s.Lists.AddBlockEntries(ctx, list.ID, blocks); err != nil {
+		return err
+	}
+	return s.countBlocks(ctx, list)
+}
+
+// AddOwnAliases adds checked names to the ones typed here.
+func (s Service) AddOwnAliases(ctx context.Context, entries []listfile.Entry) error {
+	list, err := s.own(ctx, settings.PurposeAlias)
+	if err != nil {
+		return err
+	}
+	aliases := make([]library.ListAlias, len(entries))
+	for i, entry := range entries {
+		aliases[i] = listAlias(entry)
 	}
 	if err := s.Names.SaveOwn(ctx, list.ID, 0, aliases...); err != nil {
-		return Outcome{}, err
+		return err
 	}
-	return Outcome{Report: report}, s.countAliases(ctx, list)
+	return s.countAliases(ctx, list)
+}
+
+// OwnBlocks are the block entries typed here.
+func (s Service) OwnBlocks(ctx context.Context) ([]listfile.Block, error) {
+	stored, err := s.Lists.BlockEntries(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("namelist: own block entries: %w", err)
+	}
+	var out []listfile.Block
+	for _, entry := range stored {
+		if entry.ListKind == settings.NameListOwn {
+			out = append(out, entry.Block)
+		}
+	}
+	return out, nil
+}
+
+// OwnAliases hands on the names typed here, one at a time.
+func (s Service) OwnAliases(ctx context.Context, each func(listfile.Entry) error) error {
+	list, err := s.own(ctx, settings.PurposeAlias)
+	if err != nil {
+		return err
+	}
+	after, afterID := "", int64(0)
+	for {
+		page, err := s.Names.Merged(ctx, "", after, afterID, exportPage)
+		if err != nil {
+			return fmt.Errorf("namelist: own names: %w", err)
+		}
+		for _, merged := range page {
+			if slices.Contains(merged.ListIDs, list.ID) {
+				if err := each(fileEntry(merged.ListAlias)); err != nil {
+					return err
+				}
+			}
+		}
+		if len(page) < exportPage {
+			return nil
+		}
+		after, afterID = page[len(page)-1].Key, page[len(page)-1].FirstID
+	}
 }
 
 // Export writes the entries typed here as a list file; for aliases the library's own names come with them.
@@ -144,34 +203,16 @@ func (s Service) Export(ctx context.Context, out io.Writer, purpose, format stri
 	if err := s.Names.Own(ctx, func(a library.ListAlias) error { return writer.Write(fileEntry(a)) }); err != nil {
 		return fmt.Errorf("namelist: export: %w", err)
 	}
-	list, err := s.own(ctx, purpose)
-	if err != nil {
-		return err
+	if err := s.OwnAliases(ctx, writer.Write); err != nil {
+		return fmt.Errorf("namelist: export: %w", err)
 	}
-	after, afterID := "", int64(0)
-	for {
-		page, err := s.Names.Merged(ctx, "", after, afterID, exportPage)
-		if err != nil {
-			return fmt.Errorf("namelist: export: %w", err)
-		}
-		for _, merged := range page {
-			if slices.Contains(merged.ListIDs, list.ID) {
-				if err := writer.Write(fileEntry(merged.ListAlias)); err != nil {
-					return fmt.Errorf("namelist: export: %w", err)
-				}
-			}
-		}
-		if len(page) < exportPage {
-			return writer.Close()
-		}
-		after, afterID = page[len(page)-1].Key, page[len(page)-1].FirstID
-	}
+	return writer.Close()
 }
 
 const exportPage = 500
 
 func (s Service) exportBlocks(ctx context.Context, out io.Writer, format string) error {
-	stored, err := s.Lists.BlockEntries(ctx)
+	own, err := s.OwnBlocks(ctx)
 	if err != nil {
 		return fmt.Errorf("namelist: export: %w", err)
 	}
@@ -179,27 +220,29 @@ func (s Service) exportBlocks(ctx context.Context, out io.Writer, format string)
 	if err != nil {
 		return fmt.Errorf("namelist: export: %w", err)
 	}
-	for _, entry := range stored {
-		if entry.ListKind == settings.NameListOwn {
-			if err := writer.Write(entry.Block); err != nil {
-				return fmt.Errorf("namelist: export: %w", err)
-			}
+	for _, entry := range own {
+		if err := writer.Write(entry); err != nil {
+			return fmt.Errorf("namelist: export: %w", err)
 		}
 	}
 	return writer.Close()
 }
 
-// MergedBlock is one blocked name with every list that brings it.
+// MergedBlock is one blocked name with every media type it is listed for and every list that brings it.
 type MergedBlock struct {
+	// Block is the entry as the first list has it; its Type is the first of Types.
 	listfile.Block
+	// Types are the media types, "" for every one.
+	Types []string
 	Lists []string
-	// OwnID is the entry typed here, 0 when only other lists bring it; Off says an allowing entry switches it off.
-	OwnID int64
-	Off   bool
+	// OwnIDs are the entries typed here, none when only other lists bring it; Off says an allowing entry switches it off.
+	OwnIDs []int64
+	Off    bool
 }
 
 // MergedBlocks is every list that is on as one: an entry several bring counts once, the first of them speaking
-// (typed here, then added, then shipped); search is a part of the value, its name, note or category.
+// (typed here, then added, then shipped), and so does one listed alike for several media types. Typed entries come
+// first; search is a part of the value, its name, note or category.
 func (s Service) MergedBlocks(ctx context.Context, search string) ([]MergedBlock, error) {
 	stored, err := s.Lists.BlockEntries(ctx)
 	if err != nil {
@@ -214,29 +257,47 @@ func (s Service) MergedBlocks(ctx context.Context, search string) ([]MergedBlock
 			allowed[key(entry.Block)] = true
 		}
 	}
-	var out []MergedBlock
+	var typed []MergedBlock
 	at := map[string]int{}
 	for _, entry := range stored {
 		index, found := at[key(entry.Block)]
 		if !found {
-			index = len(out)
+			index = len(typed)
 			at[key(entry.Block)] = index
 			anyType := entry.Block
 			anyType.Type = ""
-			out = append(out, MergedBlock{Block: entry.Block, Off: !entry.Allow && (allowed[key(entry.Block)] || allowed[key(anyType)])})
+			typed = append(typed, MergedBlock{Block: entry.Block, Types: []string{entry.Type}, Off: !entry.Allow && (allowed[key(entry.Block)] || allowed[key(anyType)])})
 		}
-		if !slices.Contains(out[index].Lists, entry.ListName) {
-			out[index].Lists = append(out[index].Lists, entry.ListName)
+		if !slices.Contains(typed[index].Lists, entry.ListName) {
+			typed[index].Lists = append(typed[index].Lists, entry.ListName)
 		}
 		if entry.ListKind == settings.NameListOwn {
-			out[index].OwnID = entry.ID
+			typed[index].OwnIDs = append(typed[index].OwnIDs, entry.ID)
 		}
+	}
+	// Alike in all but the media type, and in the same state, makes one row.
+	var out []MergedBlock
+	rows := map[string]int{}
+	for _, one := range typed {
+		alike := fmt.Sprintf("%s\x00%s\x00%s\x00%t\x00%t\x00%t\x00%s", one.Match, blockrules.Key(one.Match, one.Value), one.Category,
+			one.Allow, one.Off, len(one.OwnIDs) > 0, strings.Join(one.Lists, "\x00"))
+		index, found := rows[alike]
+		if !found {
+			rows[alike] = len(out)
+			out = append(out, one)
+			continue
+		}
+		out[index].Types = append(out[index].Types, one.Types...)
+		out[index].OwnIDs = append(out[index].OwnIDs, one.OwnIDs...)
 	}
 	search = strings.ToLower(strings.TrimSpace(search))
 	out = slices.DeleteFunc(out, func(m MergedBlock) bool {
 		return !strings.Contains(strings.ToLower(m.Value+"\x00"+m.Name+"\x00"+m.Note+"\x00"+m.Category), search)
 	})
 	slices.SortStableFunc(out, func(a, b MergedBlock) int {
+		if own := min(len(b.OwnIDs), 1) - min(len(a.OwnIDs), 1); own != 0 {
+			return own
+		}
 		if order := slices.Index(listfile.Categories, a.Category) - slices.Index(listfile.Categories, b.Category); order != 0 {
 			return order
 		}

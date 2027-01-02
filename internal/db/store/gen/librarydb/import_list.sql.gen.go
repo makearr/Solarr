@@ -27,6 +27,15 @@ func (q *Queries) DeleteImportListState(ctx context.Context, listID int64) error
 	return err
 }
 
+const deleteLimitedImportListEntries = `-- name: DeleteLimitedImportListEntries :exec
+DELETE FROM import_list_entry WHERE list_id = ? AND outcome = 'limited'
+`
+
+func (q *Queries) DeleteLimitedImportListEntries(ctx context.Context, listID int64) error {
+	_, err := q.db.ExecContext(ctx, deleteLimitedImportListEntries, listID)
+	return err
+}
+
 const getImportListState = `-- name: GetImportListState :one
 SELECT list_id, previewed_options, previewed_at, run_at, run_added, run_failure
 FROM import_list_state WHERE list_id = ?

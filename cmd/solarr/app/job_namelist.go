@@ -7,6 +7,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -164,10 +165,15 @@ func (a nameListAdmin) Import(ctx context.Context, purpose, format string, text 
 }
 
 func (a nameListAdmin) AliasNames(ctx context.Context, search, cursor string) ([]apiserver.AliasName, string, error) {
-	// A cursor is the last line's first row and its alias key, which may hold anything.
-	after, key, _ := strings.Cut(cursor, ":")
-	afterID, _ := strconv.ParseInt(after, 10, 64)
-	page, err := library.NewListAliases(a.p.library).Merged(ctx, search, key, afterID, aliasPage)
+	// A cursor is the last row's marks: whether typed rows are passed, its first entry and its key, which may hold anything.
+	parts := strings.SplitN(cursor, ":", 3)
+	var after library.AliasRow
+	if len(parts) == 3 {
+		after.Behind, _ = strconv.ParseInt(parts[0], 10, 64)
+		after.FirstID, _ = strconv.ParseInt(parts[1], 10, 64)
+		after.Key = parts[2]
+	}
+	page, err := library.NewListAliases(a.p.library).Rows(ctx, search, after, aliasPage)
 	if err != nil {
 		return nil, "", err
 	}
@@ -180,19 +186,22 @@ func (a nameListAdmin) AliasNames(ctx context.Context, search, cursor string) ([
 		named[list.ID] = list.Name
 	}
 	out := make([]apiserver.AliasName, len(page))
-	for i, merged := range page {
-		m := merged.ListAlias
-		out[i] = apiserver.AliasName{OwnID: merged.OwnID, Lists: []string{}, Entry: listfile.Entry{
+	for i, m := range page {
+		out[i] = apiserver.AliasName{Types: m.Types, OwnIDs: m.OwnIDs, Entry: listfile.Entry{
 			Type: m.MediaType, Entity: m.Entity, Name: m.Name, Provider: m.Provider, ID: m.ExternalID, Part: m.PartRef, Alias: m.Alias,
 			Language: m.Language, Kind: m.Kind,
 		}}
-		for _, id := range merged.ListIDs {
-			out[i].Lists = append(out[i].Lists, named[id])
+		// Two lists of one name (the built-in block lists have two) are named once.
+		for _, id := range m.ListIDs {
+			if !slices.Contains(out[i].Lists, named[id]) {
+				out[i].Lists = append(out[i].Lists, named[id])
+			}
 		}
 	}
 	next := ""
 	if len(page) == aliasPage {
-		next = strconv.FormatInt(page[len(page)-1].FirstID, 10) + ":" + page[len(page)-1].Key
+		last := page[len(page)-1]
+		next = fmt.Sprintf("%d:%d:%s", last.Behind, last.FirstID, last.Key)
 	}
 	return out, next, nil
 }
@@ -216,7 +225,7 @@ func (a nameListAdmin) BlockedNames(ctx context.Context, search string) ([]apise
 	}
 	out := make([]apiserver.BlockedName, len(merged))
 	for i, m := range merged {
-		out[i] = apiserver.BlockedName{Entry: m.Block, Lists: m.Lists, OwnID: m.OwnID, Off: m.Off}
+		out[i] = apiserver.BlockedName{Entry: m.Block, Types: m.Types, Lists: m.Lists, OwnIDs: m.OwnIDs, Off: m.Off}
 	}
 	return out, nil
 }

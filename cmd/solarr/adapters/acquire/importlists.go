@@ -31,6 +31,9 @@ func (a ImportLists) Types(categoryID int64) (apiserver.ImportListTypes, error) 
 		return apiserver.ImportListTypes{}, settings.ErrNotFound
 	}
 	types := apiserver.ImportListTypes{Types: []apiserver.ImportListTypeRow{}, MonitorOptions: []apiserver.MediaChoice{}}
+	for _, name := range a.Service.LimitsFor(media.Key(category.MediaType)) {
+		types.Limits = append(types.Limits, string(name))
+	}
 	if module, ok := a.Service.Media.Module(media.Key(category.MediaType)); ok {
 		types.MonitorOptions = choiceRows(module.Descriptor().MonitorOptions)
 	}
@@ -102,6 +105,12 @@ func (a ImportLists) Preview(ctx context.Context, listID int64) ([]apiserver.Imp
 			Title: entry.Entry.Title, PosterURL: entry.Entry.PosterURL, Provider: key.Provider, ExternalID: key.ExternalID,
 			Verdict: string(entry.Verdict), Year: entry.Entry.Year, MatchProvider: entry.Match.Provider,
 			MatchExternalID: entry.Match.ExternalID, WorkID: entry.WorkID, Reason: entry.Reason,
+		}
+		for _, hit := range entry.Held {
+			rows[i].Held = append(rows[i].Held, apiserver.ImportListLimitHit{Limit: string(hit.Limit), Value: hit.Value})
+		}
+		for _, name := range entry.Unknown {
+			rows[i].Unknown = append(rows[i].Unknown, string(name))
 		}
 	}
 	return rows, nil

@@ -46,6 +46,7 @@ func (e ImportListReadError) Is(target error) bool { return target == ErrImportL
 type ImportListTypes struct {
 	Types          []ImportListTypeRow
 	MonitorOptions []MediaChoice
+	Limits         []string
 }
 
 // ImportListTypeRow is one list type with the settings it asks for.
@@ -76,8 +77,13 @@ type ImportListPreviewRow struct {
 	MatchProvider, MatchExternalID                  string
 	WorkID                                          int64
 	// Reason is why an entry stayed unresolved when its lookup failed.
-	Reason string
+	Reason  string
+	Held    []ImportListLimitHit
+	Unknown []string
 }
+
+// ImportListLimitHit is a limit an entry broke, with the entry's own value.
+type ImportListLimitHit struct{ Limit, Value string }
 
 // importListReadDetails word a read failure for the person.
 var importListReadDetails = map[string]string{
@@ -141,7 +147,7 @@ func (s *Server) ListImportListTypes(w http.ResponseWriter, r *http.Request, id 
 		writeError(w, s.logger, err)
 		return
 	}
-	view := gen.ImportListTypes{Types: make([]gen.ImportListType, len(types.Types)), MonitorOptions: listChoiceViews(types.MonitorOptions)}
+	view := gen.ImportListTypes{Types: make([]gen.ImportListType, len(types.Types)), MonitorOptions: listChoiceViews(types.MonitorOptions), Limits: limitViews(types.Limits)}
 	for i, row := range types.Types {
 		fields := make([]gen.ImportListField, len(row.Fields))
 		for j, field := range row.Fields {
@@ -153,6 +159,14 @@ func (s *Server) ListImportListTypes(w http.ResponseWriter, r *http.Request, id 
 		view.Types[i] = gen.ImportListType{Type: row.Type, Label: row.Label, Help: row.Help, Fields: fields}
 	}
 	writeJSON(w, s.logger, http.StatusOK, view)
+}
+
+func limitViews(names []string) []gen.ImportListLimitName {
+	views := make([]gen.ImportListLimitName, len(names))
+	for i, name := range names {
+		views[i] = gen.ImportListLimitName(name)
+	}
+	return views
 }
 
 func listChoiceViews(choices []MediaChoice) []gen.MediaChoice {
@@ -309,6 +323,20 @@ func (s *Server) PreviewImportList(w http.ResponseWriter, r *http.Request, id in
 		}
 		if row.WorkID != 0 {
 			entries[i].WorkId = &row.WorkID
+		}
+		if len(row.Held) > 0 {
+			held := make([]struct {
+				Limit gen.ImportListLimitName `json:"limit"`
+				Value string                  `json:"value"`
+			}, len(row.Held))
+			for j, hit := range row.Held {
+				held[j].Limit, held[j].Value = gen.ImportListLimitName(hit.Limit), hit.Value
+			}
+			entries[i].HeldBack = &held
+		}
+		if len(row.Unknown) > 0 {
+			unknown := limitViews(row.Unknown)
+			entries[i].Unknown = &unknown
 		}
 	}
 	writeJSON(w, s.logger, http.StatusOK, gen.ImportListPreview{Entries: entries})

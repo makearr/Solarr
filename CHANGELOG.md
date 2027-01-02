@@ -4,6 +4,8 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- Import lists can be limited by votes, rating, runtime, age rating and original language; the preview shows what is held back and what could not be checked. Music lists have no limits.
+- The quality profile editor (films and series) can add the release groups TRaSH Guides ranks first, and rank x265 in HD without HDR below an equal release. Both are off until you pick them.
 - A book or comic series an alias list names wins over another literally called that, when the literal one is in a language you do not want (for comics, a language its metadata source states).
 - More book releases that are not the book are refused: "Title V" for the first of a series, "The Secrets of <author>'s <title>", and "<Title> Chronicles" bundles written with "by <author>", in scene style or with "Complete".
 - A book or audiobook release that names another of the author's titles in a part of its own ("Author - Other Title - Title") is refused; a series, subtitle or series position beside the title is not mistaken for one.
@@ -68,7 +70,8 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 - A multiplication sign in a title (`×`) matches the "x" releases write, for every media type.
 - Film names with the edition before the year ("Title EXTENDED 2013", "Title IMAX 2018"), German release tails ("German DL AC3") and fansub names with a group tag, "v2" or a cut-off "[BD" are read as the film.
 - **Block lists** (Settings > Block lists): releases are refused by source, word, release group or pattern, for every media type. Solarr ships a list (for films and series: camera recordings, telesyncs, telecines, workprints, screeners, regional releases, whole discs, 3D, upscaled and hardcoded-subtitle releases; for books: summaries and study guides; samplers, karaoke and tribute recordings; passwords and program files) and, as a second list with its own switch, low-quality release groups, which refuses common small encodes such as YTS; add your own entries in the browser, or lists from a web address or a file, and switch a single entry off. Words count only outside the title you want, a quality profile can take an entry under "Also accept", sending by hand stays possible, and files already in a library are not touched.
-- The Alias lists page shows every list's names merged, with their lists, and takes entries of your own (add, edit, remove, import by paste, export).
+- The settings export and import now carry the alias and block lists and the entries you typed into them.
+- The Alias lists page shows every list's names merged, one row for a name whatever media types it is listed for, with their lists, and takes entries of your own (add, edit, remove, import by paste, export).
 - The Import page's "Place all identified" also takes entries matched to something the library already holds, a Best match import offers "Commit all held" once every waiting entry has a library, a matched entry shows its file name under File and its linked title under Item, and files left behind are named without their folders (the full paths on hover).
 - An import refused by the import rules says why in words, each rule once, instead of "tv: refused by the import rules: sample, sample"; confirming a single such entry says the same instead of "internal error".
 - An add search lists the series, film or artist of the very name first, then names beginning with it; comic searches no longer bury "Spider-Man" under other titles.

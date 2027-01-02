@@ -229,7 +229,7 @@ func TestImportListTypesAreTheLibrarysWithTheirSettings(t *testing.T) {
 	if recorder.Code != http.StatusOK {
 		t.Fatalf("status = %d, body = %s", recorder.Code, recorder.Body)
 	}
-	want := `{"monitor_options":[{"key":"future","label":"Future episodes"}],"types":[{"fields":[{"choices":[],"default":"","help":"","key":"username","kind":"text","label":"AniList user name","required":true}],"help":"","label":"AniList user list","type":"anilist_user"}]}`
+	want := `{"limits":[],"monitor_options":[{"key":"future","label":"Future episodes"}],"types":[{"fields":[{"choices":[],"default":"","help":"","key":"username","kind":"text","label":"AniList user name","required":true}],"help":"","label":"AniList user list","type":"anilist_user"}]}`
 	if got := strings.TrimSpace(recorder.Body.String()); got != want {
 		t.Errorf("body =\n%s\nwant\n%s", got, want)
 	}

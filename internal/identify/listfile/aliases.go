@@ -11,20 +11,20 @@ import (
 // Entry is one other name of one thing: a work, a part of a work or a person.
 type Entry struct {
 	// Type is the media type ("movie", "tv", "music", ...).
-	Type string `json:"type"`
+	Type string `json:"type" yaml:"type"`
 	// Entity is work, part or person; empty is work.
-	Entity string `json:"entity,omitempty"`
+	Entity string `json:"entity,omitempty" yaml:"entity,omitempty"`
 	// Name is the name the library knows it by; needed when no id is given.
-	Name string `json:"name,omitempty"`
+	Name string `json:"name,omitempty" yaml:"name,omitempty"`
 	// Provider and ID name it at a metadata source.
-	Provider string `json:"provider,omitempty"`
-	ID       string `json:"id,omitempty"`
+	Provider string `json:"provider,omitempty" yaml:"provider,omitempty"`
+	ID       string `json:"id,omitempty" yaml:"id,omitempty"`
 	// Part is the part's reference in the work, such as s01e02.
-	Part       string  `json:"part,omitempty"`
-	Alias      string  `json:"alias"`
-	Language   string  `json:"language,omitempty"`
-	Kind       string  `json:"kind,omitempty"`
-	Confidence float64 `json:"confidence,omitempty"`
+	Part       string  `json:"part,omitempty" yaml:"part,omitempty"`
+	Alias      string  `json:"alias" yaml:"alias"`
+	Language   string  `json:"language,omitempty" yaml:"language,omitempty"`
+	Kind       string  `json:"kind,omitempty" yaml:"kind,omitempty"`
+	Confidence float64 `json:"confidence,omitempty" yaml:"confidence,omitempty"`
 }
 
 // The entities an entry names.

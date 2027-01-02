@@ -87,6 +87,15 @@ enough: the shipped profiles have no gates, so every release "passes" every one 
 
 Files the probe has not measured yet are not judged either way.
 
+## Ready-made picks
+
+The video form offers two things taken from TRaSH Guides; neither is on until you pick it.
+
+- **Add the groups TRaSH ranks first for** HD Bluray, web, UHD Bluray (films) or remux adds those release groups to the
+  profile's preferred groups. They are ordinary chips afterwards: remove any you do not want.
+- **Rank x265 in HD behind other codecs** adds one scoring rule: an x265 release at 1080p or below without HDR or
+  Dolby Vision loses to an equal one in another codec. Resolution and source still rank first, and nothing is refused.
+
 ## Refused by the block lists
 
 Camera recordings, telesyncs, screeners, whole discs and whatever else the [block lists](block-lists.md) name are refused

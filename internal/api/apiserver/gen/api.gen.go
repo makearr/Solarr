@@ -1807,6 +1807,36 @@ func (e ImportListFieldKind) Valid() bool {
 	}
 }
 
+// Defines values for ImportListLimitName.
+const (
+	ImportListLimitNameLanguages  ImportListLimitName = "languages"
+	ImportListLimitNameMaxAge     ImportListLimitName = "max_age"
+	ImportListLimitNameMaxRuntime ImportListLimitName = "max_runtime"
+	ImportListLimitNameMinRating  ImportListLimitName = "min_rating"
+	ImportListLimitNameMinRuntime ImportListLimitName = "min_runtime"
+	ImportListLimitNameMinVotes   ImportListLimitName = "min_votes"
+)
+
+// Valid indicates whether the value is a known member of the ImportListLimitName enum.
+func (e ImportListLimitName) Valid() bool {
+	switch e {
+	case ImportListLimitNameLanguages:
+		return true
+	case ImportListLimitNameMaxAge:
+		return true
+	case ImportListLimitNameMaxRuntime:
+		return true
+	case ImportListLimitNameMinRating:
+		return true
+	case ImportListLimitNameMinRuntime:
+		return true
+	case ImportListLimitNameMinVotes:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ImportListPreviewEntryVerdict.
 const (
 	ImportListPreviewEntryVerdictAdd        ImportListPreviewEntryVerdict = "add"
@@ -1815,6 +1845,7 @@ const (
 	ImportListPreviewEntryVerdictForeign    ImportListPreviewEntryVerdict = "foreign"
 	ImportListPreviewEntryVerdictHandled    ImportListPreviewEntryVerdict = "handled"
 	ImportListPreviewEntryVerdictHeld       ImportListPreviewEntryVerdict = "held"
+	ImportListPreviewEntryVerdictLimited    ImportListPreviewEntryVerdict = "limited"
 	ImportListPreviewEntryVerdictUnchecked  ImportListPreviewEntryVerdict = "unchecked"
 	ImportListPreviewEntryVerdictUnresolved ImportListPreviewEntryVerdict = "unresolved"
 )
@@ -1833,6 +1864,8 @@ func (e ImportListPreviewEntryVerdict) Valid() bool {
 	case ImportListPreviewEntryVerdictHandled:
 		return true
 	case ImportListPreviewEntryVerdictHeld:
+		return true
+	case ImportListPreviewEntryVerdictLimited:
 		return true
 	case ImportListPreviewEntryVerdictUnchecked:
 		return true
@@ -7953,11 +7986,14 @@ type AliasEntry struct {
 	Lists []string `json:"lists"`
 	Name  string   `json:"name"`
 
-	// OwnId The entry typed here; 0 when only other lists bring it.
-	OwnId    int64  `json:"own_id"`
-	Part     string `json:"part"`
-	Provider string `json:"provider"`
-	Type     string `json:"type"`
+	// OwnIds The entries typed here; none when only other lists bring it.
+	OwnIds   []int64 `json:"own_ids"`
+	Part     string  `json:"part"`
+	Provider string  `json:"provider"`
+	Type     string  `json:"type"`
+
+	// Types Every media type the name is listed for; type is the first.
+	Types []string `json:"types"`
 }
 
 // AliasEntryWrite defines model for AliasEntryWrite.
@@ -8517,13 +8553,18 @@ type BlockEntry struct {
 	Note     string             `json:"note"`
 
 	// Off An entry typed here switches it off.
-	Off    bool   `json:"off"`
-	OwnId  int64  `json:"own_id"`
-	Source string `json:"source"`
+	Off bool `json:"off"`
+
+	// OwnIds The entries typed here.
+	OwnIds []int64 `json:"own_ids"`
+	Source string  `json:"source"`
 
 	// Type The media type; empty is every one.
-	Type  string `json:"type"`
-	Value string `json:"value"`
+	Type string `json:"type"`
+
+	// Types Every media type that has the entry alike; type is the first.
+	Types []string `json:"types"`
+	Value string   `json:"value"`
 }
 
 // BlockEntryCategory defines model for BlockEntry.Category.
@@ -11451,6 +11492,9 @@ type ImportListField struct {
 // ImportListFieldKind defines model for ImportListField.Kind.
 type ImportListFieldKind string
 
+// ImportListLimitName defines model for ImportListLimitName.
+type ImportListLimitName string
+
 // ImportListPreview defines model for ImportListPreview.
 type ImportListPreview struct {
 	Entries []ImportListPreviewEntry `json:"entries"`
@@ -11458,7 +11502,13 @@ type ImportListPreview struct {
 
 // ImportListPreviewEntry defines model for ImportListPreviewEntry.
 type ImportListPreviewEntry struct {
-	ExternalId      string  `json:"external_id"`
+	ExternalId string `json:"external_id"`
+
+	// HeldBack The limits that hold a limited entry back, with its own value.
+	HeldBack *[]struct {
+		Limit ImportListLimitName `json:"limit"`
+		Value string              `json:"value"`
+	} `json:"held_back,omitempty"`
 	MatchExternalId *string `json:"match_external_id,omitempty"`
 
 	// MatchProvider The id the work is added by
@@ -11469,6 +11519,9 @@ type ImportListPreviewEntry struct {
 	// Reason Why the entry stayed unresolved when its lookup failed.
 	Reason *string `json:"reason,omitempty"`
 	Title  string  `json:"title"`
+
+	// Unknown Limits the entry states nothing to judge by, which let it pass.
+	Unknown *[]ImportListLimitName `json:"unknown,omitempty"`
 
 	// Verdict What enabling would do: add it, or leave it (handled before, held, excluded, filtered by the list, not this type's, unknown, past the preview's bound on lookups).
 	Verdict ImportListPreviewEntryVerdict `json:"verdict"`
@@ -11491,8 +11544,10 @@ type ImportListType struct {
 
 // ImportListTypes defines model for ImportListTypes.
 type ImportListTypes struct {
-	MonitorOptions []MediaChoice    `json:"monitor_options"`
-	Types          []ImportListType `json:"types"`
+	// Limits The limits a list of this library can set, stored among its options as limit_<name>.
+	Limits         []ImportListLimitName `json:"limits"`
+	MonitorOptions []MediaChoice         `json:"monitor_options"`
+	Types          []ImportListType      `json:"types"`
 }
 
 // ImportListWrite defines model for ImportListWrite.

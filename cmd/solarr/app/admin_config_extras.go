@@ -73,6 +73,10 @@ func incomingEntryOf(hook settings.InboundWebhook, categories []settings.Categor
 // Export implements apiserver.ConfigExtras.
 func (e configExtras) Export(ctx context.Context, document *settings.Document) error {
 	categories := e.p.cache.Snapshot().Categories()
+	// Before the webhooks: lists need no secrets.
+	if err := e.exportNameLists(ctx, document, categories); err != nil {
+		return err
+	}
 	hooks, err := e.p.cache.Webhooks(ctx)
 	if errors.Is(err, settings.ErrSecretsUnavailable) {
 		return nil
@@ -114,7 +118,7 @@ func (e configExtras) Export(ctx context.Context, document *settings.Document) e
 
 // checkExtras reports every fault of the three lists; known are the "media_type/name" libraries the import will leave.
 func checkExtras(document settings.Document, known map[string]bool) config.Problems {
-	var problems config.Problems
+	problems := checkNameLists(document, known)
 	bad := func(path, value, expectation string) {
 		problems = append(problems, config.Problem{Path: path, Value: value, Expectation: expectation})
 	}
@@ -202,6 +206,9 @@ func (e configExtras) Check(_ context.Context, document settings.Document) confi
 func (e configExtras) Apply(ctx context.Context, document settings.Document) error {
 	now := clock.NewSystem().Now().Unix()
 	categories := e.p.cache.Snapshot().Categories()
+	if err := e.applyNameLists(ctx, document, categories); err != nil {
+		return err
+	}
 	hooks, err := e.p.cache.Webhooks(ctx)
 	if err != nil {
 		return err

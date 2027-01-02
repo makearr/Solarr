@@ -109,7 +109,7 @@ function NameLists({ purpose }: { purpose: Purpose }) {
           <li key={list.id} className="flex flex-col gap-1 rounded-lg border border-border-subtle bg-surface p-3">
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-medium">{list.name}</span>
-              <span className="rounded-full border border-border-subtle px-1.5 py-px text-[0.6875rem] text-ink-muted">{tOr(`lists.kind.${list.kind}`, list.kind)}</span>
+              {list.kind !== "own" && <span className="rounded-full border border-border-subtle px-1.5 py-px text-[0.6875rem] text-ink-muted">{tOr(`lists.kind.${list.kind}`, list.kind)}</span>}
               {!list.enabled && <span className="rounded-full border border-warn px-1.5 py-px text-[0.6875rem] text-warn">{t("lists.off")}</span>}
               <span className="truncate font-mono text-xs text-ink-muted">{list.kind === "default" ? "" : list.location}</span>
               <span className="ml-auto flex items-center gap-2">

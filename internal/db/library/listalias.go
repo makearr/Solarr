@@ -479,6 +479,49 @@ func (l ListAliases) Merged(ctx context.Context, search, afterKey string, afterI
 	return out, nil
 }
 
+// AliasRow is one name of one thing as a person sees it, whatever the media types and ids the lists give it for.
+type AliasRow struct {
+	// ListAlias is the row's name; its MediaType is the first of Types.
+	ListAlias
+	Types   []string
+	ListIDs []int64
+	// OwnIDs are the entries typed here.
+	OwnIDs []int64
+	// Behind, Key and FirstID are where the next page starts after this row.
+	Behind  int64
+	Key     string
+	FirstID int64
+}
+
+// Rows reads a page of every list's names, the ones typed here first, then by alias; search is a part of the alias or of
+// the name. A page starts after the row whose three marks are given, or at the start with zero values.
+func (l ListAliases) Rows(ctx context.Context, search string, after AliasRow, page int) ([]AliasRow, error) {
+	rows, err := librarydb.New(l.store.Read()).ListAliasRows(ctx, librarydb.ListAliasRowsParams{
+		Search: AliasKey(search), AfterBehind: after.Behind, AfterKey: after.Key, AfterID: after.FirstID, Page: int64(page),
+	})
+	if err != nil {
+		return nil, fmt.Errorf("library: alias rows: %w", err)
+	}
+	ids := func(joined string) []int64 {
+		var out []int64
+		for _, text := range strings.Split(joined, ",") {
+			if id, err := strconv.ParseInt(text, 10, 64); err == nil {
+				out = append(out, id)
+			}
+		}
+		return out
+	}
+	out := make([]AliasRow, len(rows))
+	for i, row := range rows {
+		types := strings.Split(row.MediaTypes, ",")
+		slices.Sort(types)
+		out[i] = AliasRow{Behind: row.Behind, Key: row.AliasKey, FirstID: row.FirstID, Types: types, ListIDs: ids(row.ListIds), OwnIDs: ids(row.OwnIds),
+			ListAlias: ListAlias{MediaType: types[0], Entity: row.Entity, Name: row.Name, Provider: row.Provider, ExternalID: row.ExternalID,
+				PartRef: row.PartRef, Alias: row.Alias, Language: row.Language, Kind: row.Kind}}
+	}
+	return out, nil
+}
+
 // SaveOwn adds an entry to the list typed here (id 0) or changes one; adding one that is there already changes it.
 func (l ListAliases) SaveOwn(ctx context.Context, listID, id int64, entries ...ListAlias) error {
 	for chunk := range slices.Chunk(entries, listAliasChunk) {

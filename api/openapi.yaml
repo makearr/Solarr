@@ -20057,7 +20057,7 @@ components:
           items: { $ref: "#/components/schemas/NameListProblem" }
     AliasEntry:
       type: object
-      required: [type, entity, name, provider, external_id, part, alias, language, kind, lists, own_id]
+      required: [type, types, entity, name, provider, external_id, part, alias, language, kind, lists, own_ids]
       properties:
         type: { type: string }
         entity: { type: string }
@@ -20069,7 +20069,8 @@ components:
         language: { type: string }
         kind: { type: string }
         lists: { type: array, items: { type: string }, description: The lists that bring it. }
-        own_id: { type: integer, format: int64, description: The entry typed here; 0 when only other lists bring it. }
+        types: { type: array, items: { type: string }, description: Every media type the name is listed for; type is the first. }
+        own_ids: { type: array, items: { type: integer, format: int64 }, description: The entries typed here; none when only other lists bring it. }
     AliasEntryWrite:
       type: object
       required: [type, alias]
@@ -20085,7 +20086,7 @@ components:
         kind: { type: string }
     BlockEntry:
       type: object
-      required: [type, match, value, name, category, note, source, licence, allow, lists, own_id, "off"]
+      required: [type, types, match, value, name, category, note, source, licence, allow, lists, own_ids, "off"]
       properties:
         type: { type: string, description: The media type; empty is every one. }
         match: { type: string, enum: [source, word, group, pattern] }
@@ -20097,7 +20098,8 @@ components:
         licence: { type: string }
         allow: { type: boolean }
         lists: { type: array, items: { type: string } }
-        own_id: { type: integer, format: int64 }
+        types: { type: array, items: { type: string }, description: Every media type that has the entry alike; type is the first. }
+        own_ids: { type: array, items: { type: integer, format: int64 }, description: The entries typed here. }
         "off": { type: boolean, description: An entry typed here switches it off. }
     BlockEntryWrite:
       type: object
@@ -23728,8 +23730,12 @@ components:
 
     ImportListTypes:
       type: object
-      required: [types, monitor_options]
+      required: [types, monitor_options, limits]
       properties:
+        limits:
+          type: array
+          description: The limits a list of this library can set, stored among its options as limit_<name>.
+          items: { $ref: "#/components/schemas/ImportListLimitName" }
         types:
           type: array
           items: { $ref: "#/components/schemas/ImportListType" }
@@ -23762,6 +23768,10 @@ components:
           type: array
           items: { $ref: "#/components/schemas/MediaChoice" }
 
+    ImportListLimitName:
+      type: string
+      enum: [min_votes, min_rating, min_runtime, max_runtime, max_age, languages]
+
     ImportListPreview:
       type: object
       required: [entries]
@@ -23781,7 +23791,7 @@ components:
         external_id: { type: string }
         verdict:
           type: string
-          enum: [add, handled, held, excluded, filtered, foreign, unresolved, unchecked]
+          enum: [add, handled, held, excluded, filtered, foreign, unresolved, unchecked, limited]
           description: >-
             What enabling would do: add it, or leave it (handled before, held,
             excluded, filtered by the list, not this type's, unknown, past the
@@ -23790,6 +23800,19 @@ components:
         match_external_id: { type: string }
         work_id: { type: integer, format: int64, description: The library's work, when held. }
         reason: { type: string, description: Why the entry stayed unresolved when its lookup failed. }
+        held_back:
+          type: array
+          description: The limits that hold a limited entry back, with its own value.
+          items:
+            type: object
+            required: [limit, value]
+            properties:
+              limit: { $ref: "#/components/schemas/ImportListLimitName" }
+              value: { type: string }
+        unknown:
+          type: array
+          description: Limits the entry states nothing to judge by, which let it pass.
+          items: { $ref: "#/components/schemas/ImportListLimitName" }
 
     GateResult:
       type: object

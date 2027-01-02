@@ -1,6 +1,7 @@
 package library_test
 
 import (
+	"fmt"
 	"slices"
 	"testing"
 
@@ -117,5 +118,37 @@ func TestEntriesTypedHereOutrankAnAddedListAndCountOnce(t *testing.T) {
 	}
 	if got := names(); !slices.Equal(got, []string{"Tide Line"}) {
 		t.Fatalf("after removing = %v", got)
+	}
+}
+
+func TestOneNameIsOneRowWhateverItsTypesAndTypedOnesComeFirst(t *testing.T) {
+	opened, _ := newLibrary(t)
+	lists := library.NewListAliases(opened)
+	entry := func(mediaType, id, name, alias string) library.ListAlias {
+		return library.ListAlias{MediaType: mediaType, Entity: "work", Name: name, Alias: alias, Provider: "tmdb", ExternalID: id, Kind: "alias"}
+	}
+	if err := lists.Replace(t.Context(), 2, 0, []library.ListAlias{entry("movie", "1", "Tide Line", "Amber Reach"), entry("tv", "2", "Tide Line", "Amber Reach"), entry("movie", "3", "Cold Pier", "Bright Harbour")}); err != nil {
+		t.Fatal(err)
+	}
+	if err := lists.SaveOwn(t.Context(), 3, 0, entry("movie", "4", "Quiet Bay", "Cedar Point")); err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	var after library.AliasRow
+	// One row a page, so the cursor is walked across the change from typed to listed rows.
+	for range 5 {
+		page, err := lists.Rows(t.Context(), "", after, 1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(page) == 0 {
+			break
+		}
+		after = page[0]
+		got = append(got, fmt.Sprintf("%s %v %d", after.Alias, after.Types, len(after.OwnIDs)))
+	}
+	want := []string{"Cedar Point [movie] 1", "Amber Reach [movie tv] 0", "Bright Harbour [movie] 0"}
+	if !slices.Equal(got, want) {
+		t.Fatalf("rows = %q, want %q", got, want)
 	}
 }

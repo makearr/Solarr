@@ -429,6 +429,7 @@ type Querier interface {
 	DeleteIndexersOfTag(ctx context.Context, tagID int64) error
 	DeleteLearnedRule(ctx context.Context, id int64) (int64, error)
 	DeleteLibraryPath(ctx context.Context, id int64) error
+	DeleteLimitedImportListEntries(ctx context.Context, listID int64) error
 	DeleteListAlias(ctx context.Context, arg DeleteListAliasParams) (int64, error)
 	DeleteListAliasChunk(ctx context.Context, arg DeleteListAliasChunkParams) (int64, error)
 	DeleteMediaObject(ctx context.Context, id int64) error
@@ -891,6 +892,8 @@ type Querier interface {
 	// The music albums with a file on the roots, by id, with what the checks of a whole album read.
 	ListAlbumSubjects(ctx context.Context, arg ListAlbumSubjectsParams) ([]ListAlbumSubjectsRow, error)
 	ListAliasBacklog(ctx context.Context, arg ListAliasBacklogParams) ([]ListAliasBacklogRow, error)
+	// The page's rows: one name of one thing whatever the media types and ids, the entries typed here first.
+	ListAliasRows(ctx context.Context, arg ListAliasRowsParams) ([]ListAliasRowsRow, error)
 	ListAliasesForPeople(ctx context.Context, personIds []int64) ([]ListAliasesForPeopleRow, error)
 	// The person detail page's own need: every alias this person is known by.
 	ListAliasesForPerson(ctx context.Context, personID int64) ([]string, error)

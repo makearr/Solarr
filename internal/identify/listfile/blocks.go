@@ -12,20 +12,20 @@ import (
 // Block is one name a release may not carry.
 type Block struct {
 	// Type is the media type it applies to; empty is every one.
-	Type string `json:"type,omitempty"`
+	Type string `json:"type,omitempty" yaml:"type,omitempty"`
 	// Match is how Value is read: source, word, group or pattern.
-	Match string `json:"match"`
-	Value string `json:"value"`
+	Match string `json:"match" yaml:"match"`
+	Value string `json:"value" yaml:"value"`
 	// Name groups entries a profile accepts together ("upscaled"); empty is the value itself.
-	Name string `json:"name,omitempty"`
+	Name string `json:"name,omitempty" yaml:"name,omitempty"`
 	// Category is source, fake, group, version or junk.
-	Category string `json:"category,omitempty"`
-	Note     string `json:"note,omitempty"`
+	Category string `json:"category,omitempty" yaml:"category,omitempty"`
+	Note     string `json:"note,omitempty" yaml:"note,omitempty"`
 	// Source and Licence say where a shipped entry comes from.
-	Source  string `json:"source,omitempty"`
-	Licence string `json:"licence,omitempty"`
+	Source  string `json:"source,omitempty" yaml:"source,omitempty"`
+	Licence string `json:"licence,omitempty" yaml:"licence,omitempty"`
 	// Allow switches the entry off wherever else it is listed; only a person's own entry does.
-	Allow bool `json:"allow,omitempty"`
+	Allow bool `json:"allow,omitempty" yaml:"allow,omitempty"`
 }
 
 // How an entry's value is compared.

@@ -189,3 +189,19 @@ CREATE TABLE placing_made (
   work_id INTEGER NOT NULL,
   PRIMARY KEY (run, kind, made_id)
 ) WITHOUT ROWID;
+
+-- 'limited' is an entry an import list's own limits held back; the table is rebuilt to widen its check.
+CREATE TABLE import_list_entry_limited (
+  list_id     INTEGER NOT NULL,
+  provider    TEXT    NOT NULL,
+  external_id TEXT    NOT NULL,
+  outcome     TEXT    NOT NULL CHECK (outcome IN ('added', 'held', 'foreign', 'unresolved', 'limited')),
+  work_id     INTEGER NOT NULL DEFAULT 0,
+  title       TEXT    NOT NULL DEFAULT '',
+  seen_at     INTEGER NOT NULL,
+  PRIMARY KEY (list_id, provider, external_id)
+);
+INSERT INTO import_list_entry_limited (list_id, provider, external_id, outcome, work_id, title, seen_at)
+SELECT list_id, provider, external_id, outcome, work_id, title, seen_at FROM import_list_entry;
+DROP TABLE import_list_entry;
+ALTER TABLE import_list_entry_limited RENAME TO import_list_entry;

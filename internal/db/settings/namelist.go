@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"slices"
 	"strings"
 
 	"github.com/makearr/Solarr/internal/db/store/gen/settingsdb"
@@ -68,7 +69,8 @@ type NameListRequest struct {
 	RefreshHours int64
 }
 
-func validateNameList(request NameListRequest) config.Problems {
+// ValidateNameList says what is wrong with a list a person adds.
+func ValidateNameList(request NameListRequest) config.Problems {
 	var problems config.Problems
 	bad := func(path, value, expectation string) {
 		problems = append(problems, config.Problem{Path: path, Value: value, Expectation: expectation})
@@ -107,6 +109,43 @@ func validateNameList(request NameListRequest) config.Problems {
 	return problems
 }
 
+// NameListEntry is one alias or block list in the configuration document.
+type NameListEntry struct {
+	Name     string `yaml:"name"`
+	Purpose  string `yaml:"purpose"`
+	Kind     string `yaml:"kind"`
+	Location string `yaml:"location,omitempty"`
+	Format   string `yaml:"format,omitempty"`
+	// Library is the media_type/name the list is limited to.
+	Library      string `yaml:"library,omitempty"`
+	Enabled      bool   `yaml:"enabled"`
+	RefreshHours int64  `yaml:"refresh_hours,omitempty"`
+}
+
+// PortableLocation is a list's address without what could be a credential: user info and secret-looking parameters.
+func PortableLocation(location string) string {
+	parsed, err := url.Parse(location)
+	if err != nil || parsed.Host == "" {
+		return location
+	}
+	query, dropped := parsed.Query(), false
+	for name := range query {
+		lower := strings.ToLower(name)
+		if slices.ContainsFunc([]string{"key", "token", "secret", "pass", "auth", "sig"}, func(word string) bool { return strings.Contains(lower, word) }) {
+			query.Del(name)
+			dropped = true
+		}
+	}
+	if !dropped && parsed.User == nil {
+		return location
+	}
+	parsed.User = nil
+	if dropped {
+		parsed.RawQuery = query.Encode()
+	}
+	return parsed.String()
+}
+
 // NameLists reads every list, past the snapshot: only the page and the refresh read them.
 func (c *Cache) NameLists(ctx context.Context) ([]NameList, error) {
 	rows, err := c.queries.ListNameLists(ctx)
@@ -134,7 +173,7 @@ func (c *Cache) NameList(ctx context.Context, id int64) (NameList, error) {
 
 // CreateNameList adds one list.
 func (c *Cache) CreateNameList(ctx context.Context, request NameListRequest) (NameList, error) {
-	if problems := validateNameList(request); len(problems) > 0 {
+	if problems := ValidateNameList(request); len(problems) > 0 {
 		return NameList{}, problems
 	}
 	var created settingsdb.NameList
@@ -162,7 +201,7 @@ func (c *Cache) UpdateNameList(ctx context.Context, id int64, request NameListRe
 	if current.Kind == NameListDefault || current.Kind == NameListOwn {
 		request = NameListRequest{Name: current.Name, Purpose: current.Purpose, Kind: current.Kind, Location: current.Location, Format: current.Format,
 			CategoryID: current.CategoryID, Enabled: request.Enabled, RefreshHours: current.RefreshHours}
-	} else if problems := validateNameList(request); len(problems) > 0 {
+	} else if problems := ValidateNameList(request); len(problems) > 0 {
 		return NameList{}, problems
 	}
 	var changed int64

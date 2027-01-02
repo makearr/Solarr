@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { buildAudioRules, buildVideoRules, parseAudioRules, parseVideoRules, summarise } from "./qualityRules";
+import { buildAudioRules, buildVideoRules, parseAudioRules, parseVideoRules, summarise, X265_RULE } from "./qualityRules";
 
 // The shipped "Lossless preferred", exactly as migration 0012 stores it.
 const LOSSLESS_PREFERRED =
@@ -220,5 +220,17 @@ describe("targets the form does not show", () => {
       require: { size: "reject_outside_range" },
       targets: { video_bitrate: [h264, h265], overall_bitrate: [whole] },
     });
+  });
+});
+
+describe("the x265 pick", () => {
+  it("adds one scoring rule, reads it back and takes it away again, leaving other rules", () => {
+    const own = { name: "mine", score: 1, specs: [{ field: "protocol", eq: "usenet", required: true }] };
+    const rules = parseVideoRules(JSON.stringify({ scoring: [own] }));
+    expect(rules.avoidX265).toBe(false);
+    const on = buildVideoRules(JSON.stringify({ scoring: [own] }), "P", { ...rules, avoidX265: true });
+    expect(JSON.parse(on).scoring.map((rule: { name: string }) => rule.name)).toEqual(["mine", X265_RULE]);
+    expect(parseVideoRules(on).avoidX265).toBe(true);
+    expect(JSON.parse(buildVideoRules(on, "P", { ...parseVideoRules(on), avoidX265: false })).scoring).toEqual([own]);
   });
 });
