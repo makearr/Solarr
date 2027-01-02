@@ -773,3 +773,36 @@ func (r Recommendations) HeldTitles(ctx context.Context, categoryID int64, provi
 	}
 	return out, nil
 }
+
+// RowAddition is one work an own row added by itself.
+type RowAddition struct {
+	CategoryID      int64
+	Type, Title     string
+	WorkID, AddedAt int64
+	// Held says the work is still in the library.
+	Held bool
+}
+
+// AutoAddedOfTypeSince counts what one row added to a library since the time.
+func (r Recommendations) AutoAddedOfTypeSince(ctx context.Context, categoryID int64, listType string, since int64) (int64, error) {
+	count, err := librarydb.New(r.store.Read()).CountRecommendationAutoAddsOfTypeSince(ctx, librarydb.CountRecommendationAutoAddsOfTypeSinceParams{
+		CategoryID: categoryID, Type: listType, AddedAt: since,
+	})
+	if err != nil {
+		return 0, fmt.Errorf("library: row additions: %w", err)
+	}
+	return count, nil
+}
+
+// RowAdditions are the latest works own rows added by themselves.
+func (r Recommendations) RowAdditions(ctx context.Context, limit int64) ([]RowAddition, error) {
+	rows, err := librarydb.New(r.store.Read()).ListRecommendationAutoAddsByRow(ctx, limit)
+	if err != nil {
+		return nil, fmt.Errorf("library: row additions: %w", err)
+	}
+	out := make([]RowAddition, len(rows))
+	for index, row := range rows {
+		out[index] = RowAddition{CategoryID: row.CategoryID, Type: row.Type, Title: row.Title, WorkID: row.WorkID, AddedAt: row.AddedAt, Held: row.Held == 1}
+	}
+	return out, nil
+}

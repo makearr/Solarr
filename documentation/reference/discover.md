@@ -61,6 +61,20 @@ hours; a row nobody opens for 14 days is dropped from the pool (never from your 
 show in the other lists. The usual exclusions apply to rows too. The API is `GET /discover/rows/fields`,
 `GET /discover/rows/options` and `POST /discover/rows`.
 
+## Rows that add by themselves
+
+An administrator can let an own row add its new matches to its library: Customize, the row's menu, **Add
+automatically**. It is off until saved, and Save waits for a preview of exactly those settings. The row has its own
+limit per day (1 to 100), a minimum rating (an unrated title does not pass one) and whether to search when added. The
+library's exclusions apply, a title added before is never added again, and nothing is searched while the mode stops
+automatic searches. The row is judged at each Discover refresh of its library; its limit is apart from the library's
+own. At most 20 rows per library.
+
+**Added by rows**, in the Customize bar, lists those rows with **Stop adding** and what each added with **Undo**
+(removes the title and cancels its downloads; files stay on disk). The settings are kept for the instance, not in the
+page: deleting the row from your page stops it, and editing it asks you to preview and save again. The other rows'
+menus lead to the library's own automatic adding. The API is `/settings/discover/rows`.
+
 ## What is kept out
 
 A recommendation is shown only if all of these hold, and the auto-add preview names each one that fails:

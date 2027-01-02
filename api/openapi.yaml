@@ -11449,6 +11449,75 @@ paths:
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
 
+  /settings/discover/rows:
+    get:
+      operationId: getDiscoverAutoRows
+      tags: [settings]
+      summary: The own rows that add their new matches by themselves, and what they added. Administrator only.
+      responses:
+        "200":
+          description: The rows and their latest additions.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DiscoverAutoRows" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+    put:
+      operationId: setDiscoverAutoRow
+      tags: [settings]
+      summary: Add a row (no id) or change one; the library is refreshed, which adds what it matches. Administrator only.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DiscoverAutoRow" }
+      responses:
+        "200":
+          description: The row as saved.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DiscoverAutoRow" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
+  /settings/discover/rows/preview:
+    post:
+      operationId: previewDiscoverAutoRow
+      tags: [settings]
+      summary: What a row would add now, and why it holds the rest back. Adds nothing. Administrator only.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DiscoverAutoRow" }
+      responses:
+        "200":
+          description: Every item of the row with the verdict.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DiscoverAutoAddPreview" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
+  /settings/discover/rows/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: integer, format: int64 }
+    delete:
+      operationId: deleteDiscoverAutoRow
+      tags: [settings]
+      summary: Stop a row from adding; what it added stays. Administrator only.
+      responses:
+        "204": { description: Stopped. }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+
   /settings/subtitles:
     get:
       operationId: getSubtitleSettings
@@ -24366,6 +24435,37 @@ components:
         region: { type: string }
         similar: { type: string }
         sort: { type: string, enum: [rating, newest, revenue] }
+
+    DiscoverAutoRow:
+      type: object
+      required: [category_id, name, filter, per_day, min_rating, search]
+      properties:
+        id: { type: integer, format: int64, description: Absent for a new row. }
+        category_id: { type: integer, format: int64 }
+        name: { type: string, maxLength: 80 }
+        row_key: { type: string, maxLength: 80, description: The own row of the Discover page it was made from. }
+        filter: { $ref: "#/components/schemas/DiscoverRowFilter" }
+        per_day: { type: integer, minimum: 1, maximum: 100, description: The most it adds in a day. }
+        min_rating: { type: number, minimum: 0, maximum: 10, description: "Adds only what is rated at least this; 0 for any." }
+        search: { type: boolean, description: Search for what it adds at once. }
+
+    DiscoverRowAddition:
+      type: object
+      required: [row_id, category_id, title, work_id, added_at, held]
+      properties:
+        row_id: { type: integer, format: int64 }
+        category_id: { type: integer, format: int64 }
+        title: { type: string }
+        work_id: { type: integer, format: int64 }
+        added_at: { type: integer, format: int64 }
+        held: { type: boolean, description: The work is still in the library. }
+
+    DiscoverAutoRows:
+      type: object
+      required: [rows, added]
+      properties:
+        rows: { type: array, items: { $ref: "#/components/schemas/DiscoverAutoRow" } }
+        added: { type: array, items: { $ref: "#/components/schemas/DiscoverRowAddition" } }
 
     RecommendationPage:
       type: object

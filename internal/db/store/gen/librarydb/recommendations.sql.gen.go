@@ -46,8 +46,25 @@ func (q *Queries) AddRecommendationGenre(ctx context.Context, arg AddRecommendat
 	return err
 }
 
+const countRecommendationAutoAddsOfTypeSince = `-- name: CountRecommendationAutoAddsOfTypeSince :one
+SELECT CAST(COUNT(*) AS INTEGER) FROM recommendation_auto_add WHERE category_id = ? AND type = ? AND added_at >= ?
+`
+
+type CountRecommendationAutoAddsOfTypeSinceParams struct {
+	CategoryID int64
+	Type       string
+	AddedAt    int64
+}
+
+func (q *Queries) CountRecommendationAutoAddsOfTypeSince(ctx context.Context, arg CountRecommendationAutoAddsOfTypeSinceParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countRecommendationAutoAddsOfTypeSince, arg.CategoryID, arg.Type, arg.AddedAt)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const countRecommendationAutoAddsSince = `-- name: CountRecommendationAutoAddsSince :one
-SELECT CAST(COUNT(*) AS INTEGER) FROM recommendation_auto_add WHERE category_id = ? AND added_at >= ?
+SELECT CAST(COUNT(*) AS INTEGER) FROM recommendation_auto_add WHERE category_id = ? AND added_at >= ? AND type NOT LIKE 'auto:%'
 `
 
 type CountRecommendationAutoAddsSinceParams struct {
@@ -55,6 +72,7 @@ type CountRecommendationAutoAddsSinceParams struct {
 	AddedAt    int64
 }
 
+// What the library's own auto-add added; a row's additions, typed "auto:<row>", count against that row's limit.
 func (q *Queries) CountRecommendationAutoAddsSince(ctx context.Context, arg CountRecommendationAutoAddsSinceParams) (int64, error) {
 	row := q.db.QueryRowContext(ctx, countRecommendationAutoAddsSince, arg.CategoryID, arg.AddedAt)
 	var column_1 int64
@@ -732,6 +750,55 @@ func (q *Queries) ListRecommendationAutoAddedKeys(ctx context.Context, categoryI
 	for rows.Next() {
 		var i ListRecommendationAutoAddedKeysRow
 		if err := rows.Scan(&i.Kind, &i.Provider, &i.ExternalID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listRecommendationAutoAddsByRow = `-- name: ListRecommendationAutoAddsByRow :many
+SELECT a.category_id, a.type, a.title, a.work_id, a.added_at,
+       CAST(EXISTS (SELECT 1 FROM work w WHERE w.id = a.work_id) AS INTEGER) AS held
+FROM recommendation_auto_add a
+WHERE a.type LIKE 'auto:%'
+ORDER BY a.added_at DESC, a.work_id DESC
+LIMIT ?1
+`
+
+type ListRecommendationAutoAddsByRowRow struct {
+	CategoryID int64
+	Type       string
+	Title      string
+	WorkID     int64
+	AddedAt    int64
+	Held       int64
+}
+
+// What rows added, newest first, and whether the work is still there.
+func (q *Queries) ListRecommendationAutoAddsByRow(ctx context.Context, pageSize int64) ([]ListRecommendationAutoAddsByRowRow, error) {
+	rows, err := q.db.QueryContext(ctx, listRecommendationAutoAddsByRow, pageSize)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListRecommendationAutoAddsByRowRow{}
+	for rows.Next() {
+		var i ListRecommendationAutoAddsByRowRow
+		if err := rows.Scan(
+			&i.CategoryID,
+			&i.Type,
+			&i.Title,
+			&i.WorkID,
+			&i.AddedAt,
+			&i.Held,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

@@ -6,6 +6,10 @@ import { Discover } from "../Discover";
 
 const saved = vi.fn();
 const read = vi.fn();
+const autoSaved = vi.fn();
+const stopped = vi.fn();
+let role = "readonly";
+let autoRows: unknown[] = [];
 const library = { category_id: 1, name: "Films", media_type: "movie", total_amount: 60, types: ["trending", "classics"], feeds: [], can_add: true, request_only: false };
 const item = (id: number, title: string) => ({ id, category_id: 1, kind: "movie", provider: "tmdb", external_id: String(id), title, subtitle: "", overview: "", poster_url: "", year: 2020, rating: 0, votes: 0, genres: [], types: [] });
 
@@ -20,15 +24,27 @@ vi.mock("@/lib/resources", () => ({ useDiscoverLibraries: () => ({ data: [librar
 vi.mock("@/api/client", () => ({
   api: {
     GET: vi.fn(async (path: string, options?: { params: { query: { type?: string } } }) => {
+      if (path === "/me") return { data: { role } };
       if (path === "/me/preferences") return { data: {} };
+      if (path === "/settings/discover/rows") return { data: { rows: autoRows, added: [] } };
       if (path === "/discover/rows/fields") return { data: { fields: ["genre", "rating", "votes", "sort_rating"], genres: [{ id: "Drama", name: "Drama", detail: "" }] } };
       return { data: { items: [item(options?.params.query.type === "classics" ? 2 : 1, `A ${options?.params.query.type}`)] } };
     }),
-    POST: vi.fn(async (_path: string, options: { body: unknown }) => {
+    POST: vi.fn(async (path: string, options: { body: unknown }) => {
+      if (path === "/settings/discover/rows/preview") return { data: { items: [], would_add: 0, held_back: 0 } };
       read(options.body);
       return { data: { items: [item(3, "A gem")] } };
     }),
-    PUT: vi.fn(async (_path: string, options: { params: { path: { key: string } }; body: { value: string } }) => {
+    DELETE: vi.fn(async (_path: string, options: { params: { path: { id: number } } }) => {
+      stopped(options.params.path.id);
+      return { data: undefined };
+    }),
+    PUT: vi.fn(async (path: string, options: { params: { path: { key: string } }; body: { value: string } }) => {
+      if (path === "/settings/discover/rows") {
+        autoSaved(options.body);
+        autoRows = [{ ...(options.body as object), id: 7 }];
+        return { data: autoRows[0] };
+      }
       saved(options.params.path.key, JSON.parse(options.body.value));
       return { data: undefined };
     }),
@@ -76,4 +92,32 @@ test("a new row offers only what the sources answer, shows at once and is kept w
   const [, arrangement] = saved.mock.lastCall as [string, { order: string[]; own: { id: string; name: string }[] }];
   expect(arrangement.own.map((row) => row.name)).toEqual(["Hidden gems"]);
   expect(arrangement.order).toEqual(["trending", "classics", arrangement.own[0]!.id]);
+});
+
+test("an own row adds by itself only after a preview, and deleting it stops that", async () => {
+  role = "admin";
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <Discover />
+    </QueryClientProvider>,
+  );
+  await waitFor(() => screen.getByText("A trending"));
+  await press("Customize");
+  await press("New row");
+  await waitFor(() => screen.getByRole("option", { name: "Hidden gems" }));
+  await act(async () => void fireEvent.change(screen.getByRole("combobox", { name: "Start from" }), { target: { value: "hidden_gems" } }));
+  await press("Keep row");
+  const menu = async (step: string) => {
+    await act(async () => void fireEvent.keyDown(screen.getByRole("button", { name: /Hidden gems/, expanded: false }), { key: "Enter" }));
+    await act(async () => void fireEvent.click(screen.getByRole("menuitem", { name: step })));
+  };
+  await menu("Add automatically…");
+  expect(screen.getByRole("button", { name: "Add automatically" })).toHaveProperty("disabled", true);
+  await press("Preview");
+  await waitFor(() => expect(screen.getByRole("button", { name: "Add automatically" })).toHaveProperty("disabled", false));
+  await press("Add automatically");
+  expect(autoSaved).toHaveBeenCalledWith(expect.objectContaining({ category_id: 1, name: "Hidden gems", per_day: 3, search: false, row_key: expect.stringMatching(/^own:/) }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  await menu("Delete row");
+  await waitFor(() => expect(stopped).toHaveBeenCalledWith(7));
 });

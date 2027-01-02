@@ -25,9 +25,13 @@ type config struct {
 	// disabled are the provider keys switched off.
 	disabled     []string
 	librariesErr error
+	autoRows     []settings.DiscoverAutoRow
 }
 
 func (c config) Global() settings.DiscoverGlobal { return c.global }
+func (c config) AutoRows(context.Context) ([]settings.DiscoverAutoRow, error) {
+	return c.autoRows, nil
+}
 func (c config) Libraries(context.Context) ([]settings.LibraryDiscover, error) {
 	return c.libraries, c.librariesErr
 }

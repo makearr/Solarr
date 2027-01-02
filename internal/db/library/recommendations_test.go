@@ -527,3 +527,41 @@ func TestRecommendations_TheFirstChoicesOfARowAreFavouritedPeopleAndHeldTitles(t
 		t.Errorf("held of an empty library = %+v, %v", held, err)
 	}
 }
+
+func TestRecommendations_WhatARowAddedIsRecordedApartFromTheLibrarysOwnCeiling(t *testing.T) {
+	opened, _ := newLibrary(t)
+	pool := library.NewRecommendations(opened)
+	err := opened.Write(t.Context(), store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
+		_, err := tx.ExecContext(ctx, `INSERT INTO work (id, media_type, canonical_title, sort_title, original_language, year, added_at, updated_at)
+		  VALUES (7, 'movie', 'Saga One', 'saga one', 'en', 2001, 1, 1)`)
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	base := library.AutoAddRecord{CategoryID: 1, Kind: "movie", Provider: "tmdb", Title: "Film", Rating: 8, Votes: 9}
+	for _, one := range []struct {
+		id, listType string
+		workID, at   int64
+	}{{"a", "trending", 7, 1000}, {"b", "auto:3", 7, 2000}, {"c", "auto:3", 99, 5000}, {"d", "auto:4", 7, 6000}} {
+		record := base
+		record.ExternalID, record.Type, record.WorkID, record.AddedAt = one.id, one.listType, one.workID, one.at
+		if err := pool.RecordAutoAdd(t.Context(), record); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if count, err := pool.AutoAddedSince(t.Context(), 1, 0); err != nil || count != 1 {
+		t.Errorf("the library's own = %d, %v", count, err)
+	}
+	if count, err := pool.AutoAddedOfTypeSince(t.Context(), 1, "auto:3", 3000); err != nil || count != 1 {
+		t.Errorf("row 3 since 3000 = %d, %v", count, err)
+	}
+	got, err := pool.RowAdditions(t.Context(), 2)
+	want := []library.RowAddition{
+		{CategoryID: 1, Type: "auto:4", Title: "Film", WorkID: 7, AddedAt: 6000, Held: true},
+		{CategoryID: 1, Type: "auto:3", Title: "Film", WorkID: 99, AddedAt: 5000},
+	}
+	if err != nil || !reflect.DeepEqual(got, want) {
+		t.Errorf("additions = %+v, %v", got, err)
+	}
+}

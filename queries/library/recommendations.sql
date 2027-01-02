@@ -218,8 +218,21 @@ SELECT user_id, media_type, kind, provider, external_id, title, created_at FROM 
 INSERT OR IGNORE INTO recommendation_auto_add (category_id, kind, provider, external_id, title, type, rating, votes, work_id, added_at)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
+-- What the library's own auto-add added; a row's additions, typed "auto:<row>", count against that row's limit.
 -- name: CountRecommendationAutoAddsSince :one
-SELECT CAST(COUNT(*) AS INTEGER) FROM recommendation_auto_add WHERE category_id = ? AND added_at >= ?;
+SELECT CAST(COUNT(*) AS INTEGER) FROM recommendation_auto_add WHERE category_id = ? AND added_at >= ? AND type NOT LIKE 'auto:%';
+
+-- name: CountRecommendationAutoAddsOfTypeSince :one
+SELECT CAST(COUNT(*) AS INTEGER) FROM recommendation_auto_add WHERE category_id = ? AND type = ? AND added_at >= ?;
+
+-- What rows added, newest first, and whether the work is still there.
+-- name: ListRecommendationAutoAddsByRow :many
+SELECT a.category_id, a.type, a.title, a.work_id, a.added_at,
+       CAST(EXISTS (SELECT 1 FROM work w WHERE w.id = a.work_id) AS INTEGER) AS held
+FROM recommendation_auto_add a
+WHERE a.type LIKE 'auto:%'
+ORDER BY a.added_at DESC, a.work_id DESC
+LIMIT sqlc.arg(page_size);
 
 -- Everything auto-add ever added to a library: one read decides every candidate of a pass.
 -- name: ListRecommendationAutoAddedKeys :many

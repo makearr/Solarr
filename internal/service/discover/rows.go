@@ -43,6 +43,14 @@ type RowRead struct {
 	MatchPool bool
 }
 
+// PoolRowOf is how the pool lists a filter once its sources were read.
+func PoolRowOf(read RowRead, filter media.RowFilter) library.PoolRow {
+	return library.PoolRow{
+		List: read.List, MatchPool: read.MatchPool, Genre: filter.Genre, Language: filter.Language, Order: filter.Sort,
+		YearFrom: int64(filter.YearFrom), YearTo: int64(filter.YearTo), MinRating: filter.MinRating, MinVotes: filter.MinVotes, MaxVotes: filter.MaxVotes,
+	}
+}
+
 // RowKey is the pool's name for a filter: the same filter is the same list, for every person asking.
 func RowKey(filter media.RowFilter) string {
 	raw, _ := json.Marshal(filter)

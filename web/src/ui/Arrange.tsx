@@ -39,6 +39,8 @@ export interface ArrangeStep {
   readonly label: string;
   readonly Icon: LucideIcon;
   readonly run: () => void;
+  /** The step leads elsewhere (a dialog, a page): the menu closes with it. A move keeps it open to be repeated. */
+  readonly closes?: boolean;
 }
 
 /** The corner buttons of one thing being arranged: its steps in a menu, for the keyboard, and a button that takes it off. */
@@ -51,9 +53,9 @@ export function ArrangeTools({ name, steps, onHide }: { name: string; steps: rea
         </DropdownMenu.Trigger>
         <DropdownMenu.Portal>
           <DropdownMenu.Content align="end" sideOffset={4} className="z-50 min-w-44 rounded-md border border-border-subtle bg-surface p-1 text-sm shadow-lg">
-            {steps.map(({ label, Icon, run }) => (
+            {steps.map(({ label, Icon, run, closes }) => (
               // Stays open, so several steps do not need the menu reopened each time.
-              <DropdownMenu.Item key={label} onSelect={(event) => { event.preventDefault(); run(); }} className="flex cursor-default items-center gap-2 rounded px-2 py-1.5 outline-none data-[highlighted]:bg-canvas">
+              <DropdownMenu.Item key={label} onSelect={(event) => { if (!closes) event.preventDefault(); run(); }} className="flex cursor-default items-center gap-2 rounded px-2 py-1.5 outline-none data-[highlighted]:bg-canvas">
                 <Icon aria-hidden className="size-4 text-accent" />
                 {label}
               </DropdownMenu.Item>

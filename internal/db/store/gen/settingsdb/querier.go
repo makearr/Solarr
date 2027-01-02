@@ -33,6 +33,7 @@ type Querier interface {
 	// Invariant 41: deleting an entity in use is refused with a count of what
 	// references it, so the user gets a reason rather than a constraint violation.
 	CountCategoriesUsingRootFolder(ctx context.Context, rootFolderID int64) (int64, error)
+	CountDiscoverAutoRowsOfCategory(ctx context.Context, categoryID int64) (int64, error)
 	CountDownloadFoldersForCategory(ctx context.Context, categoryID sql.NullInt64) (int64, error)
 	CountImportListsForCategory(ctx context.Context, categoryID int64) (int64, error)
 	CountImportListsUsingQualityProfile(ctx context.Context, qualityProfileID sql.NullInt64) (int64, error)
@@ -80,6 +81,7 @@ type Querier interface {
 	DeleteCategory(ctx context.Context, id int64) error
 	DeleteCategoryDiscoverTypes(ctx context.Context, categoryID int64) error
 	DeleteCategoryMetadataSources(ctx context.Context, categoryID int64) error
+	DeleteDiscoverAutoRow(ctx context.Context, id int64) error
 	DeleteDownloadFolder(ctx context.Context, id int64) error
 	DeleteDownloader(ctx context.Context, id int64) error
 	DeleteExclusionPattern(ctx context.Context, id int64) error
@@ -147,6 +149,7 @@ type Querier interface {
 	GetWebhookInbound(ctx context.Context, id int64) (WebhookInbound, error)
 	InsertBuiltinNode(ctx context.Context, arg InsertBuiltinNodeParams) error
 	InsertCategoryMetadataSource(ctx context.Context, arg InsertCategoryMetadataSourceParams) error
+	InsertDiscoverAutoRow(ctx context.Context, arg InsertDiscoverAutoRowParams) (int64, error)
 	InsertNamingFormat(ctx context.Context, arg InsertNamingFormatParams) error
 	InsertNode(ctx context.Context, arg InsertNodeParams) error
 	InsertRule(ctx context.Context, arg InsertRuleParams) (int64, error)
@@ -176,6 +179,7 @@ type Querier interface {
 	ListCategoryTargets(ctx context.Context) ([]CategoryTarget, error)
 	ListCategoryTranscode(ctx context.Context) ([]CategoryTranscode, error)
 	ListDefaultLanguages(ctx context.Context) ([]string, error)
+	ListDiscoverAutoRows(ctx context.Context) ([]DiscoverAutoRow, error)
 	ListDownloadFolders(ctx context.Context) ([]DownloadFolder, error)
 	ListDownloaders(ctx context.Context) ([]Downloader, error)
 	ListEnabledImportLists(ctx context.Context) ([]ImportList, error)
@@ -319,6 +323,7 @@ type Querier interface {
 	UpdateArrInstance(ctx context.Context, arg UpdateArrInstanceParams) error
 	UpdateBlockEntry(ctx context.Context, arg UpdateBlockEntryParams) (int64, error)
 	UpdateCategory(ctx context.Context, arg UpdateCategoryParams) error
+	UpdateDiscoverAutoRow(ctx context.Context, arg UpdateDiscoverAutoRowParams) (int64, error)
 	UpdateDownloadFolder(ctx context.Context, arg UpdateDownloadFolderParams) error
 	UpdateDownloader(ctx context.Context, arg UpdateDownloaderParams) error
 	UpdateExclusionPattern(ctx context.Context, arg UpdateExclusionPatternParams) error

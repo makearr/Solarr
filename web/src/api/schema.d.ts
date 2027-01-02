@@ -7627,6 +7627,60 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/discover/rows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The own rows that add their new matches by themselves, and what they added. Administrator only. */
+        get: operations["getDiscoverAutoRows"];
+        /** Add a row (no id) or change one; the library is refreshed, which adds what it matches. Administrator only. */
+        put: operations["setDiscoverAutoRow"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/discover/rows/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** What a row would add now, and why it holds the rest back. Adds nothing. Administrator only. */
+        post: operations["previewDiscoverAutoRow"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/discover/rows/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Stop a row from adding; what it added stays. Administrator only. */
+        delete: operations["deleteDiscoverAutoRow"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/subtitles": {
         parameters: {
             query?: never;
@@ -18800,6 +18854,42 @@ export interface components {
             similar?: string;
             /** @enum {string} */
             sort?: "rating" | "newest" | "revenue";
+        };
+        DiscoverAutoRow: {
+            /**
+             * Format: int64
+             * @description Absent for a new row.
+             */
+            id?: number;
+            /** Format: int64 */
+            category_id: number;
+            name: string;
+            /** @description The own row of the Discover page it was made from. */
+            row_key?: string;
+            filter: components["schemas"]["DiscoverRowFilter"];
+            /** @description The most it adds in a day. */
+            per_day: number;
+            /** @description Adds only what is rated at least this; 0 for any. */
+            min_rating: number;
+            /** @description Search for what it adds at once. */
+            search: boolean;
+        };
+        DiscoverRowAddition: {
+            /** Format: int64 */
+            row_id: number;
+            /** Format: int64 */
+            category_id: number;
+            title: string;
+            /** Format: int64 */
+            work_id: number;
+            /** Format: int64 */
+            added_at: number;
+            /** @description The work is still in the library. */
+            held: boolean;
+        };
+        DiscoverAutoRows: {
+            rows: components["schemas"]["DiscoverAutoRow"][];
+            added: components["schemas"]["DiscoverRowAddition"][];
         };
         RecommendationPage: {
             items: components["schemas"]["Recommendation"][];
@@ -33977,6 +34067,106 @@ export interface operations {
             401: components["responses"]["Problem"];
             403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
+        };
+    };
+    getDiscoverAutoRows: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The rows and their latest additions. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiscoverAutoRows"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    setDiscoverAutoRow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DiscoverAutoRow"];
+            };
+        };
+        responses: {
+            /** @description The row as saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiscoverAutoRow"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    previewDiscoverAutoRow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DiscoverAutoRow"];
+            };
+        };
+        responses: {
+            /** @description Every item of the row with the verdict. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiscoverAutoAddPreview"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    deleteDiscoverAutoRow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Stopped. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
         };
     };
     getSubtitleSettings: {

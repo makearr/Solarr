@@ -9,6 +9,7 @@ import (
 
 	"github.com/makearr/Solarr/internal/api/apiserver"
 	"github.com/makearr/Solarr/internal/db/library"
+	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/media"
 	"github.com/makearr/Solarr/internal/service/discover"
 )
@@ -122,10 +123,34 @@ func (r discoverRows) Read(ctx context.Context, categoryID int64, filter apiserv
 	if err != nil {
 		return apiserver.DiscoverPoolRow{}, rowError(err)
 	}
-	return apiserver.DiscoverPoolRow{
-		List: read.List, MatchPool: read.MatchPool, Genre: row.Genre, Language: row.Language, Order: row.Sort,
-		YearFrom: int64(row.YearFrom), YearTo: int64(row.YearTo), MinRating: row.MinRating, MinVotes: row.MinVotes, MaxVotes: row.MaxVotes,
-	}, nil
+	return apiserver.DiscoverPoolRow(discover.PoolRowOf(read, row)), nil
 }
 
 func compareFold(a, b string) int { return strings.Compare(strings.ToLower(a), strings.ToLower(b)) }
+
+func (r discoverRows) Preview(ctx context.Context, row settings.DiscoverAutoRow) ([]apiserver.DiscoverPreviewItem, error) {
+	verdicts, err := r.process.discoverService().AutoRowPreview(ctx, row)
+	if err != nil {
+		return nil, rowError(err)
+	}
+	return previewItems(verdicts), nil
+}
+
+// rowAdditions bounds the latest additions shown.
+const rowAdditions = 200
+
+func (r discoverRows) Added(ctx context.Context) ([]apiserver.DiscoverRowAddition, error) {
+	added, err := library.NewRecommendations(r.process.library).RowAdditions(ctx, rowAdditions)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]apiserver.DiscoverRowAddition, 0, len(added))
+	for _, one := range added {
+		id, err := strconv.ParseInt(strings.TrimPrefix(one.Type, "auto:"), 10, 64)
+		if err != nil {
+			continue
+		}
+		out = append(out, apiserver.DiscoverRowAddition{RowID: id, CategoryID: one.CategoryID, WorkID: one.WorkID, AddedAt: one.AddedAt, Title: one.Title, Held: one.Held})
+	}
+	return out, nil
+}

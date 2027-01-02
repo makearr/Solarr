@@ -44,6 +44,9 @@ func (c discoverConfiguration) Libraries(ctx context.Context) ([]settings.Librar
 func (c discoverConfiguration) Category(id int64) (settings.Category, bool) {
 	return c.cache.Snapshot().Category(id)
 }
+func (c discoverConfiguration) AutoRows(ctx context.Context) ([]settings.DiscoverAutoRow, error) {
+	return c.cache.DiscoverAutoRows(ctx)
+}
 func (c discoverConfiguration) ProviderEnabled(key string) bool {
 	return c.cache.Snapshot().ProviderEnabled(key)
 }
@@ -304,6 +307,10 @@ func (r discoverPreviewer) PreviewDiscoverAutoAdd(ctx context.Context, one setti
 	if err != nil {
 		return nil, err
 	}
+	return previewItems(verdicts), nil
+}
+
+func previewItems(verdicts []discover.PreviewItem) []apiserver.DiscoverPreviewItem {
 	out := make([]apiserver.DiscoverPreviewItem, 0, len(verdicts))
 	for _, verdict := range verdicts {
 		item := apiserver.DiscoverPreviewItem{
@@ -314,5 +321,5 @@ func (r discoverPreviewer) PreviewDiscoverAutoAdd(ctx context.Context, one setti
 		}
 		out = append(out, item)
 	}
-	return out, nil
+	return out
 }

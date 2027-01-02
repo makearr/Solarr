@@ -59,6 +59,8 @@ type Configuration interface {
 	Category(id int64) (settings.Category, bool)
 	// ProviderEnabled says a metadata provider is switched on; its feeds are read only then.
 	ProviderEnabled(key string) bool
+	// AutoRows are the own rows that add their new matches by themselves.
+	AutoRows(ctx context.Context) ([]settings.DiscoverAutoRow, error)
 }
 
 // Pool is where a refresh keeps what it admitted.
@@ -140,6 +142,7 @@ func (s Service) Run(ctx context.Context, job jobs.Job) error {
 			continue
 		}
 		s.refreshLibrary(ctx, global, lib, category)
+		s.runAutoRows(ctx, global, lib, category)
 	}
 	return nil
 }

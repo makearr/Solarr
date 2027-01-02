@@ -226,6 +226,17 @@ type DefaultLanguage struct {
 	Ord  int64
 }
 
+type DiscoverAutoRow struct {
+	ID         int64
+	CategoryID int64
+	Name       string
+	RowKey     string
+	FilterJson string
+	PerDay     int64
+	MinRating  float64
+	Search     int64
+}
+
 type DownloadFolder struct {
 	ID             int64
 	Path           string

@@ -172,3 +172,17 @@ UPDATE quality_target SET subtitle_forced = (
 DROP TABLE subtitle_move;
 ALTER TABLE category_subtitle DROP COLUMN forced;
 ALTER TABLE category_subtitle DROP COLUMN hearing_impaired;
+
+-- Own Discover rows that add their new matches to their library by themselves.
+CREATE TABLE discover_auto_row (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  category_id INTEGER NOT NULL REFERENCES category(id) ON DELETE CASCADE,
+  name        TEXT    NOT NULL,
+  -- The own row of the Discover page it was made from.
+  row_key     TEXT    NOT NULL DEFAULT '',
+  filter_json TEXT    NOT NULL,
+  per_day     INTEGER NOT NULL CHECK (per_day BETWEEN 1 AND 100),
+  min_rating  REAL    NOT NULL DEFAULT 0 CHECK (min_rating BETWEEN 0 AND 10),
+  search      INTEGER NOT NULL DEFAULT 0 CHECK (search IN (0, 1))
+);
+CREATE INDEX discover_auto_row_category ON discover_auto_row(category_id);

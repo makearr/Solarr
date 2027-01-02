@@ -2,7 +2,7 @@ import { SearchBox } from "./SearchBox";
 import { useInfiniteQuery, useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { ExternalTitle } from "./ExternalItem";
-import { EyeOff, Pencil, Plus, Trash2, Undo2 } from "lucide-react";
+import { CopyPlus, EyeOff, Pencil, Plus, Trash2, Undo2 } from "lucide-react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { useEffect, useState } from "react";
 
@@ -13,12 +13,15 @@ import { Button } from "@/ui/Button";
 import { Chip } from "@/ui/Chip";
 import { EmptyState } from "@/ui/EmptyState";
 import { useDiscoverLibraries } from "@/lib/resources";
+import { useIsAdministrator } from "@/lib/useAdministrator";
 import { usePreference } from "@/lib/usePreference";
-import { AddSelect, movedOnto } from "@/ui/Arrange";
+import { AddSelect, movedOnto, type ArrangeStep } from "@/ui/Arrange";
 import { CustomizeControls, useCustomize, type Customizing } from "@/ui/Customize";
 import { Toolbar, ToolbarSearch, ToolbarSelect } from "@/ui/Toolbar";
 
 import { ArrangedRow } from "./discover/ArrangedRow";
+import { AutoRowDialog, useAutoRows, useStopAutoRow } from "./discover/AutoRowDialog";
+import { AutoRowsDialog } from "./discover/AutoRowsDialog";
 import { LibraryWeights } from "./discover/LibraryWeights";
 import { OwnRowDialog } from "./discover/OwnRowDialog";
 import { arrangedRows, DEFAULT_ARRANGEMENT, normaliseArrangement, reordered, weightParams, withoutOwnRow, withoutRow, withOwnRow, withRow, type OwnRow, type PageArrangement } from "./discover/pageRows";
@@ -96,6 +99,13 @@ export function Discover() {
   const gallery = arrangedRows(available, customize.value).hidden;
   // The own row being built or changed: null for a new one.
   const [building, setBuilding] = useState<OwnRow | null>();
+  const administrator = useIsAdministrator();
+  const autoRows = useAutoRows(administrator && customize.editing);
+  const stopAuto = useStopAutoRow();
+  const autoOf = (row: OwnRow) => autoRows.data?.rows.find((one) => one.row_key === row.id && one.category_id === row.category_id);
+  // The own row being set to add by itself, and the record of what rows added.
+  const [automating, setAutomating] = useState<OwnRow>();
+  const [record, setRecord] = useState(false);
   if (libraries.isLoading) return <p className="p-6 text-sm text-ink-muted">{t("discover.loading")}</p>;
   if (all.length === 0) {
     return (
@@ -143,12 +153,26 @@ export function Discover() {
               onAdd={(row) => customize.change(withRow(customize.value, row, arrangedRows(available, customize.value).shown))}
             />
             <Button icon={<Plus aria-hidden className="size-3.5" />} onClick={() => setBuilding(null)}>{t("discover.newRow")}</Button>
+            {administrator && <Button onClick={() => setRecord(true)}>{t("discover.auto.record")}</Button>}
           </CustomizeControls>
         )}
       </Toolbar>
       {hidden ? <HiddenList />
-        : inRows ? <Rows libraries={all} library={current} customize={customize} onAll={(list) => change({ list })} onEdit={setBuilding} />
+        : inRows ? <Rows libraries={all} library={current} customize={customize} onAll={(list) => change({ list })} onEdit={setBuilding}
+          steps={administrator ? {
+            own: (row) => [{ label: t("discover.auto.step"), Icon: CopyPlus, run: () => setAutomating(row), closes: true }],
+            list: [{ label: t("discover.auto.librarySettings"), Icon: CopyPlus, run: () => void navigate({ to: "/settings/discover" }), closes: true }],
+          } : undefined}
+          onDelete={(row) => {
+            // A deleted row must not go on adding unseen.
+            const auto = autoOf(row);
+            if (auto?.id !== undefined) stopAuto.mutate(auto.id);
+          }} />
         : <Wall key={`${current?.category_id}:${search.list}`} libraries={all} library={current} search={search} weight={current ? undefined : weightParams(customize.value.weights)} row={own.find((one) => one.id === search.list)} />}
+      {automating && (
+        <AutoRowDialog row={automating} library={all.find((one) => one.category_id === automating.category_id)?.name ?? ""} stored={autoOf(automating)} onClose={() => setAutomating(undefined)} />
+      )}
+      {record && <AutoRowsDialog libraries={all} onClose={() => setRecord(false)} />}
       {customize.editing && building !== undefined && (
         <OwnRowDialog
           libraries={current ? [current] : all}
@@ -157,6 +181,7 @@ export function Discover() {
           onSave={(row) => {
             customize.change(withOwnRow(customize.value, row, arrangedRows(rowIds(all, current, [...own, row]), customize.value).shown.filter((id) => id !== row.id || own.some((one) => one.id === id))));
             setBuilding(undefined);
+            if (autoOf(row)) setAutomating(row);
           }}
         />
       )}
@@ -276,12 +301,15 @@ function useCardActions(libraries: DiscoverLibrary[]) {
   return { card, dialog };
 }
 
-function Rows({ libraries, library, customize, onAll, onEdit }: {
+function Rows({ libraries, library, customize, onAll, onEdit, steps, onDelete }: {
   libraries: DiscoverLibrary[];
   library: DiscoverLibrary | undefined;
   customize: Customizing<PageArrangement>;
   onAll: (list: string) => void;
   onEdit: (row: OwnRow) => void;
+  /** Further steps of a row's menu for who may let rows add by themselves. */
+  steps: { own: (row: OwnRow) => ArrangeStep[]; list: ArrangeStep[] } | undefined;
+  onDelete: (row: OwnRow) => void;
 }) {
   const actions = useCardActions(libraries);
   const { value: arrangement, editing } = customize;
@@ -335,9 +363,10 @@ function Rows({ libraries, library, customize, onAll, onEdit }: {
             onStep={(by) => customize.change(reordered(arrangement, movedOnto(shown, index, index + by >= shown.length ? -1 : index + by)))}
             onHide={() => customize.change(withoutRow(arrangement, type))}
             more={own ? [
-              { label: t("discover.editRow"), Icon: Pencil, run: () => onEdit(own) },
-              { label: t("discover.deleteRow"), Icon: Trash2, run: () => customize.change(withoutOwnRow(arrangement, type)) },
-            ] : []}
+              { label: t("discover.editRow"), Icon: Pencil, run: () => onEdit(own), closes: true },
+              ...(steps?.own(own) ?? []),
+              { label: t("discover.deleteRow"), Icon: Trash2, run: () => { onDelete(own); customize.change(withoutOwnRow(arrangement, type)); }, closes: true },
+            ] : steps?.list ?? []}
           >
             {section}
           </ArrangedRow>

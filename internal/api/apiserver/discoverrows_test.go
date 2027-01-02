@@ -13,7 +13,17 @@ import (
 )
 
 type fakeDiscoverRows struct {
-	asked []apiserver.DiscoverRowFilter
+	asked     []apiserver.DiscoverRowFilter
+	previewed []settings.DiscoverAutoRow
+}
+
+func (f *fakeDiscoverRows) Preview(_ context.Context, row settings.DiscoverAutoRow) ([]apiserver.DiscoverPreviewItem, error) {
+	f.previewed = append(f.previewed, row)
+	return []apiserver.DiscoverPreviewItem{{Title: "Film", WouldAdd: true}}, nil
+}
+
+func (*fakeDiscoverRows) Added(context.Context) ([]apiserver.DiscoverRowAddition, error) {
+	return []apiserver.DiscoverRowAddition{{RowID: 1, CategoryID: 1, WorkID: 9, Title: "Film", Held: true}}, nil
 }
 
 func (*fakeDiscoverRows) Fields(context.Context, int64) ([]string, []apiserver.DiscoverOption, error) {
@@ -77,5 +87,51 @@ func TestDiscoverRows_ReadTheRowOfALibraryTheCallerCanSee(t *testing.T) {
 		if recorder := fixture.do(authedPost(t, cookies, "/api/v1/discover/rows", body)); recorder.Code != want {
 			t.Errorf("%s = %d, want %d", body, recorder.Code, want)
 		}
+	}
+}
+
+func TestDiscoverRows_AnAdministratorSavesARowThatAddsByItself(t *testing.T) {
+	fixture := newWorksFixture(t)
+	fixture.createUser(t, "admin", settings.RoleAdmin)
+	fixture.createUser(t, "viewer", settings.RoleReadonly)
+	cookies := fixture.signIn(t, "admin")
+	movies, _ := fixture.cache.CreateCategory(t.Context(), "movie", "Movies", 10)
+	id := itoa(movies.ID)
+	row := `{"category_id":` + id + `,"name":"Gems","filter":{"min_rating":8},"per_day":2,"min_rating":7,"search":true}`
+
+	if recorder := fixture.do(authedPost(t, cookies, "/api/v1/settings/discover/rows/preview", row)); recorder.Code != http.StatusOK || len(fixture.discoverRows.previewed) != 1 {
+		t.Fatalf("preview = %d, %s", recorder.Code, recorder.Body)
+	}
+	if stored, _ := fixture.cache.DiscoverAutoRows(t.Context()); len(stored) != 0 {
+		t.Fatalf("a preview saved %+v", stored)
+	}
+	recorder := fixture.do(authedPut(t, cookies, "/api/v1/settings/discover/rows", row))
+	if recorder.Code != http.StatusOK {
+		t.Fatalf("PUT = %d, %s", recorder.Code, recorder.Body)
+	}
+	stored, err := fixture.cache.DiscoverAutoRows(t.Context())
+	if err != nil || len(stored) != 1 || stored[0].Name != "Gems" || stored[0].PerDay != 2 || !stored[0].Search {
+		t.Fatalf("stored = %+v, %v", stored, err)
+	}
+	recorder = fixture.do(authedGet(t, cookies, "/api/v1/settings/discover/rows"))
+	var listed gen.DiscoverAutoRows
+	if err := json.Unmarshal(recorder.Body.Bytes(), &listed); err != nil || len(listed.Rows) != 1 || len(listed.Added) != 1 || *listed.Rows[0].Filter.MinRating != 8 {
+		t.Errorf("GET = %s, %v", recorder.Body, err)
+	}
+	if recorder := fixture.do(authedPut(t, cookies, "/api/v1/settings/discover/rows", `{"category_id":`+id+`,"name":"x","filter":{},"per_day":0,"min_rating":0,"search":false}`)); recorder.Code != http.StatusBadRequest {
+		t.Errorf("no limit = %d, want 400", recorder.Code)
+	}
+	viewer := fixture.signIn(t, "viewer")
+	if recorder := fixture.do(authedPut(t, viewer, "/api/v1/settings/discover/rows", row)); recorder.Code != http.StatusForbidden {
+		t.Errorf("a viewer saved a row: %d", recorder.Code)
+	}
+	if recorder := fixture.do(authedPost(t, viewer, "/api/v1/settings/discover/rows/preview", row)); recorder.Code != http.StatusForbidden || len(fixture.discoverRows.previewed) != 1 {
+		t.Errorf("a viewer previewed a row: %d", recorder.Code)
+	}
+	if recorder := fixture.do(authedDelete(t, cookies, "/api/v1/settings/discover/rows/"+itoa(stored[0].ID))); recorder.Code != http.StatusNoContent {
+		t.Fatalf("DELETE = %d", recorder.Code)
+	}
+	if stored, _ := fixture.cache.DiscoverAutoRows(t.Context()); len(stored) != 0 {
+		t.Errorf("still stored: %+v", stored)
 	}
 }

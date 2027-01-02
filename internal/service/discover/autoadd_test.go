@@ -28,10 +28,14 @@ type autoPool struct {
 	// counting makes AutoAddedSince include what was recorded, as the real store does.
 	counting bool
 	keyReads int
-	mu       sync.Mutex
+	// spentByType is what one row added in the last day; asked records what was listed.
+	spentByType int64
+	asked       []library.RecommendationQuery
+	mu          sync.Mutex
 }
 
 func (p *autoPool) List(_ context.Context, query library.RecommendationQuery) ([]library.PoolRecommendation, error) {
+	p.asked = append(p.asked, query)
 	if p.byList != nil {
 		return p.byList[query.Type], nil
 	}
@@ -63,6 +67,9 @@ func (p *autoPool) AutoAddedSince(context.Context, int64, int64) (int64, error) 
 		return p.today + int64(len(p.recorded)), nil
 	}
 	return p.today, nil
+}
+func (p *autoPool) AutoAddedOfTypeSince(context.Context, int64, string, int64) (int64, error) {
+	return p.spentByType, nil
 }
 func (p *autoPool) AutoAddedKeys(context.Context, int64) (map[string]bool, error) {
 	p.keyReads++

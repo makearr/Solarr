@@ -2,6 +2,7 @@ package apiserver
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"slices"
@@ -54,6 +55,17 @@ type DiscoverRows interface {
 	Options(ctx context.Context, userID, categoryID int64, field, query, region string) ([]DiscoverOption, error)
 	// Read brings the pool up to date for the row and says how to list it.
 	Read(ctx context.Context, categoryID int64, filter DiscoverRowFilter) (DiscoverPoolRow, error)
+	// Preview answers what a row would add by itself now; nothing is added.
+	Preview(ctx context.Context, row settings.DiscoverAutoRow) ([]DiscoverPreviewItem, error)
+	// Added is the latest works rows added by themselves.
+	Added(ctx context.Context) ([]DiscoverRowAddition, error)
+}
+
+// DiscoverRowAddition is one work a row added by itself.
+type DiscoverRowAddition struct {
+	RowID, CategoryID, WorkID, AddedAt int64
+	Title                              string
+	Held                               bool
 }
 
 // ownRowPrefix marks the pool's lists of own rows, which are no list a library enables.
@@ -171,4 +183,141 @@ func (s *Server) ReadDiscoverRow(w http.ResponseWriter, r *http.Request) {
 		page.Items = append(page.Items, recommendationView(item))
 	}
 	writeJSON(w, s.logger, http.StatusOK, page)
+}
+
+// autoRowView is a stored row as the API answers it.
+func autoRowView(row settings.DiscoverAutoRow) (discoverAutoRow, error) {
+	out := discoverAutoRow{ID: row.ID, CategoryID: row.CategoryID, Name: row.Name, RowKey: row.RowKey, PerDay: row.PerDay, MinRating: row.MinRating, Search: row.Search}
+	return out, json.Unmarshal([]byte(row.FilterJSON), &out.Filter)
+}
+
+// discoverAutoRow is the API's form of a row that adds by itself.
+type discoverAutoRow struct {
+	ID         int64             `json:"id,omitempty"`
+	CategoryID int64             `json:"category_id"`
+	Name       string            `json:"name"`
+	RowKey     string            `json:"row_key,omitempty"`
+	Filter     DiscoverRowFilter `json:"filter"`
+	PerDay     int64             `json:"per_day"`
+	MinRating  float64           `json:"min_rating"`
+	Search     bool              `json:"search"`
+}
+
+// autoRowBody reads a row an administrator sent; otherwise the problem is written and false returned.
+func (s *Server) autoRowBody(w http.ResponseWriter, r *http.Request) (settings.DiscoverAutoRow, bool) {
+	var body discoverAutoRow
+	if !s.decodeBody(w, r, maxUserBody, &body, "expected a JSON object") {
+		return settings.DiscoverAutoRow{}, false
+	}
+	filter, err := json.Marshal(body.Filter)
+	if err != nil {
+		writeError(w, s.logger, err)
+		return settings.DiscoverAutoRow{}, false
+	}
+	row := settings.DiscoverAutoRow{ID: body.ID, CategoryID: body.CategoryID, Name: body.Name, RowKey: body.RowKey, FilterJSON: string(filter), PerDay: body.PerDay, MinRating: body.MinRating, Search: body.Search}
+	if problems := settings.ValidateDiscoverAutoRow(row); len(problems) > 0 {
+		s.badRequest(w, problems.Report("the row", "Nothing was changed."))
+		return settings.DiscoverAutoRow{}, false
+	}
+	if s.discoverRows == nil {
+		s.notFound(w, "own rows are not available")
+		return settings.DiscoverAutoRow{}, false
+	}
+	return row, true
+}
+
+// GetDiscoverAutoRows answers the rows that add by themselves and what they added. Administrator only.
+func (s *Server) GetDiscoverAutoRows(w http.ResponseWriter, r *http.Request) {
+	if !s.requireAdministrator(w, r) {
+		return
+	}
+	if s.discoverRows == nil {
+		s.notFound(w, "own rows are not available")
+		return
+	}
+	stored, err := s.auth.Settings.DiscoverAutoRows(r.Context())
+	if err != nil {
+		writeError(w, s.logger, err)
+		return
+	}
+	added, err := s.discoverRows.Added(r.Context())
+	if err != nil {
+		writeError(w, s.logger, err)
+		return
+	}
+	out := struct {
+		Rows  []discoverAutoRow         `json:"rows"`
+		Added []gen.DiscoverRowAddition `json:"added"`
+	}{Rows: []discoverAutoRow{}, Added: []gen.DiscoverRowAddition{}}
+	for _, one := range stored {
+		view, err := autoRowView(one)
+		if err != nil {
+			writeError(w, s.logger, err)
+			return
+		}
+		out.Rows = append(out.Rows, view)
+	}
+	for _, one := range added {
+		out.Added = append(out.Added, gen.DiscoverRowAddition{RowId: one.RowID, CategoryId: one.CategoryID, WorkId: one.WorkID, AddedAt: one.AddedAt, Title: one.Title, Held: one.Held})
+	}
+	writeJSON(w, s.logger, http.StatusOK, out)
+}
+
+// SetDiscoverAutoRow saves a row and refreshes its library, which adds what it matches. Administrator only.
+func (s *Server) SetDiscoverAutoRow(w http.ResponseWriter, r *http.Request) {
+	if !s.requireAdministrator(w, r) {
+		return
+	}
+	row, ok := s.autoRowBody(w, r)
+	if !ok {
+		return
+	}
+	id, err := s.auth.Settings.SaveDiscoverAutoRow(r.Context(), row)
+	if errors.Is(err, settings.ErrNotFound) {
+		s.notFound(w, "no such library or row")
+		return
+	}
+	if err != nil {
+		s.writeSettingsProblem(w, err, "Bad request", "the row", "Nothing was changed.")
+		return
+	}
+	row.ID = id
+	if !s.queueDiscoverRefresh(w, r, row.CategoryID) {
+		return
+	}
+	view, err := autoRowView(row)
+	if err != nil {
+		writeError(w, s.logger, err)
+		return
+	}
+	writeJSON(w, s.logger, http.StatusOK, view)
+}
+
+// PreviewDiscoverAutoRow answers what a row would add now. Administrator only.
+func (s *Server) PreviewDiscoverAutoRow(w http.ResponseWriter, r *http.Request) {
+	if !s.requireAdministrator(w, r) {
+		return
+	}
+	row, ok := s.autoRowBody(w, r)
+	if !ok {
+		return
+	}
+	items, err := s.discoverRows.Preview(r.Context(), row)
+	if err != nil {
+		s.writeRowError(w, err)
+		return
+	}
+	writeJSON(w, s.logger, http.StatusOK, autoAddPreview(items))
+}
+
+// DeleteDiscoverAutoRow stops a row from adding. Administrator only.
+func (s *Server) DeleteDiscoverAutoRow(w http.ResponseWriter, r *http.Request, id int64) {
+	if !s.requireAdministrator(w, r) {
+		return
+	}
+	if err := s.auth.Settings.DeleteDiscoverAutoRow(r.Context(), id); err != nil {
+		writeError(w, s.logger, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }

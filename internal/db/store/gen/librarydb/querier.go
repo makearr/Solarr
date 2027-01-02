@@ -262,6 +262,8 @@ type Querier interface {
 	CountProfileOverridesOfWork(ctx context.Context, workID int64) (int64, error)
 	// A client's queue as Solarr fills it: sent and not finished downloading (ADR-57).
 	CountQueuedOnDownloader(ctx context.Context, downloaderID int64) (int64, error)
+	CountRecommendationAutoAddsOfTypeSince(ctx context.Context, arg CountRecommendationAutoAddsOfTypeSinceParams) (int64, error)
+	// What the library's own auto-add added; a row's additions, typed "auto:<row>", count against that row's limit.
 	CountRecommendationAutoAddsSince(ctx context.Context, arg CountRecommendationAutoAddsSinceParams) (int64, error)
 	CountRecycleBin(ctx context.Context) (int64, error)
 	CountRemovedByPerson(ctx context.Context, arg CountRemovedByPersonParams) (int64, error)
@@ -1410,6 +1412,8 @@ type Querier interface {
 	ListRecentTranscodedItems(ctx context.Context, arg ListRecentTranscodedItemsParams) ([]ListRecentTranscodedItemsRow, error)
 	// Everything auto-add ever added to a library: one read decides every candidate of a pass.
 	ListRecommendationAutoAddedKeys(ctx context.Context, categoryID int64) ([]ListRecommendationAutoAddedKeysRow, error)
+	// What rows added, newest first, and whether the work is still there.
+	ListRecommendationAutoAddsByRow(ctx context.Context, pageSize int64) ([]ListRecommendationAutoAddsByRowRow, error)
 	ListRecommendationDismissals(ctx context.Context, userID int64) ([]ListRecommendationDismissalsRow, error)
 	ListRecommendationFeedItemKeys(ctx context.Context, arg ListRecommendationFeedItemKeysParams) ([]ListRecommendationFeedItemKeysRow, error)
 	// The popularity a stored 100 stands for, by source, over a library's lists.

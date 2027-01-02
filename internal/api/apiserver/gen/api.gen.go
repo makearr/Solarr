@@ -9495,6 +9495,36 @@ type DiscoverAutoAddPreviewItem struct {
 	Year     *int   `json:"year,omitempty"`
 }
 
+// DiscoverAutoRow defines model for DiscoverAutoRow.
+type DiscoverAutoRow struct {
+	CategoryId int64 `json:"category_id"`
+
+	// Filter What an own row asks for; an absent field does not narrow. `similar` takes no other field.
+	Filter DiscoverRowFilter `json:"filter"`
+
+	// Id Absent for a new row.
+	Id *int64 `json:"id,omitempty"`
+
+	// MinRating Adds only what is rated at least this; 0 for any.
+	MinRating float32 `json:"min_rating"`
+	Name      string  `json:"name"`
+
+	// PerDay The most it adds in a day.
+	PerDay int `json:"per_day"`
+
+	// RowKey The own row of the Discover page it was made from.
+	RowKey *string `json:"row_key,omitempty"`
+
+	// Search Search for what it adds at once.
+	Search bool `json:"search"`
+}
+
+// DiscoverAutoRows defines model for DiscoverAutoRows.
+type DiscoverAutoRows struct {
+	Added []DiscoverRowAddition `json:"added"`
+	Rows  []DiscoverAutoRow     `json:"rows"`
+}
+
 // DiscoverFeed defines model for DiscoverFeed.
 type DiscoverFeed struct {
 	// Exhausted The source has no further page to read.
@@ -9568,6 +9598,18 @@ type DiscoverRejection struct {
 	// Reason A code: below_rating, below_votes, daily_cap, already_auto_added, excluded, genre_excluded, network_excluded, network_unknown, language_unwanted, above_rating, held_monitored, other_library.
 	Reason string  `json:"reason"`
 	Value  *string `json:"value,omitempty"`
+}
+
+// DiscoverRowAddition defines model for DiscoverRowAddition.
+type DiscoverRowAddition struct {
+	AddedAt    int64 `json:"added_at"`
+	CategoryId int64 `json:"category_id"`
+
+	// Held The work is still in the library.
+	Held   bool   `json:"held"`
+	RowId  int64  `json:"row_id"`
+	Title  string `json:"title"`
+	WorkId int64  `json:"work_id"`
 }
 
 // DiscoverRowFields defines model for DiscoverRowFields.
@@ -21464,6 +21506,12 @@ type SetLibraryDiscoverSettingsJSONRequestBody = LibraryDiscoverSettings
 // PreviewLibraryDiscoverAutoAddJSONRequestBody defines body for PreviewLibraryDiscoverAutoAdd for application/json ContentType.
 type PreviewLibraryDiscoverAutoAddJSONRequestBody = LibraryDiscoverSettings
 
+// SetDiscoverAutoRowJSONRequestBody defines body for SetDiscoverAutoRow for application/json ContentType.
+type SetDiscoverAutoRowJSONRequestBody = DiscoverAutoRow
+
+// PreviewDiscoverAutoRowJSONRequestBody defines body for PreviewDiscoverAutoRow for application/json ContentType.
+type PreviewDiscoverAutoRowJSONRequestBody = DiscoverAutoRow
+
 // SetDiskOverridesJSONRequestBody defines body for SetDiskOverrides for application/json ContentType.
 type SetDiskOverridesJSONRequestBody = DiskOverrides
 
@@ -23179,6 +23227,18 @@ type ServerInterface interface {
 	// PreviewLibraryDiscoverAutoAdd What auto-add would add now with these unsaved settings, and why it holds the rest back. Adds nothing. Administrator only.
 	// (POST /settings/discover/libraries/{category_id}/preview)
 	PreviewLibraryDiscoverAutoAdd(w http.ResponseWriter, r *http.Request, categoryId int64)
+	// GetDiscoverAutoRows The own rows that add their new matches by themselves, and what they added. Administrator only.
+	// (GET /settings/discover/rows)
+	GetDiscoverAutoRows(w http.ResponseWriter, r *http.Request)
+	// SetDiscoverAutoRow Add a row (no id) or change one; the library is refreshed, which adds what it matches. Administrator only.
+	// (PUT /settings/discover/rows)
+	SetDiscoverAutoRow(w http.ResponseWriter, r *http.Request)
+	// PreviewDiscoverAutoRow What a row would add now, and why it holds the rest back. Adds nothing. Administrator only.
+	// (POST /settings/discover/rows/preview)
+	PreviewDiscoverAutoRow(w http.ResponseWriter, r *http.Request)
+	// DeleteDiscoverAutoRow Stop a row from adding; what it added stays. Administrator only.
+	// (DELETE /settings/discover/rows/{id})
+	DeleteDiscoverAutoRow(w http.ResponseWriter, r *http.Request, id int64)
 	// GetDiskSettings The detected disk layout of every root, the latest latency per disk group and the inotify budget.
 	// (GET /settings/disk)
 	GetDiskSettings(w http.ResponseWriter, r *http.Request)
@@ -26769,6 +26829,30 @@ func (_ Unimplemented) SetLibraryDiscoverSettings(w http.ResponseWriter, r *http
 // PreviewLibraryDiscoverAutoAdd What auto-add would add now with these unsaved settings, and why it holds the rest back. Adds nothing. Administrator only.
 // (POST /settings/discover/libraries/{category_id}/preview)
 func (_ Unimplemented) PreviewLibraryDiscoverAutoAdd(w http.ResponseWriter, r *http.Request, categoryId int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetDiscoverAutoRows The own rows that add their new matches by themselves, and what they added. Administrator only.
+// (GET /settings/discover/rows)
+func (_ Unimplemented) GetDiscoverAutoRows(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SetDiscoverAutoRow Add a row (no id) or change one; the library is refreshed, which adds what it matches. Administrator only.
+// (PUT /settings/discover/rows)
+func (_ Unimplemented) SetDiscoverAutoRow(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// PreviewDiscoverAutoRow What a row would add now, and why it holds the rest back. Adds nothing. Administrator only.
+// (POST /settings/discover/rows/preview)
+func (_ Unimplemented) PreviewDiscoverAutoRow(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeleteDiscoverAutoRow Stop a row from adding; what it added stays. Administrator only.
+// (DELETE /settings/discover/rows/{id})
+func (_ Unimplemented) DeleteDiscoverAutoRow(w http.ResponseWriter, r *http.Request, id int64) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -42498,6 +42582,74 @@ func (siw *ServerInterfaceWrapper) PreviewLibraryDiscoverAutoAdd(w http.Response
 	handler.ServeHTTP(w, r)
 }
 
+// GetDiscoverAutoRows operation middleware
+func (siw *ServerInterfaceWrapper) GetDiscoverAutoRows(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetDiscoverAutoRows(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetDiscoverAutoRow operation middleware
+func (siw *ServerInterfaceWrapper) SetDiscoverAutoRow(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetDiscoverAutoRow(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PreviewDiscoverAutoRow operation middleware
+func (siw *ServerInterfaceWrapper) PreviewDiscoverAutoRow(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PreviewDiscoverAutoRow(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteDiscoverAutoRow operation middleware
+func (siw *ServerInterfaceWrapper) DeleteDiscoverAutoRow(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteDiscoverAutoRow(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetDiskSettings operation middleware
 func (siw *ServerInterfaceWrapper) GetDiskSettings(w http.ResponseWriter, r *http.Request) {
 
@@ -49198,6 +49350,18 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/settings/discover/libraries/{category_id}/preview", wrapper.PreviewLibraryDiscoverAutoAdd)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/settings/discover/rows", wrapper.GetDiscoverAutoRows)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/settings/discover/rows", wrapper.SetDiscoverAutoRow)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/settings/discover/rows/preview", wrapper.PreviewDiscoverAutoRow)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/settings/discover/rows/{id}", wrapper.DeleteDiscoverAutoRow)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/settings/subtitles", wrapper.GetSubtitleSettings)
