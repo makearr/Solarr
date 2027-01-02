@@ -3,12 +3,15 @@ package library
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/makearr/Solarr/internal/db/store"
 	"github.com/makearr/Solarr/internal/db/store/gen/librarydb"
+	"github.com/makearr/Solarr/internal/platform/paginate"
 )
 
 // GenreTree answers the genre tree's genres the names mean, by name or alias, and every genre above them, lower-cased;
@@ -126,9 +129,68 @@ func (w Works) TagsInCategories(ctx context.Context, categoryIDs []int64) ([]Tag
 
 // KeepWorkInPlace records that the work belongs where it is: the library check stops listing it.
 func (w Works) KeepWorkInPlace(ctx context.Context, workID, at int64) error {
-	return w.store.Write(ctx, store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
-		return librarydb.New(tx).KeepWork(ctx, librarydb.KeepWorkParams{WorkID: workID, KeptAt: at})
+	return w.KeepWorksInPlace(ctx, []int64{workID}, at)
+}
+
+// keptChunk bounds one transaction.
+const keptChunk = 200
+
+// KeepWorksInPlace records that each work belongs where it is.
+func (w Works) KeepWorksInPlace(ctx context.Context, workIDs []int64, at int64) error {
+	return w.eachKept(ctx, workIDs, func(ctx context.Context, queries *librarydb.Queries, id int64) error {
+		return queries.KeepWork(ctx, librarydb.KeepWorkParams{WorkID: id, KeptAt: at})
 	})
+}
+
+// ForgetKeptWorks takes back those decisions, so the check may list the works again.
+func (w Works) ForgetKeptWorks(ctx context.Context, workIDs []int64) error {
+	return w.eachKept(ctx, workIDs, func(ctx context.Context, queries *librarydb.Queries, id int64) error {
+		return queries.ForgetKeptWork(ctx, id)
+	})
+}
+
+func (w Works) eachKept(ctx context.Context, workIDs []int64, apply func(context.Context, *librarydb.Queries, int64) error) error {
+	for chunk := range slices.Chunk(workIDs, keptChunk) {
+		err := w.store.Write(ctx, store.PrioInteractive, func(ctx context.Context, tx *sql.Tx) error {
+			queries := librarydb.New(tx)
+			for _, id := range chunk {
+				if err := apply(ctx, queries, id); err != nil {
+					return err
+				}
+			}
+			return nil
+		})
+		if err != nil {
+			return fmt.Errorf("library: kept works: %w", err)
+		}
+	}
+	return nil
+}
+
+// KeptWork is one work the check was told to leave where it is.
+type KeptWork struct {
+	WorkID, CategoryID, KeptAt int64
+	Title, MediaType           string
+}
+
+// ListKeptWorks answers a page of the decisions for works of the categories, newest first.
+func (w Works) ListKeptWorks(ctx context.Context, categoryIDs []int64, after paginate.Cursor, limit int64) ([]KeptWork, error) {
+	encoded, err := json.Marshal(categoryIDs)
+	if err != nil {
+		return nil, fmt.Errorf("library: kept works: %w", err)
+	}
+	beforeAt, beforeID := after.Bounds(true)
+	rows, err := librarydb.New(w.store.Read()).ListKeptWorksOfCategories(ctx, librarydb.ListKeptWorksOfCategoriesParams{
+		CategoryIds: string(encoded), BeforeAt: beforeAt, BeforeID: beforeID, PageSize: limit,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("library: kept works: %w", err)
+	}
+	out := make([]KeptWork, len(rows))
+	for i, row := range rows {
+		out[i] = KeptWork{WorkID: row.WorkID, CategoryID: row.CategoryID, KeptAt: row.KeptAt, Title: row.CanonicalTitle, MediaType: row.MediaType}
+	}
+	return out, nil
 }
 
 // KeptWorkIDs lists the works the check was told to leave.

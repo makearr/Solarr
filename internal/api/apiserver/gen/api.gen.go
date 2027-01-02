@@ -12097,6 +12097,15 @@ type JobPool string
 // JobState defines model for JobState.
 type JobState string
 
+// KeptWork defines model for KeptWork.
+type KeptWork struct {
+	CategoryId int64     `json:"category_id"`
+	KeptAt     time.Time `json:"kept_at"`
+	MediaType  string    `json:"media_type"`
+	Title      string    `json:"title"`
+	WorkId     int64     `json:"work_id"`
+}
+
 // KnownFor defines model for KnownFor.
 type KnownFor struct {
 	// AddLibraryId The library the work is added to from here; absent when no library holds that kind.
@@ -18797,9 +18806,20 @@ type CheckLibraryParams struct {
 	Refresh *bool `form:"refresh,omitempty" json:"refresh,omitempty"`
 }
 
+// ListKeptWorksParams defines parameters for ListKeptWorks.
+type ListKeptWorksParams struct {
+	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Limit  *int    `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
 // KeepWorkInLibraryJSONBody defines body for KeepWorkInLibrary for application/json ContentType.
 type KeepWorkInLibraryJSONBody struct {
-	WorkId int64 `json:"work_id"`
+	// Keep False takes the decision back.
+	Keep *bool `json:"keep,omitempty"`
+
+	// WorkId One work; work_ids names several.
+	WorkId  *int64   `json:"work_id,omitempty"`
+	WorkIds *[]int64 `json:"work_ids,omitempty"`
 }
 
 // ListCategoryDefectsParams defines parameters for ListCategoryDefects.
@@ -21699,7 +21719,10 @@ type ServerInterface interface {
 	// CheckLibrary The library's works whose rules point to another library, and the kinds of library that do not exist yet although some of its works would go there: the last check at once, recomputed in the background when it is old, missing or asked for (refresh), one library at a time.
 	// (GET /categories/{id}/check)
 	CheckLibrary(w http.ResponseWriter, r *http.Request, id int64, params CheckLibraryParams)
-	// KeepWorkInLibrary Tell the check a work belongs where it is; its files are not suggested for another library again. Administrator only.
+	// ListKeptWorks The works the check was told are in the right library, newest decision first. Administrator only.
+	// (GET /categories/{id}/check/keep)
+	ListKeptWorks(w http.ResponseWriter, r *http.Request, id int64, params ListKeptWorksParams)
+	// KeepWorkInLibrary Tell the check works are in the right library, so a move is never suggested for them again, or take that back. Administrator only.
 	// (POST /categories/{id}/check/keep)
 	KeepWorkInLibrary(w http.ResponseWriter, r *http.Request, id int64)
 	// ListCategoryDefects Files of one library the scan found broken or incomplete (read only).
@@ -23939,7 +23962,13 @@ func (_ Unimplemented) CheckLibrary(w http.ResponseWriter, r *http.Request, id i
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// KeepWorkInLibrary Tell the check a work belongs where it is; its files are not suggested for another library again. Administrator only.
+// ListKeptWorks The works the check was told are in the right library, newest decision first. Administrator only.
+// (GET /categories/{id}/check/keep)
+func (_ Unimplemented) ListKeptWorks(w http.ResponseWriter, r *http.Request, id int64, params ListKeptWorksParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// KeepWorkInLibrary Tell the check works are in the right library, so a move is never suggested for them again, or take that back. Administrator only.
 // (POST /categories/{id}/check/keep)
 func (_ Unimplemented) KeepWorkInLibrary(w http.ResponseWriter, r *http.Request, id int64) {
 	w.WriteHeader(http.StatusNotImplemented)
@@ -29233,6 +29262,61 @@ func (siw *ServerInterfaceWrapper) CheckLibrary(w http.ResponseWriter, r *http.R
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.CheckLibrary(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListKeptWorks operation middleware
+func (siw *ServerInterfaceWrapper) ListKeptWorks(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListKeptWorksParams
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListKeptWorks(w, r, id, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -48682,6 +48766,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/categories/{id}/check", wrapper.CheckLibrary)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/categories/{id}/check/keep", wrapper.ListKeptWorks)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/categories/{id}/check/keep", wrapper.KeepWorkInLibrary)

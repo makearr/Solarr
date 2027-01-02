@@ -9,6 +9,15 @@ import (
 	"context"
 )
 
+const forgetKeptWork = `-- name: ForgetKeptWork :exec
+DELETE FROM check_kept WHERE work_id = ?
+`
+
+func (q *Queries) ForgetKeptWork(ctx context.Context, workID int64) error {
+	_, err := q.db.ExecContext(ctx, forgetKeptWork, workID)
+	return err
+}
+
 const keepWork = `-- name: KeepWork :exec
 
 INSERT OR IGNORE INTO check_kept (work_id, kept_at) VALUES (?, ?)
@@ -42,6 +51,69 @@ func (q *Queries) ListKeptWorkIDs(ctx context.Context) ([]int64, error) {
 			return nil, err
 		}
 		items = append(items, work_id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listKeptWorksOfCategories = `-- name: ListKeptWorksOfCategories :many
+SELECT k.work_id, w.canonical_title, w.media_type, k.kept_at,
+       CAST((SELECT MIN(d.category_id) FROM desired_item d WHERE d.work_id = k.work_id
+             AND d.category_id IN (SELECT value FROM json_each(?1))) AS INTEGER) AS category_id
+FROM check_kept k
+JOIN work w ON w.id = k.work_id
+WHERE EXISTS (SELECT 1 FROM desired_item d WHERE d.work_id = k.work_id
+              AND d.category_id IN (SELECT value FROM json_each(?1)))
+  AND (k.kept_at < ?2 OR (k.kept_at = ?2 AND k.work_id < ?3))
+ORDER BY k.kept_at DESC, k.work_id DESC
+LIMIT ?4
+`
+
+type ListKeptWorksOfCategoriesParams struct {
+	CategoryIds any
+	BeforeAt    int64
+	BeforeID    int64
+	PageSize    int64
+}
+
+type ListKeptWorksOfCategoriesRow struct {
+	WorkID         int64
+	CanonicalTitle string
+	MediaType      string
+	KeptAt         int64
+	CategoryID     int64
+}
+
+// The decisions for works held or wanted in any of the categories, newest first.
+func (q *Queries) ListKeptWorksOfCategories(ctx context.Context, arg ListKeptWorksOfCategoriesParams) ([]ListKeptWorksOfCategoriesRow, error) {
+	rows, err := q.db.QueryContext(ctx, listKeptWorksOfCategories,
+		arg.CategoryIds,
+		arg.BeforeAt,
+		arg.BeforeID,
+		arg.PageSize,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListKeptWorksOfCategoriesRow{}
+	for rows.Next() {
+		var i ListKeptWorksOfCategoriesRow
+		if err := rows.Scan(
+			&i.WorkID,
+			&i.CanonicalTitle,
+			&i.MediaType,
+			&i.KeptAt,
+			&i.CategoryID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err

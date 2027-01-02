@@ -116,6 +116,9 @@ export const NAVIGATION: readonly NavGroup[] = [
       {
         key: "files", label: t("nav.files"), icon: FolderOpen, path: "/files", tier: "normal", administrator: true,
         tabs: [
+          // The same two pages as under Review, at addresses of their own so the tab row stays this one.
+          page(t("files.tab.duplicates"), "/files/duplicates", { ...advanced, ...admin }),
+          page(t("nav.wrongLibrary"), "/files/wrong-library", admin),
           page(t("sections.rename"), "/files/rename", { ...advanced, ...admin }),
           page(t("files.tab.tag-changes"), "/files/tag-changes", admin),
           page(t("nav.moves"), "/files/moves", { ...advanced, ...admin }),

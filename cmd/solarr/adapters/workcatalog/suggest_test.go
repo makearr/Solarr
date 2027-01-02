@@ -18,6 +18,7 @@ import (
 	"github.com/makearr/Solarr/internal/media/screen"
 	"github.com/makearr/Solarr/internal/media/tv"
 	"github.com/makearr/Solarr/internal/platform/clock"
+	"github.com/makearr/Solarr/internal/platform/paginate"
 )
 
 // A new work is suggested the library whose rule it matches most fully, a genre below the rule's matching, a library
@@ -158,11 +159,21 @@ func TestSuggester_ChecksALibrary(t *testing.T) {
 	}
 
 	suggester := workcatalog.Suggester{Registry: registry, Settings: cache, People: people, Works: works, Now: func() int64 { return 5 }}
-	if err := suggester.Keep(t.Context(), series.ID, check.Misplaced[0].WorkID); err != nil {
+	decided := check.Misplaced[0].WorkID
+	if err := suggester.Keep(t.Context(), []int64{decided}); err != nil {
 		t.Fatal(err)
 	}
 	if kept, err := suggester.Check(t.Context(), series.ID); err != nil || len(kept.Misplaced) != 0 {
 		t.Errorf("after Keep here: misplaced = %+v, %v; want none", kept.Misplaced, err)
+	}
+	if listed, err := suggester.Kept(t.Context(), series.ID, paginate.Cursor{}, 10); err != nil || len(listed) != 1 || listed[0].WorkID != decided || listed[0].KeptAt != 5 {
+		t.Errorf("decisions = %+v, %v", listed, err)
+	}
+	if err := suggester.Unkeep(t.Context(), []int64{decided}); err != nil {
+		t.Fatal(err)
+	}
+	if back, err := suggester.Check(t.Context(), series.ID); err != nil || len(back.Misplaced) != 1 {
+		t.Errorf("after taking it back: misplaced = %+v, %v; want it listed again", back.Misplaced, err)
 	}
 }
 

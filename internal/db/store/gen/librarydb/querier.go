@@ -659,6 +659,7 @@ type Querier interface {
 	ForgetColdFetches(ctx context.Context, desiredItemID int64) error
 	// A provider's fresh answer is about to be written: what it held before counts again only where the answer holds it.
 	ForgetDelivered(ctx context.Context, arg ForgetDeliveredParams) error
+	ForgetKeptWork(ctx context.Context, workID int64) error
 	ForgetObjectsInAcquisitions(ctx context.Context, objectIds any) error
 	ForgetPathsInAcquisitions(ctx context.Context, pathIds any) error
 	ForgetSeedingAcquisition(ctx context.Context, acquisitionID int64) error
@@ -1214,6 +1215,8 @@ type Querier interface {
 	ListJournalledTranscodeItems(ctx context.Context) ([]ListJournalledTranscodeItemsRow, error)
 	ListKeptTagCountsOfCategory(ctx context.Context, categoryID int64) ([]ListKeptTagCountsOfCategoryRow, error)
 	ListKeptWorkIDs(ctx context.Context) ([]int64, error)
+	// The decisions for works held or wanted in any of the categories, newest first.
+	ListKeptWorksOfCategories(ctx context.Context, arg ListKeptWorksOfCategoriesParams) ([]ListKeptWorksOfCategoriesRow, error)
 	// Works of a media type with a lead person, in id order, with the lead's name and one id of a provider (an ISBN) when held,
 	// for a pass that matches their titles against what other providers list.
 	ListLeadWorks(ctx context.Context, arg ListLeadWorksParams) ([]ListLeadWorksRow, error)

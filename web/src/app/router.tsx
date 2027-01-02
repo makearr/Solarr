@@ -295,6 +295,8 @@ const routes = [
   createRoute({ getParentRoute: () => rootRoute, path: "/files", beforeLoad: ({ search, params }) => leave("/files", search, params) }),
   createRoute({ getParentRoute: () => rootRoute, path: "/import", component: Import }),
   createRoute({ getParentRoute: () => rootRoute, path: "/files/rename", component: lazyRouteComponent(() => import("./RenameAll"), "RenameAll") }),
+  createRoute({ getParentRoute: () => rootRoute, path: "/files/duplicates", component: lazyRouteComponent(() => import("./ReviewPages"), "ReviewDuplicates") }),
+  createRoute({ getParentRoute: () => rootRoute, path: "/files/wrong-library", component: lazyRouteComponent(() => import("./ReviewPages"), "ReviewWrongLibrary") }),
   createRoute({ getParentRoute: () => rootRoute, path: "/files/tag-changes", component: lazyRouteComponent(() => import("./TagChanges"), "TagChanges") }),
   createRoute({ getParentRoute: () => rootRoute, path: "/files/moves", component: lazyRouteComponent(() => import("./Moves"), "MovesPage") }),
   createRoute({ getParentRoute: () => rootRoute, path: "/files/recycle-bin", component: lazyRouteComponent(() => import("./RecycleBin"), "RecycleBin") }),

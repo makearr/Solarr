@@ -6957,9 +6957,10 @@ export interface paths {
             };
             cookie?: never;
         };
-        get?: never;
+        /** The works the check was told are in the right library, newest decision first. Administrator only. */
+        get: operations["listKeptWorks"];
         put?: never;
-        /** Tell the check a work belongs where it is; its files are not suggested for another library again. Administrator only. */
+        /** Tell the check works are in the right library, so a move is never suggested for them again, or take that back. Administrator only. */
         post: operations["keepWorkInLibrary"];
         delete?: never;
         options?: never;
@@ -16120,6 +16121,16 @@ export interface components {
             failed?: boolean;
             misplaced: components["schemas"]["MisplacedWork"][];
             missing_kinds: components["schemas"]["MissingKind"][];
+        };
+        KeptWork: {
+            /** Format: int64 */
+            work_id: number;
+            /** Format: int64 */
+            category_id: number;
+            title: string;
+            media_type: string;
+            /** Format: date-time */
+            kept_at: string;
         };
         MisplacedWork: {
             /** Format: int64 */
@@ -32547,6 +32558,38 @@ export interface operations {
             404: components["responses"]["Problem"];
         };
     };
+    listKeptWorks: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["KeptWork"][];
+                        next_cursor?: string;
+                    };
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
     keepWorkInLibrary: {
         parameters: {
             query?: never;
@@ -32559,8 +32602,17 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    /** Format: int64 */
-                    work_id: number;
+                    /**
+                     * Format: int64
+                     * @description One work; work_ids names several.
+                     */
+                    work_id?: number;
+                    work_ids?: number[];
+                    /**
+                     * @description False takes the decision back.
+                     * @default true
+                     */
+                    keep?: boolean;
                 };
             };
         };
@@ -32572,6 +32624,7 @@ export interface operations {
                 };
                 content?: never;
             };
+            400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];
             403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];

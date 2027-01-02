@@ -10346,21 +10346,56 @@ paths:
         in: path
         required: true
         schema: { type: integer, format: int64 }
+    get:
+      operationId: listKeptWorks
+      tags: [library]
+      summary: The works the check was told are in the right library, newest decision first. Administrator only.
+      parameters:
+        - name: cursor
+          in: query
+          schema: { type: string }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 200, default: 100 }
+      responses:
+        "200":
+          description: One page.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/KeptWork" }
+                  next_cursor: { type: string }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
     post:
       operationId: keepWorkInLibrary
       tags: [library]
-      summary: Tell the check a work belongs where it is; its files are not suggested for another library again. Administrator only.
+      summary: >-
+        Tell the check works are in the right library, so a move is never suggested for them again, or take that back.
+        Administrator only.
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
-              required: [work_id]
               properties:
-                work_id: { type: integer, format: int64 }
+                work_id: { type: integer, format: int64, description: One work; work_ids names several. }
+                work_ids:
+                  type: array
+                  maxItems: 500
+                  items: { type: integer, format: int64 }
+                keep: { type: boolean, default: true, description: False takes the decision back. }
       responses:
         "204": { description: Recorded. }
+        "400": { $ref: "#/components/responses/Problem" }
         "401": { $ref: "#/components/responses/Problem" }
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
@@ -21130,6 +21165,15 @@ components:
           type: array
           items: { $ref: "#/components/schemas/MissingKind" }
 
+    KeptWork:
+      type: object
+      required: [work_id, category_id, title, media_type, kept_at]
+      properties:
+        work_id: { type: integer, format: int64 }
+        category_id: { type: integer, format: int64 }
+        title: { type: string }
+        media_type: { type: string }
+        kept_at: { type: string, format: date-time }
     MisplacedWork:
       type: object
       required: [work_id, title, media_type, from_category_id, suggestion]

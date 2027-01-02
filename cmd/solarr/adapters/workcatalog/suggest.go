@@ -564,7 +564,29 @@ func (s Suggester) typesOfOwnFiles(ctx context.Context, snapshot *settings.Snaps
 	return counts, nil
 }
 
-// Keep implements apiserver.LibrarySuggester: the work's files stay in their library, and Check says nothing more of them.
-func (s Suggester) Keep(ctx context.Context, _, workID int64) error {
-	return s.Works.KeepWorkInPlace(ctx, workID, settingsview.Instant(s.Now))
+// Keep implements apiserver.LibrarySuggester: the works' files stay in their library, and Check says nothing more of them.
+func (s Suggester) Keep(ctx context.Context, workIDs []int64) error {
+	return s.Works.KeepWorksInPlace(ctx, workIDs, settingsview.Instant(s.Now))
+}
+
+// Unkeep implements apiserver.LibrarySuggester.
+func (s Suggester) Unkeep(ctx context.Context, workIDs []int64) error {
+	return s.Works.ForgetKeptWorks(ctx, workIDs)
+}
+
+// Kept implements apiserver.LibrarySuggester.
+func (s Suggester) Kept(ctx context.Context, libraryID int64, after paginate.Cursor, limit int64) ([]apiserver.KeptWork, error) {
+	var categories []int64
+	for _, category := range s.Settings.Snapshot().LibraryCategories(libraryID) {
+		categories = append(categories, category.ID)
+	}
+	rows, err := s.Works.ListKeptWorks(ctx, categories, after, limit)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]apiserver.KeptWork, len(rows))
+	for i, row := range rows {
+		out[i] = apiserver.KeptWork{WorkID: row.WorkID, CategoryID: row.CategoryID, KeptAt: row.KeptAt, Title: row.Title, MediaType: row.MediaType}
+	}
+	return out, nil
 }

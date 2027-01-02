@@ -1348,6 +1348,7 @@ func New(config Config) (*Server, error) {
 			secured.Get("/discover/incomplete", server.routeListIncompleteDiscographies)
 			secured.Patch("/categories/{id}", wrapped.UpdateCategory)
 			secured.Post("/categories/{id}/types", wrapped.AddLibraryType)
+			secured.Get("/categories/{id}/check/keep", wrapped.ListKeptWorks)
 			secured.Post("/categories/{id}/check/keep", wrapped.KeepWorkInLibrary)
 			secured.Get("/categories/{id}/rules", wrapped.GetLibraryRules)
 			secured.Put("/categories/{id}/rules", wrapped.SetLibraryRules)
