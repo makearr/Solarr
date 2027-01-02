@@ -4,10 +4,12 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/makearr/Solarr/internal/db/store"
 	"github.com/makearr/Solarr/internal/db/store/gen/librarydb"
+	"github.com/makearr/Solarr/internal/identify/samework"
 )
 
 // seriesCreditChunk keeps each credit transaction under the bulk-write budget (ADR-3).
@@ -15,13 +17,26 @@ const seriesCreditChunk = 80
 
 // writeCredits resolves each credited person by provider id, creating who is new, and stores the credit on the work
 // or on the episode its PartRef names. A refresh adds and updates; a credit a provider dropped is left in place.
-func (s Series) writeCredits(ctx context.Context, at time.Time, workID int64, partIDs map[string]int64, credits []SeriesCreditWrite) error {
+// A folded record spells some people differently: one already credited in the role is not credited again.
+func (s Series) writeCredits(ctx context.Context, at time.Time, workID int64, partIDs map[string]int64, credits []SeriesCreditWrite, folded bool) error {
 	for start := 0; start < len(credits); start += seriesCreditChunk {
 		chunk := credits[start:min(start+seriesCreditChunk, len(credits))]
 		err := s.store.Write(ctx, store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
 			queries := librarydb.New(tx)
 			var credited []int64
+			var held []librarydb.ListWorkCreditsNamedRow
+			if folded {
+				var err error
+				if held, err = queries.ListWorkCreditsNamed(ctx, workID); err != nil {
+					return fmt.Errorf("credits held: %w", err)
+				}
+			}
 			for _, credit := range chunk {
+				if credit.PartRef == "" && slices.ContainsFunc(held, func(other librarydb.ListWorkCreditsNamedRow) bool {
+					return other.Role == credit.Role && samework.SamePerson(other.Name, credit.Name)
+				}) {
+					continue
+				}
 				partID := int64(0)
 				if credit.PartRef != "" {
 					id, found := partIDs[credit.PartRef]

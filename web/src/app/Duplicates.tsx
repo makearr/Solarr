@@ -318,7 +318,7 @@ export function DuplicatesBody({ categoryId, embedded = false }: { categoryId?: 
           {t("duplicates.introRest", { work: words.work ?? "", part: words.part ?? "" })}
         </p>
       </header>
-      {!embedded && administrator && library && <DuplicateWorks mediaType={library.media_type} words={words} />}
+      {!embedded && administrator && library && <DuplicateWorks mediaType={library.media_type} words={words} categoryId={library.id} />}
       {categoryId !== undefined && <IdenticalCopies categoryId={Number(categoryId)} />}
       {categoryId !== undefined && info?.video_files === true && <SimilarVideos scope={{ categoryId: Number(categoryId) }} />}
       {report.isLoading && <p className="text-sm text-ink-muted">{t("duplicates.looking")}</p>}

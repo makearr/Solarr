@@ -31,11 +31,21 @@ func (q *Queries) AddWorkTitleKey(ctx context.Context, arg AddWorkTitleKeyParams
 }
 
 const countMergeSuggestions = `-- name: CountMergeSuggestions :one
-SELECT CAST(COUNT(*) AS INTEGER) FROM work_merge_suggestion s JOIN work w ON w.id = s.work_id WHERE w.media_type = ?
+SELECT CAST(COUNT(*) AS INTEGER) FROM work_merge_suggestion s JOIN work a ON a.id = s.work_id
+WHERE a.media_type = ?1 AND s.kind <> 'version'
+  AND (CAST(?2 AS INTEGER) = 0 OR EXISTS (SELECT 1 FROM desired_item d
+       WHERE d.category_id = ?2 AND d.work_id IN (s.work_id, s.into_work_id)))
+  AND (CAST(?3 AS TEXT) = '' OR s.kind = ?3 OR instr(',' || s.reason || ',', ',' || ?3 || ',') > 0)
 `
 
-func (q *Queries) CountMergeSuggestions(ctx context.Context, mediaType string) (int64, error) {
-	row := q.db.QueryRowContext(ctx, countMergeSuggestions, mediaType)
+type CountMergeSuggestionsParams struct {
+	MediaType  string
+	CategoryID int64
+	Reason     string
+}
+
+func (q *Queries) CountMergeSuggestions(ctx context.Context, arg CountMergeSuggestionsParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countMergeSuggestions, arg.MediaType, arg.CategoryID, arg.Reason)
 	var column_1 int64
 	err := row.Scan(&column_1)
 	return column_1, err
@@ -117,7 +127,7 @@ func (q *Queries) IsWorkMergeRefused(ctx context.Context, arg IsWorkMergeRefused
 }
 
 const listMergeSuggestions = `-- name: ListMergeSuggestions :many
-SELECT s.work_id, s.into_work_id, s.kind, s.reason,
+SELECT s.work_id, s.into_work_id, s.kind, s.reason, s.score,
        a.canonical_title AS title, CAST(COALESCE(a.year, 0) AS INTEGER) AS year,
        b.canonical_title AS into_title, CAST(COALESCE(b.year, 0) AS INTEGER) AS into_year,
        CAST(COALESCE(pa.name, '') AS TEXT) AS lead_name, CAST(COALESCE(pb.name, '') AS TEXT) AS into_lead_name,
@@ -128,15 +138,22 @@ JOIN work a ON a.id = s.work_id
 JOIN work b ON b.id = s.into_work_id
 LEFT JOIN person pa ON pa.id = a.lead_person_id
 LEFT JOIN person pb ON pb.id = b.lead_person_id
-WHERE a.media_type = ?1 AND s.work_id > ?2
-ORDER BY s.work_id
-LIMIT ?3
+WHERE a.media_type = ?1 AND s.kind <> 'version'
+  AND (CAST(?2 AS INTEGER) = 0 OR EXISTS (SELECT 1 FROM desired_item d
+       WHERE d.category_id = ?2 AND d.work_id IN (s.work_id, s.into_work_id)))
+  AND (CAST(?3 AS TEXT) = '' OR s.kind = ?3 OR instr(',' || s.reason || ',', ',' || ?3 || ',') > 0)
+  AND (s.score < ?4 OR (s.score = ?4 AND s.work_id > ?5))
+ORDER BY s.score DESC, s.work_id
+LIMIT ?6
 `
 
 type ListMergeSuggestionsParams struct {
-	MediaType string
-	AfterID   int64
-	PageSize  int64
+	MediaType  string
+	CategoryID int64
+	Reason     string
+	AfterScore int64
+	AfterID    int64
+	PageSize   int64
 }
 
 type ListMergeSuggestionsRow struct {
@@ -144,6 +161,7 @@ type ListMergeSuggestionsRow struct {
 	IntoWorkID   int64
 	Kind         string
 	Reason       string
+	Score        int64
 	Title        string
 	Year         int64
 	IntoTitle    string
@@ -155,7 +173,14 @@ type ListMergeSuggestionsRow struct {
 }
 
 func (q *Queries) ListMergeSuggestions(ctx context.Context, arg ListMergeSuggestionsParams) ([]ListMergeSuggestionsRow, error) {
-	rows, err := q.db.QueryContext(ctx, listMergeSuggestions, arg.MediaType, arg.AfterID, arg.PageSize)
+	rows, err := q.db.QueryContext(ctx, listMergeSuggestions,
+		arg.MediaType,
+		arg.CategoryID,
+		arg.Reason,
+		arg.AfterScore,
+		arg.AfterID,
+		arg.PageSize,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -168,6 +193,7 @@ func (q *Queries) ListMergeSuggestions(ctx context.Context, arg ListMergeSuggest
 			&i.IntoWorkID,
 			&i.Kind,
 			&i.Reason,
+			&i.Score,
 			&i.Title,
 			&i.Year,
 			&i.IntoTitle,
@@ -177,6 +203,43 @@ func (q *Queries) ListMergeSuggestions(ctx context.Context, arg ListMergeSuggest
 			&i.Files,
 			&i.IntoFiles,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listWorkDuplicateCastAliases = `-- name: ListWorkDuplicateCastAliases :many
+SELECT DISTINCT c.work_id, c.person_id, a.alias
+FROM credit c JOIN person_alias a ON a.person_id = c.person_id
+WHERE c.work_id IN (SELECT value FROM json_each(?1))
+  AND c.role IN ('actor', 'performer', 'guest_star', 'voice', 'director', 'narrator', 'artist', 'author', 'writer')
+ORDER BY c.work_id, c.person_id, a.alias
+`
+
+type ListWorkDuplicateCastAliasesRow struct {
+	WorkID   int64
+	PersonID int64
+	Alias    string
+}
+
+func (q *Queries) ListWorkDuplicateCastAliases(ctx context.Context, ids any) ([]ListWorkDuplicateCastAliasesRow, error) {
+	rows, err := q.db.QueryContext(ctx, listWorkDuplicateCastAliases, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListWorkDuplicateCastAliasesRow{}
+	for rows.Next() {
+		var i ListWorkDuplicateCastAliasesRow
+		if err := rows.Scan(&i.WorkID, &i.PersonID, &i.Alias); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -563,9 +626,10 @@ func (q *Queries) RefuseWorkMerge(ctx context.Context, arg RefuseWorkMergeParams
 }
 
 const setComparedMergeSuggestion = `-- name: SetComparedMergeSuggestion :exec
-INSERT INTO work_merge_suggestion (work_id, into_work_id, found_at, kind, reason) VALUES (?, ?, ?, ?, ?)
+INSERT INTO work_merge_suggestion (work_id, into_work_id, found_at, kind, reason, score) VALUES (?, ?, ?, ?, ?, ?)
 ON CONFLICT (work_id) DO UPDATE SET into_work_id = excluded.into_work_id, found_at = excluded.found_at,
-  kind = excluded.kind, reason = excluded.reason
+  kind = excluded.kind, reason = excluded.reason, score = excluded.score
+WHERE excluded.score >= work_merge_suggestion.score
 `
 
 type SetComparedMergeSuggestionParams struct {
@@ -574,6 +638,7 @@ type SetComparedMergeSuggestionParams struct {
 	FoundAt    int64
 	Kind       string
 	Reason     string
+	Score      int64
 }
 
 func (q *Queries) SetComparedMergeSuggestion(ctx context.Context, arg SetComparedMergeSuggestionParams) error {
@@ -583,6 +648,7 @@ func (q *Queries) SetComparedMergeSuggestion(ctx context.Context, arg SetCompare
 		arg.FoundAt,
 		arg.Kind,
 		arg.Reason,
+		arg.Score,
 	)
 	return err
 }

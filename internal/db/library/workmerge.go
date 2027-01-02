@@ -156,6 +156,9 @@ func (i Identity) mergeWorkIn(ctx context.Context, tx *sql.Tx, dropID, keepID in
 		if err := carryRefusals(ctx, queries, dropID, keepID, i.store.Now().Unix()); err != nil {
 			return fmt.Errorf("refusals: %w", err)
 		}
+		if err := mergeFacts(ctx, queries, dropID, keepID); err != nil {
+			return fmt.Errorf("facts: %w", err)
+		}
 		// The kept work has more to be compared by.
 		if err := queries.ForgetWorkDuplicateCheck(ctx, keepID); err != nil {
 			return fmt.Errorf("duplicate check: %w", err)

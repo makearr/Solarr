@@ -11,6 +11,7 @@ import (
 
 	"github.com/makearr/Solarr/internal/db/store"
 	"github.com/makearr/Solarr/internal/db/store/gen/librarydb"
+	"github.com/makearr/Solarr/internal/identify/samework"
 )
 
 // ErrUnmergeRefused is an unmerge of a merge that is not in the log, was already undone, or whose kept work is gone.
@@ -25,7 +26,9 @@ type snapshotTable struct {
 }
 
 type workSnapshot struct {
-	Work   map[string]any
+	Work map[string]any
+	// Keep is the kept work's row before the merge filled it; nil in a log written before it was recorded.
+	Keep   map[string]any
 	Tables []snapshotTable
 	// KeepHad are the rows the kept work already owned in each table where work_id is part of the key, as encoded keys:
 	// a moved row cannot be told from one of these afterwards.
@@ -121,6 +124,9 @@ func (i Identity) UnmergeWork(ctx context.Context, logID int64) (int64, error) {
 		if err := returnItemFiles(ctx, tx, dropID, keepID, snapshot.KeepFiles); err != nil {
 			return fmt.Errorf("kept items: %w", err)
 		}
+		if err := returnFacts(ctx, tx, snapshot, dropID, keepID); err != nil {
+			return fmt.Errorf("kept facts: %w", err)
+		}
 		for _, workID := range []int64{dropID, keepID} {
 			if err := recomputeWorkItemsTx(ctx, librarydb.New(tx), workID, i.store.Now()); err != nil {
 				return fmt.Errorf("recount work %d: %w", workID, err)
@@ -137,6 +143,79 @@ func (i Identity) UnmergeWork(ctx context.Context, logID int64) (int64, error) {
 		return 0, fmt.Errorf("library: unmerge %d: %w", logID, err)
 	}
 	return restored, nil
+}
+
+// mergedColumns are the kept work's columns a merge may fill from the dropped one.
+var mergedColumns = []string{"canonical_title", "sort_title", "year", "runtime_ms", "original_language", "lead_person_id", "description"}
+
+// returnFacts gives the kept work back its own columns where they still hold the dropped record's, and takes off the
+// hearts, tags and re-spelled credits the merge added.
+func returnFacts(ctx context.Context, tx *sql.Tx, snapshot workSnapshot, dropID, keepID int64) error {
+	if snapshot.Keep == nil {
+		return nil
+	}
+	current, err := readRows(ctx, tx, "work", "id", keepID)
+	if err != nil || len(current) != 1 {
+		return errors.Join(sql.ErrNoRows, err)
+	}
+	for _, column := range mergedColumns {
+		now, before := current[0][column], snapshot.Keep[column]
+		if now == before || now != snapshot.Work[column] {
+			continue
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE work SET `+column+` = ? WHERE id = ?`, before, keepID); err != nil {
+			return err
+		}
+	}
+	for _, table := range snapshot.Tables {
+		if table.Table != "tag_assignment" && table.Table != "favorite" {
+			continue
+		}
+		for _, row := range table.Rows {
+			if slices.Contains(snapshot.KeepHad[table.Table], keyOf(table, row, "subject_id")) {
+				continue
+			}
+			conditions, values := []string{"subject_id = ?"}, []any{keepID}
+			for _, key := range table.Key {
+				if key != "subject_id" {
+					conditions, values = append(conditions, key+" = ?"), append(values, row[key])
+				}
+			}
+			if _, err := tx.ExecContext(ctx, `DELETE FROM `+table.Table+` WHERE `+strings.Join(conditions, " AND "), values...); err != nil {
+				return err
+			}
+		}
+	}
+	queries := librarydb.New(tx)
+	dropped, err := queries.ListWorkCreditsNamed(ctx, dropID)
+	if err != nil {
+		return err
+	}
+	kept, err := queries.ListWorkCreditsNamed(ctx, keepID)
+	if err != nil {
+		return err
+	}
+	i := slices.IndexFunc(snapshot.Tables, func(table snapshotTable) bool { return table.Table == "credit" })
+	if i < 0 {
+		return nil
+	}
+	credits := snapshot.Tables[i]
+	for _, credit := range kept {
+		row := map[string]any{"person_id": credit.PersonID, "work_id": keepID, "edition_id": int64(0), "part_id": int64(0), "role": credit.Role, "character": credit.Character}
+		added := !slices.Contains(snapshot.KeepHad["credit"], keyOf(credits, row, "work_id")) &&
+			slices.ContainsFunc(dropped, func(other librarydb.ListWorkCreditsNamedRow) bool {
+				return other.PersonID != credit.PersonID && other.Role == credit.Role && samework.SamePerson(other.Name, credit.Name)
+			})
+		if !added {
+			continue
+		}
+		if err := queries.DeleteWorkCredit(ctx, librarydb.DeleteWorkCreditParams{
+			PersonID: credit.PersonID, WorkID: keepID, Role: credit.Role, Character: credit.Character,
+		}); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // dropDangling takes back the restored rows that name something deleted since the merge (a file, a tag): one of them
@@ -289,6 +368,11 @@ func snapshotWork(ctx context.Context, tx *sql.Tx, workID, keepID int64) (workSn
 		return snapshot, "", errors.Join(sql.ErrNoRows, err)
 	}
 	snapshot.Work = row[0]
+	kept, err := readRows(ctx, tx, "work", "id", keepID)
+	if err != nil || len(kept) != 1 {
+		return snapshot, "", errors.Join(sql.ErrNoRows, err)
+	}
+	snapshot.Keep = kept[0]
 	title, _ := row[0]["canonical_title"].(string)
 	tables, err := workTables(ctx, tx)
 	if err != nil {
@@ -319,6 +403,16 @@ func snapshotWork(ctx context.Context, tx *sql.Tx, workID, keepID int64) (workSn
 	}
 	if err := addSubjectRows(ctx, tx, &snapshot, workID); err != nil {
 		return snapshot, "", err
+	}
+	// The kept work's own hearts and tags are among KeepHad: the merge copies the dropped work's beside them.
+	var held workSnapshot
+	if err := addSubjectRows(ctx, tx, &held, keepID); err != nil {
+		return snapshot, "", err
+	}
+	for _, table := range held.Tables {
+		for _, row := range table.Rows {
+			snapshot.KeepHad[table.Table] = append(snapshot.KeepHad[table.Table], keyOf(table, row, "subject_id"))
+		}
 	}
 	if snapshot.KeepFiles, err = itemFilesOf(ctx, tx, keepID); err != nil {
 		return snapshot, "", err

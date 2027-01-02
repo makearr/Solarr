@@ -38,15 +38,31 @@ const (
 	OtherForm     Reason = "other_form"
 	Disambiguated Reason = "disambiguated"
 	MakerName     Reason = "maker_name"
-	Unsupported   Reason = "unsupported"
+	SameYear      Reason = "same_year"
 	CastAsTitle   Reason = "cast_as_title"
 	Compilation   Reason = "compilation"
+)
+
+// Rule names which agreement made two works one, for the record of a measurement.
+type Rule string
+
+// The rules two works are called the same by.
+const (
+	// AllAgrees is a shared fact with nothing speaking against it.
+	AllAgrees Rule = "all_agrees"
+	// SharedCasts is one title and most of one cast: shops differ in dates, studios, tags and descriptions.
+	SharedCasts Rule = "shared_cast"
+	// NumberedTitle is SharedCasts for a numbered part stated with years apart.
+	NumberedTitle Rule = "numbered_title"
+	// MakerTitle is SharedCasts for a title one record opens with its maker's name.
+	MakerTitle Rule = "maker_name"
 )
 
 // Verdict is a judged pair.
 type Verdict struct {
 	Level   Level
 	Reasons []Reason
+	Rule    Rule
 }
 
 // Policy is which facts of a media type tell works apart or bring them together; the zero value never calls two the same.
@@ -55,6 +71,10 @@ type Policy struct {
 	MakerIsIdentity bool
 	// CastTellsApart says two casts with nobody in common are two works.
 	CastTellsApart bool
+	// ReleasesRepeatTitles says one artist reuses a title across releases: another form or year is no lead at all.
+	ReleasesRepeatTitles bool
+	// SharedCast makes two works of one title and most of one cast one work, whatever else the records state differently.
+	SharedCast bool
 	// CastContained leaves two casts unsure unless one holds all of the other; CastEqual unless they are the same.
 	CastContained, CastEqual bool
 	// CastAsTitleUnsure leaves a title made of nothing but its people's names unsure: one person has many such works.
@@ -84,6 +104,8 @@ type Facts struct {
 	MakerNames []string
 	Cast, Orgs []int64
 	CastNames  []string
+	// CastKeys are the folded names each of Cast is known by, in the order of PersonKey.
+	CastKeys [][]string
 	// Kind is the work's form (album, single, live ...); two forms are two works.
 	Kind           string
 	Disambiguation string
@@ -101,9 +123,16 @@ var (
 	mixEnding = regexp.MustCompile(`(?i)\s*[(\[][^()\[\]]*\bmix\b[^()\[\]]*[)\]]\s*$`)
 	// compilation is a title every artist's label reuses for another selection.
 	compilation = regexp.MustCompile(`\b(?:best of|greatest hits|very best|essential|anthology|collection)\b`)
+	// numbered is a title ending in the number of a part.
+	numbered = regexp.MustCompile(` [0-9]+$`)
 	// firstPart is the "1" a first part may carry or leave out.
 	firstPart = regexp.MustCompile(` 1$`)
 )
+
+// PersonKey folds a name so that two spellings of it are equal; "" for one that is nothing.
+func PersonKey(name string) string {
+	return strings.ReplaceAll(titlekey.Fold(name, titlekey.Words), " ", "")
+}
 
 // Keys are what a title is compared by: strong for titles that are one name, weak also without a leading maker's name,
 // and base without the words naming a version. Weak and base are "" when they add nothing.
@@ -159,17 +188,26 @@ func Judge(policy Policy, a, b Facts, group int) Verdict {
 	if known && yearsApart > 5 || yearsApart != 0 && selfTitled(a, aStrong) {
 		return Verdict{}
 	}
-	shared := overlaps(a.Cast, b.Cast)
+	ofA, ofB := matched(a, b), matched(b, a)
+	shared := ofA > 0
 	if policy.CastTellsApart && len(a.Cast) > 0 && len(b.Cast) > 0 && !shared {
 		return Verdict{}
 	}
+	if policy.ReleasesRepeatTitles && !version && (a.Kind != b.Kind || a.Year > 0 && b.Year > 0 && a.Year != b.Year ||
+		yearsApart == 0 && (a.Year == 0 || b.Year == 0) && (compilation.MatchString(aStrong) || selfTitled(a, aStrong))) {
+		return Verdict{}
+	}
 	var against, support []Reason
-	if !known || yearsApart != 0 {
+	// A catalogue's release without a year, beside another without one, states nothing different.
+	bothUndated := policy.ReleasesRepeatTitles && a.Year == 0 && b.Year == 0
+	if !known && !bothUndated || known && yearsApart != 0 {
 		against = append(against, OtherYear)
 	}
 	runtimes := a.RuntimeMs > 0 && b.RuntimeMs > 0
 	close3 := runtimes && within(a.RuntimeMs, b.RuntimeMs, 3)
-	sameCast := len(a.Cast) > 0 && contains(a.Cast, b.Cast) && contains(b.Cast, a.Cast)
+	sameCast := len(a.Cast) > 0 && ofA == len(a.Cast) && ofB == len(b.Cast)
+	// One cast holds the other where every person of it is found in the other's.
+	contained := ofA == len(a.Cast) || ofB == len(b.Cast)
 	if policy.DaysApart > 0 && apart(a.Date, b.Date, policy.DaysApart) && !close3 && (!sameCast || runtimes) {
 		against = append(against, OtherDate)
 	}
@@ -177,8 +215,7 @@ func Judge(policy Policy, a, b Facts, group int) Verdict {
 	if runtimes && !within(a.RuntimeMs, b.RuntimeMs, 10) {
 		against = append(against, OtherRuntime)
 	}
-	if len(a.Cast) > 0 && len(b.Cast) > 0 &&
-		(policy.CastContained && !contains(a.Cast, b.Cast) && !contains(b.Cast, a.Cast) || policy.CastEqual && !sameCast) {
+	if len(a.Cast) > 0 && len(b.Cast) > 0 && (policy.CastContained && !contained || policy.CastEqual && !sameCast) {
 		against = append(against, OtherCast)
 	}
 	if policy.OrgsTellUnsure && len(a.Orgs) > 0 && len(b.Orgs) > 0 && !overlaps(a.Orgs, b.Orgs) {
@@ -221,12 +258,101 @@ func Judge(policy Policy, a, b Facts, group int) Verdict {
 	// A title many works share is no lead worth a person's time.
 	case group > generic:
 		return Verdict{}
-	case len(support) == 0:
-		return Verdict{Level: Weak, Reasons: append(against, Unsupported)}
-	case len(against) > 0:
-		return Verdict{Level: Weak, Reasons: against}
+	case len(support) > 0 && len(against) == 0:
+		return Verdict{Level: Same, Reasons: support, Rule: AllAgrees}
 	}
-	return Verdict{Level: Same, Reasons: support}
+	// Two titles that each lose a different maker's name are two makers' works of one series.
+	sameName := exact || aWeak == bStrong || bWeak == aStrong
+	if rule := sharedCast(policy, a, b, aStrong, weakly); sameName && rule != "" {
+		return Verdict{Level: Same, Reasons: support, Rule: rule}
+	}
+	// A suggestion is worth a person's time only with something beside the title, and nothing that plainly speaks of two.
+	sameYear := known && yearsApart == 0
+	facts := shared || org || close3 || !policy.ReleasesRepeatTitles && policy.MakerIsIdentity && a.Maker != 0 && a.Maker == b.Maker ||
+		policy.ReleasesRepeatTitles && a.Maker != 0 && a.Maker == b.Maker || sameYear && specific(aStrong, group)
+	// Far longer or shorter is a scene beside its film; years apart need the length or a second shared person.
+	apartly := slices.Contains(against, OtherRuntime) && (!shared || !within(a.RuntimeMs, b.RuntimeMs, 25)) ||
+		known && yearsApart > 1 && !close3 && ofA < 2 && !policy.MakerIsIdentity ||
+		slices.Contains(against, CastAsTitle) && (slices.Contains(against, OtherRuntime) || slices.Contains(against, OtherDate))
+	if !facts || apartly {
+		return Verdict{}
+	}
+	var leads []Reason
+	if shared {
+		leads = append(leads, SameCast)
+	}
+	if org {
+		leads = append(leads, SameOrg)
+	}
+	if close3 {
+		leads = append(leads, SameRuntime)
+	}
+	if policy.MakerIsIdentity && a.Maker != 0 && a.Maker == b.Maker {
+		leads = append(leads, SameMaker)
+	}
+	if sameYear {
+		leads = append(leads, SameYear)
+	}
+	return Verdict{Level: Weak, Reasons: append(leads, against...)}
+}
+
+// sharedCast answers the rule by which the casts of two works of one title make them one, "" for none.
+func sharedCast(policy Policy, a, b Facts, key string, weakly bool) Rule {
+	if !policy.SharedCast {
+		return ""
+	}
+	fewer, more, ofFewer := len(a.Cast), len(b.Cast), matched(a, b)
+	if more < fewer {
+		fewer, more, ofFewer = more, fewer, matched(b, a)
+	}
+	runtimes := a.RuntimeMs > 0 && b.RuntimeMs > 0
+	switch {
+	case ofFewer < 2 || 2*ofFewer < fewer:
+		return ""
+	// Far longer or shorter is a scene beside its film.
+	case runtimes && !within(a.RuntimeMs, b.RuntimeMs, 10):
+		return ""
+	// Without both lengths a scene's few people must not pass for most of a film's.
+	case !runtimes && 2*ofFewer < more:
+		return ""
+	// A title of nothing but its people's names is one of many of theirs.
+	case (onlyNames(key, a.CastNames) || onlyNames(key, b.CastNames)) && (!runtimes || !within(a.RuntimeMs, b.RuntimeMs, 3)) && (a.Date == "" || a.Date != b.Date):
+		return ""
+	}
+	years := a.Year - b.Year
+	switch {
+	case a.Year == 0 || b.Year == 0 || years == 0:
+		if weakly {
+			return MakerTitle
+		}
+		return SharedCasts
+	// Shops date a numbered part years apart; another work of the title would carry another number.
+	case !weakly && numbered.MatchString(key):
+		return NumberedTitle
+	}
+	return ""
+}
+
+// specific says a title is long and rare enough that it and the year alone are a lead.
+func specific(key string, group int) bool {
+	return len(key) >= 12 && len(strings.Fields(key)) >= 3 && group <= 3
+}
+
+// Strength orders suggestions: what agrees counts up, what stands against it down.
+func Strength(reasons []Reason) (score int) {
+	for _, reason := range reasons {
+		switch reason {
+		case SameCast, SameRuntime:
+			score += 3
+		case SameOrg, SameMaker, SameYear:
+			score += 2
+		case OtherRuntime:
+			score -= 3
+		default:
+			score--
+		}
+	}
+	return score
 }
 
 // onlyNames says a title is its people's names, their first names and the words joining them.
@@ -250,8 +376,53 @@ func nobody(name string) bool {
 	return false
 }
 
-func contains(all, some []int64) bool {
-	return !slices.ContainsFunc(some, func(id int64) bool { return !slices.Contains(all, id) })
+// matched counts a's people found in b's cast, by person or by a name either is known by.
+func matched(a, b Facts) (n int) {
+	for at, id := range a.Cast {
+		switch {
+		case slices.Contains(b.Cast, id):
+			n++
+		case at < len(a.CastKeys) && slices.ContainsFunc(b.CastKeys, func(keys []string) bool { return sharesKey(a.CastKeys[at], keys) }):
+			n++
+		case at < len(a.CastNames) && slices.ContainsFunc(b.CastNames, func(name string) bool { return SamePerson(a.CastNames[at], name) }):
+			n++
+		}
+	}
+	return n
+}
+
+// SamePerson says two names are one person's: equal once folded, or a first name of five letters or more one letter
+// apart before the same surname. It is only asked about the people of works already sharing a title.
+func SamePerson(a, b string) bool {
+	left, right := strings.Fields(titlekey.Fold(a, titlekey.Words)), strings.Fields(titlekey.Fold(b, titlekey.Words))
+	if strings.Join(left, "") == strings.Join(right, "") {
+		return len(left) > 0
+	}
+	if len(left) < 2 || len(left) != len(right) || !slices.Equal(left[1:], right[1:]) {
+		return false
+	}
+	return oneLetterApart([]rune(left[0]), []rune(right[0]))
+}
+
+func oneLetterApart(a, b []rune) bool {
+	if len(a) > len(b) {
+		a, b = b, a
+	}
+	if len(a) < 5 || len(b)-len(a) > 1 {
+		return false
+	}
+	at := 0
+	for at < len(a) && a[at] == b[at] {
+		at++
+	}
+	if len(a) == len(b) {
+		return at < len(a) && slices.Equal(a[at+1:], b[at+1:])
+	}
+	return slices.Equal(a[at:], b[at+1:])
+}
+
+func sharesKey(a, b []string) bool {
+	return slices.ContainsFunc(a, func(key string) bool { return slices.Contains(b, key) })
 }
 
 func selfTitled(a Facts, key string) bool {

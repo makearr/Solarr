@@ -238,6 +238,8 @@ CREATE INDEX work_duplicate_check_unjudged ON work_duplicate_check(work_id) WHER
 ALTER TABLE work_merge_suggestion ADD COLUMN kind TEXT NOT NULL DEFAULT 'weak';
 -- The facts a pair found by comparing rests on, comma-separated codes; '' for a suggestion made another way.
 ALTER TABLE work_merge_suggestion ADD COLUMN reason TEXT NOT NULL DEFAULT '';
+-- How strong the pair is; the list is read strongest first.
+ALTER TABLE work_merge_suggestion ADD COLUMN score INTEGER NOT NULL DEFAULT 0;
 
 -- Pairs a person said are two works; no foreign key, an unmerged work comes back under its id.
 CREATE TABLE work_merge_refused (

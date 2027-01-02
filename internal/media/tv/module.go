@@ -257,7 +257,7 @@ func (Module) PlacementKey(subject media.PlacementSubject) string { return Place
 
 // DuplicatePolicy implements media.Deduplicating: a series is the same one by its year and its cast or network.
 func (Module) DuplicatePolicy() samework.Policy {
-	return samework.Policy{CastTellsApart: true, CastContained: true, CastSupports: true, OrgSupports: true, RuntimeSupports: true}
+	return samework.Policy{CastTellsApart: true, SharedCast: true, CastContained: true, CastSupports: true, OrgSupports: true, RuntimeSupports: true}
 }
 
 func (Module) Descriptor() media.Descriptor {

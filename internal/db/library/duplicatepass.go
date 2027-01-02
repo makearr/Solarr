@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"math"
 	"slices"
 	"strings"
 
@@ -31,7 +32,18 @@ type ComparedMerge struct {
 	LeadName, IntoLeadName string
 	Year, IntoYear         int64
 	Files, IntoFiles       int64
+	Score                  int64
 }
+
+// SuggestionFilter narrows the suggested merges to one media type and, when set, one library and one reason.
+type SuggestionFilter struct {
+	MediaType  string
+	CategoryID int64
+	Reason     string
+}
+
+// SuggestionCursor is the last suggestion of a page; the zero value starts at the strongest.
+type SuggestionCursor struct{ Score, WorkID int64 }
 
 // WorksToIndex lists works of the media types whose names are missing or old.
 func (i Identity) WorksToIndex(ctx context.Context, mediaTypes []string, limit int) ([]int64, error) {
@@ -151,6 +163,7 @@ func (i Identity) SetJudged(ctx context.Context, workID int64, suggested []Doubl
 			}
 			if err := queries.SetComparedMergeSuggestion(ctx, librarydb.SetComparedMergeSuggestionParams{
 				WorkID: candidate.WorkID, IntoWorkID: candidate.IntoWorkID, FoundAt: now, Kind: kind, Reason: strings.Join(reasons, ","),
+				Score: int64(samework.Strength(candidate.Reasons)),
 			}); err != nil {
 				return err
 			}
@@ -221,14 +234,22 @@ func refuseMerge(ctx context.Context, queries *librarydb.Queries, first, second,
 	return queries.DeleteMergeSuggestionBetween(ctx, librarydb.DeleteMergeSuggestionBetweenParams{FirstID: first, SecondID: second})
 }
 
-// MergeSuggestions pages the suggested merges of a media type, after the given work id, and counts them all.
-func (i Identity) MergeSuggestions(ctx context.Context, mediaType string, afterID int64, limit int) ([]ComparedMerge, int64, error) {
+// MergeSuggestions pages the suggested merges the filter admits, strongest first, and counts them all.
+func (i Identity) MergeSuggestions(ctx context.Context, filter SuggestionFilter, after SuggestionCursor, limit int) ([]ComparedMerge, int64, error) {
 	queries := librarydb.New(i.store.Read())
-	rows, err := queries.ListMergeSuggestions(ctx, librarydb.ListMergeSuggestionsParams{MediaType: mediaType, AfterID: afterID, PageSize: int64(limit)})
+	if after == (SuggestionCursor{}) {
+		after.Score = math.MaxInt32
+	}
+	rows, err := queries.ListMergeSuggestions(ctx, librarydb.ListMergeSuggestionsParams{
+		MediaType: filter.MediaType, CategoryID: filter.CategoryID, Reason: filter.Reason,
+		AfterScore: after.Score, AfterID: after.WorkID, PageSize: int64(limit),
+	})
 	if err != nil {
 		return nil, 0, fmt.Errorf("library: merge suggestions: %w", err)
 	}
-	total, err := queries.CountMergeSuggestions(ctx, mediaType)
+	total, err := queries.CountMergeSuggestions(ctx, librarydb.CountMergeSuggestionsParams{
+		MediaType: filter.MediaType, CategoryID: filter.CategoryID, Reason: filter.Reason,
+	})
 	if err != nil {
 		return nil, 0, fmt.Errorf("library: count merge suggestions: %w", err)
 	}
@@ -237,7 +258,7 @@ func (i Identity) MergeSuggestions(ctx context.Context, mediaType string, afterI
 		out[index] = ComparedMerge{
 			DoubledWork: DoubledWork{WorkID: row.WorkID, IntoWorkID: row.IntoWorkID, Version: row.Kind == "version"},
 			Title:       row.Title, IntoTitle: row.IntoTitle, LeadName: row.LeadName, IntoLeadName: row.IntoLeadName,
-			Year: row.Year, IntoYear: row.IntoYear, Files: row.Files, IntoFiles: row.IntoFiles,
+			Year: row.Year, IntoYear: row.IntoYear, Files: row.Files, IntoFiles: row.IntoFiles, Score: row.Score,
 		}
 		for _, reason := range strings.Split(row.Reason, ",") {
 			if reason != "" {

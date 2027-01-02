@@ -162,3 +162,49 @@ FROM work w JOIN person p ON p.id = w.lead_person_id
 WHERE w.media_type = sqlc.arg(media_type) AND w.id > sqlc.arg(after_id)
 ORDER BY w.id
 LIMIT sqlc.arg(page_size);
+
+-- What both records know stays with the kept work: kinds of classification are united, a second "primary" is not one.
+-- name: MergeWorkClassifications :exec
+INSERT OR IGNORE INTO work_classification (work_id, kind, value, source)
+SELECT sqlc.arg(keep_id), c.kind, c.value, c.source FROM work_classification c
+WHERE c.work_id = sqlc.arg(drop_id) AND c.kind <> sqlc.arg(state_kind)
+  AND (c.kind <> 'primary' OR NOT EXISTS (SELECT 1 FROM work_classification k WHERE k.work_id = sqlc.arg(keep_id) AND k.kind = 'primary'));
+
+-- A role the kept work already fills keeps its own organisation: a studio is one field, not a list.
+-- name: MergeWorkOrganisations :exec
+INSERT OR IGNORE INTO work_organisation (work_id, organisation_id, role)
+SELECT sqlc.arg(keep_id), o.organisation_id, o.role FROM work_organisation o
+WHERE o.work_id = sqlc.arg(drop_id)
+  AND NOT EXISTS (SELECT 1 FROM work_organisation k WHERE k.work_id = sqlc.arg(keep_id) AND k.role = o.role);
+
+-- An empty field is filled from the dropped work; a hand-set value fills over any source's but never over a hand-set one.
+-- name: MergeWorkFields :exec
+INSERT OR IGNORE INTO work_field (work_id, field, provider, value, fetched_at, place, delivered)
+SELECT sqlc.arg(keep_id), f.field, f.provider, f.value, f.fetched_at, f.place, f.delivered FROM work_field f
+WHERE f.work_id = sqlc.arg(drop_id)
+  AND NOT EXISTS (SELECT 1 FROM work_field k WHERE k.work_id = sqlc.arg(keep_id) AND k.field = f.field
+                  AND (f.provider <> '__manual__' OR k.provider = '__manual__'));
+
+-- The best-ranked source of a work's fields: which record its unmarked text came from.
+-- name: ListWorkSourcePlaces :many
+SELECT provider, CAST(MIN(place) AS INTEGER) AS place FROM work_field
+WHERE work_id = ? AND provider <> '__manual__' GROUP BY provider ORDER BY 2, 1;
+
+-- name: ListWorkManualFields :many
+SELECT field, CAST(COALESCE(value, '') AS TEXT) AS value FROM work_field
+WHERE work_id = ? AND provider = '__manual__' ORDER BY field;
+
+-- name: SetWorkMergedFacts :exec
+UPDATE work SET year = ?, runtime_ms = ?, original_language = ?, lead_person_id = ?, description = ? WHERE id = ?;
+
+-- name: ListWorkCreditsNamed :many
+SELECT c.person_id, p.name, c.role, c.character, c.ord
+FROM credit c JOIN person p ON p.id = c.person_id
+WHERE c.work_id = ? AND c.edition_id = 0 AND c.part_id = 0
+ORDER BY c.person_id, c.role, c.character;
+
+-- name: AddWorkCreditIfAbsent :exec
+INSERT OR IGNORE INTO credit (person_id, work_id, edition_id, part_id, role, character, ord) VALUES (?, ?, 0, 0, ?, ?, ?);
+
+-- name: DeleteWorkCredit :exec
+DELETE FROM credit WHERE person_id = ? AND work_id = ? AND edition_id = 0 AND part_id = 0 AND role = ? AND character = ?;

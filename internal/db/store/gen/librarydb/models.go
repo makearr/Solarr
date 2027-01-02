@@ -1767,6 +1767,7 @@ type WorkMergeSuggestion struct {
 	FoundAt    int64
 	Kind       string
 	Reason     string
+	Score      int64
 }
 
 type WorkOrganisation struct {

@@ -238,7 +238,7 @@ func (s Series) upsert(ctx context.Context, at time.Time, write SeriesWrite) (Se
 	if err != nil {
 		return SeriesResult{}, err
 	}
-	unchanged := false
+	unchanged, folded := false, false
 	err = s.store.Write(ctx, store.PrioNormal, func(ctx context.Context, tx *sql.Tx) error {
 		queries := librarydb.New(tx)
 		workID, created, skipped, err := upsertSeriesWork(ctx, queries, at, write)
@@ -250,6 +250,12 @@ func (s Series) upsert(ctx context.Context, at time.Time, write SeriesWrite) (Se
 			unchanged = true
 			// The work counts as refreshed: the sweep orders by this stamp.
 			return queries.UpdateWorkTimestamp(ctx, librarydb.UpdateWorkTimestampParams{UpdatedAt: at.Unix(), ID: workID})
+		}
+		if folded, err = foldedRecord(ctx, queries, workID, write.IDs); err != nil {
+			return err
+		}
+		if folded {
+			return addSeriesRecord(ctx, queries, at, workID, write)
 		}
 		if write.RefreshOf != 0 {
 			if held, err := holdsRename(ctx, queries, at.Unix(), workID, write); err != nil || held {
@@ -297,7 +303,7 @@ func (s Series) upsert(ctx context.Context, at time.Time, write SeriesWrite) (Se
 			result.PartsCreated++
 		}
 	}
-	if err := s.writeCredits(ctx, at, result.WorkID, result.PartIDs, write.Credits); err != nil {
+	if err := s.writeCredits(ctx, at, result.WorkID, result.PartIDs, write.Credits, folded); err != nil {
 		return SeriesResult{}, err
 	}
 	if write.LeadRole != "" {
@@ -400,6 +406,14 @@ func upsertSeriesWork(ctx context.Context, queries *librarydb.Queries, at time.T
 		case err != nil && !errors.Is(err, sql.ErrNoRows):
 			return 0, false, 0, fmt.Errorf("library: look up work %s:%s: %w", id.Provider, id.ExternalID, err)
 		}
+		// Linking a folded record's id afresh would make it the work's own again.
+		folded, err := foldedRecord(ctx, queries, workID, []ExternalIDWrite{id})
+		if err != nil {
+			return 0, false, 0, err
+		}
+		if folded {
+			continue
+		}
 		confidence := id.Confidence
 		if confidence == 0 {
 			confidence = 1
@@ -433,6 +447,49 @@ func holdsOtherID(ctx context.Context, queries *librarydb.Queries, workID int64,
 	return other, nil
 }
 
+// foldedRecord says the write reads a record folded into the work: another id of its provider is the work's own.
+func foldedRecord(ctx context.Context, queries *librarydb.Queries, workID int64, ids []ExternalIDWrite) (bool, error) {
+	if len(ids) == 0 {
+		return false, nil
+	}
+	held, err := queries.ListWorkExternalIDs(ctx, workID)
+	if err != nil {
+		return false, fmt.Errorf("library: read work ids: %w", err)
+	}
+	own, best := 0.0, 0.0
+	for _, id := range held {
+		switch {
+		case id.Provider != ids[0].Provider:
+		case id.ExternalID == ids[0].ExternalID:
+			own = id.Confidence
+		default:
+			best = max(best, id.Confidence)
+		}
+	}
+	return own > 0 && best > own, nil
+}
+
+// addSeriesRecord adds what a folded record names and replaces nothing of the work's own.
+func addSeriesRecord(ctx context.Context, queries *librarydb.Queries, at time.Time, workID int64, write SeriesWrite) error {
+	manual, err := queries.CountWorkFieldManual(ctx, librarydb.CountWorkFieldManualParams{WorkID: workID, Field: "description"})
+	if err != nil {
+		return fmt.Errorf("library: read manual description: %w", err)
+	}
+	if manual > 0 {
+		write.Description = ""
+	}
+	if err := queries.FillWorkSeriesDetails(ctx, librarydb.FillWorkSeriesDetailsParams{
+		OriginalLanguage: languageCode(write.OriginalLanguage), Year: nullInt64(write.Year), RuntimeMs: nullInt64(write.RuntimeMs),
+		Description: nullString(write.Description), UpdatedAt: at.Unix(), ID: workID,
+	}); err != nil {
+		return fmt.Errorf("library: fill series details: %w", err)
+	}
+	if err := assignGenres(ctx, queries, workID, write.GenreTree, write.GenreSource, write.Genres, write.KnownGenresOnly); err != nil {
+		return err
+	}
+	return writeSeriesKeywords(ctx, queries, workID, write)
+}
+
 func writeSeriesMetadata(ctx context.Context, queries *librarydb.Queries, at time.Time, workID int64, write SeriesWrite) error {
 	manualTitle, err := queries.CountWorkFieldManual(ctx, librarydb.CountWorkFieldManualParams{WorkID: workID, Field: "title"})
 	if err != nil {
@@ -457,6 +514,13 @@ func writeSeriesMetadata(ctx context.Context, queries *librarydb.Queries, at tim
 		if manualYear == 0 {
 			corrected = write.Year
 		}
+	}
+	manualDescription, err := queries.CountWorkFieldManual(ctx, librarydb.CountWorkFieldManualParams{WorkID: workID, Field: "description"})
+	if err != nil {
+		return fmt.Errorf("library: read manual description: %w", err)
+	}
+	if manualDescription > 0 {
+		write.Description = ""
 	}
 	if err := queries.UpdateWorkSeriesDetails(ctx, librarydb.UpdateWorkSeriesDetailsParams{
 		CorrectedYear:    nullInt64(corrected),

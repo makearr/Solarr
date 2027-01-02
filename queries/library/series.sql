@@ -33,7 +33,21 @@ DELETE FROM work_organisation WHERE work_id = ? AND role = ?;
 UPDATE work SET original_language = COALESCE(original_language, sqlc.narg(original_language)),
                 year = COALESCE(sqlc.narg(corrected_year), year, sqlc.narg(year)),
                 runtime_ms = COALESCE(sqlc.narg(runtime_ms), runtime_ms),
-                description = COALESCE(sqlc.narg(description), description),
+                description = CASE
+                  -- A merge kept the longer of two descriptions, which a later reading of one record must not undo.
+                  WHEN LENGTH(COALESCE(sqlc.narg(description), '')) < LENGTH(description)
+                       AND EXISTS (SELECT 1 FROM work_merge_log l WHERE l.keep_id = work.id AND l.reverted_at IS NULL) THEN description
+                  ELSE COALESCE(sqlc.narg(description), description) END,
+                updated_at = sqlc.arg(updated_at)
+WHERE work.id = sqlc.arg(id);
+
+-- A record folded into a work adds to it and replaces nothing but a shorter description.
+-- name: FillWorkSeriesDetails :exec
+UPDATE work SET original_language = COALESCE(original_language, sqlc.narg(original_language)),
+                year = COALESCE(year, sqlc.narg(year)),
+                runtime_ms = COALESCE(runtime_ms, sqlc.narg(runtime_ms)),
+                description = CASE WHEN LENGTH(COALESCE(sqlc.narg(description), '')) > LENGTH(COALESCE(description, ''))
+                  THEN sqlc.narg(description) ELSE description END,
                 updated_at = sqlc.arg(updated_at)
 WHERE id = sqlc.arg(id);
 

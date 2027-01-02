@@ -158,6 +158,38 @@ func (q *Queries) DeleteWorkTitlesBySource(ctx context.Context, arg DeleteWorkTi
 	return err
 }
 
+const fillWorkSeriesDetails = `-- name: FillWorkSeriesDetails :exec
+UPDATE work SET original_language = COALESCE(original_language, ?1),
+                year = COALESCE(year, ?2),
+                runtime_ms = COALESCE(runtime_ms, ?3),
+                description = CASE WHEN LENGTH(COALESCE(?4, '')) > LENGTH(COALESCE(description, ''))
+                  THEN ?4 ELSE description END,
+                updated_at = ?5
+WHERE id = ?6
+`
+
+type FillWorkSeriesDetailsParams struct {
+	OriginalLanguage sql.NullString
+	Year             sql.NullInt64
+	RuntimeMs        sql.NullInt64
+	Description      any
+	UpdatedAt        int64
+	ID               int64
+}
+
+// A record folded into a work adds to it and replaces nothing but a shorter description.
+func (q *Queries) FillWorkSeriesDetails(ctx context.Context, arg FillWorkSeriesDetailsParams) error {
+	_, err := q.db.ExecContext(ctx, fillWorkSeriesDetails,
+		arg.OriginalLanguage,
+		arg.Year,
+		arg.RuntimeMs,
+		arg.Description,
+		arg.UpdatedAt,
+		arg.ID,
+	)
+	return err
+}
+
 const findOrganisationByName = `-- name: FindOrganisationByName :one
 SELECT id, name, sort_name, kind, parent_id, country, fields_json, monitored
 FROM organisation WHERE kind = ? AND name = ? COLLATE NOCASE
@@ -1274,9 +1306,13 @@ const updateWorkSeriesDetails = `-- name: UpdateWorkSeriesDetails :exec
 UPDATE work SET original_language = COALESCE(original_language, ?1),
                 year = COALESCE(?2, year, ?3),
                 runtime_ms = COALESCE(?4, runtime_ms),
-                description = COALESCE(?5, description),
+                description = CASE
+                  -- A merge kept the longer of two descriptions, which a later reading of one record must not undo.
+                  WHEN LENGTH(COALESCE(?5, '')) < LENGTH(description)
+                       AND EXISTS (SELECT 1 FROM work_merge_log l WHERE l.keep_id = work.id AND l.reverted_at IS NULL) THEN description
+                  ELSE COALESCE(?5, description) END,
                 updated_at = ?6
-WHERE id = ?7
+WHERE work.id = ?7
 `
 
 type UpdateWorkSeriesDetailsParams struct {
@@ -1284,7 +1320,7 @@ type UpdateWorkSeriesDetailsParams struct {
 	CorrectedYear    sql.NullInt64
 	Year             sql.NullInt64
 	RuntimeMs        sql.NullInt64
-	Description      sql.NullString
+	Description      any
 	UpdatedAt        int64
 	ID               int64
 }

@@ -126,8 +126,14 @@ func (m WorkMerger) Undo(ctx context.Context, keepID, mergeID int64) error {
 }
 
 // Duplicates implements apiserver.WorkMerger.
-func (m WorkMerger) Duplicates(ctx context.Context, mediaType string, after int64, limit int) (gen.DuplicateWorkPage, error) {
-	listed, total, err := m.Identity.MergeSuggestions(ctx, mediaType, after, limit)
+func (m WorkMerger) Duplicates(ctx context.Context, filter apiserver.PairFilter, after string, limit int) (gen.DuplicateWorkPage, error) {
+	var cursor library.SuggestionCursor
+	if after != "" {
+		if _, err := fmt.Sscanf(after, "%d:%d", &cursor.Score, &cursor.WorkID); err != nil {
+			return gen.DuplicateWorkPage{}, apiserver.ErrBadCursor
+		}
+	}
+	listed, total, err := m.Identity.MergeSuggestions(ctx, library.SuggestionFilter(filter), cursor, limit)
 	if err != nil {
 		return gen.DuplicateWorkPage{}, err
 	}
@@ -144,7 +150,8 @@ func (m WorkMerger) Duplicates(ctx context.Context, mediaType string, after int6
 		}
 	}
 	if len(listed) == limit {
-		page.NextAfter = &listed[limit-1].WorkID
+		next := fmt.Sprintf("%d:%d", listed[limit-1].Score, listed[limit-1].WorkID)
+		page.NextAfter = &next
 	}
 	return page, nil
 }

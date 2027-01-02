@@ -107,7 +107,7 @@ func TestDuplicatePass_FoldsAClearPairAndAnUndoStays(t *testing.T) {
 	if n := count(t, opened, works); n != 2 {
 		t.Errorf("%d works after the undo, want the two to stay", n)
 	}
-	if listed, total, err := identity.MergeSuggestions(t.Context(), "movie", 0, 10); err != nil || total != 0 {
+	if listed, total, err := identity.MergeSuggestions(t.Context(), library.SuggestionFilter{MediaType: "movie"}, library.SuggestionCursor{}, 10); err != nil || total != 0 {
 		t.Errorf("suggestions after the undo = %+v, %d, %v", listed, total, err)
 	}
 }
@@ -132,11 +132,11 @@ func TestDuplicatePass_SuggestsADoubtfulPairUntilRefused(t *testing.T) {
 	second := createFilm(t, opened, "The Invented Harbour", "two")
 
 	comparePass(t, identity)
-	listed, total, err := identity.MergeSuggestions(t.Context(), "movie", 0, 10)
+	listed, total, err := identity.MergeSuggestions(t.Context(), library.SuggestionFilter{MediaType: "movie"}, library.SuggestionCursor{}, 10)
 	if err != nil || total != 1 || len(listed) != 1 {
 		t.Fatalf("MergeSuggestions = %+v, %d, %v", listed, total, err)
 	}
-	if got := listed[0]; got.WorkID != second || got.IntoWorkID != first || got.Version || len(got.Reasons) != 1 || got.Reasons[0] != samework.Unsupported {
+	if got := listed[0]; got.WorkID != second || got.IntoWorkID != first || got.Version || len(got.Reasons) != 1 || got.Reasons[0] != samework.SameYear {
 		t.Errorf("suggestion = %+v", got)
 	}
 	if err := identity.RefuseMerge(t.Context(), first, second); err != nil {
@@ -148,7 +148,7 @@ func TestDuplicatePass_SuggestsADoubtfulPairUntilRefused(t *testing.T) {
 		}
 	}
 	comparePass(t, identity)
-	if _, total, err := identity.MergeSuggestions(t.Context(), "movie", 0, 10); err != nil || total != 0 {
+	if _, total, err := identity.MergeSuggestions(t.Context(), library.SuggestionFilter{MediaType: "movie"}, library.SuggestionCursor{}, 10); err != nil || total != 0 {
 		t.Errorf("after the refusal: %d suggestions, %v", total, err)
 	}
 }
@@ -168,5 +168,43 @@ func TestDuplicatePass_ARefusalFollowsAMerge(t *testing.T) {
 	}
 	if refused, err := identity.MergeRefused(t.Context(), other, keep); err != nil || !refused {
 		t.Errorf("MergeRefused = %t, %v, want the refusal carried", refused, err)
+	}
+}
+
+// The list reads strongest first, page by page, and a filter narrows it by reason.
+func TestMergeSuggestions_StrongestFirstAndFiltered(t *testing.T) {
+	opened, _ := newLibrary(t)
+	identity := library.NewIdentity(opened)
+	// A year apart with one of two people shared is weaker than the same year and nothing else.
+	weakA := createFilm(t, opened, "The Invented Harbour", "one", 1)
+	weakB := createFilm(t, opened, "The Invented Harbour", "two", 1)
+	run(t, opened, `UPDATE work SET year = 2002 WHERE id = ?`, weakB)
+	strongA := createFilm(t, opened, "An Invented Lighthouse", "three")
+	createFilm(t, opened, "An Invented Lighthouse", "four")
+	comparePass(t, identity)
+
+	all := library.SuggestionFilter{MediaType: "movie"}
+	first, total, err := identity.MergeSuggestions(t.Context(), all, library.SuggestionCursor{}, 1)
+	if err != nil || total != 2 || len(first) != 1 {
+		t.Fatalf("first page = %+v, %d, %v", first, total, err)
+	}
+	second, _, err := identity.MergeSuggestions(t.Context(), all, library.SuggestionCursor{Score: first[0].Score, WorkID: first[0].WorkID}, 1)
+	if err != nil || len(second) != 1 || second[0].Score > first[0].Score || second[0].WorkID == first[0].WorkID {
+		t.Fatalf("second page = %+v after %+v, %v", second, first, err)
+	}
+	year := all
+	year.Reason = string(samework.OtherYear)
+	if listed, total, err := identity.MergeSuggestions(t.Context(), year, library.SuggestionCursor{}, 10); err != nil || total != 1 || listed[0].IntoWorkID != weakA {
+		t.Errorf("by reason = %+v, %d, %v; want the pair a year apart", listed, total, err)
+	}
+	none := all
+	none.CategoryID = 99
+	if _, total, err := identity.MergeSuggestions(t.Context(), none, library.SuggestionCursor{}, 10); err != nil || total != 0 {
+		t.Errorf("a library with neither work: %d, %v", total, err)
+	}
+	mine := createDesired(t, opened, strongA, "SET", 1)
+	none.CategoryID = mine.CategoryID
+	if _, total, err := identity.MergeSuggestions(t.Context(), none, library.SuggestionCursor{}, 10); err != nil || total != 1 {
+		t.Errorf("the library wanting one work of a pair: %d, %v", total, err)
 	}
 }

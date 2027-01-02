@@ -105,7 +105,7 @@ function DuplicateWorksByType({ categoryId }: { categoryId: string | undefined }
   return (
     <div className="flex flex-col gap-4 px-6 pt-4">
       {[...new Set(shown.map((library) => library.media_type))].map((mediaType) => (
-        <DuplicateWorks key={mediaType} mediaType={mediaType} words={vocabularyOf(types.find((type) => type.key === mediaType))} />
+        <DuplicateWorks key={mediaType} mediaType={mediaType} categoryId={categoryId === undefined ? undefined : Number(categoryId)} words={vocabularyOf(types.find((type) => type.key === mediaType))} />
       ))}
     </div>
   );

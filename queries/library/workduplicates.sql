@@ -88,9 +88,10 @@ FROM work_merge_refused r WHERE r.low_id = sqlc.arg(work_id) OR r.high_id = sqlc
 DELETE FROM work_merge_suggestion WHERE work_id = ? AND reason <> '';
 
 -- name: SetComparedMergeSuggestion :exec
-INSERT INTO work_merge_suggestion (work_id, into_work_id, found_at, kind, reason) VALUES (?, ?, ?, ?, ?)
+INSERT INTO work_merge_suggestion (work_id, into_work_id, found_at, kind, reason, score) VALUES (?, ?, ?, ?, ?, ?)
 ON CONFLICT (work_id) DO UPDATE SET into_work_id = excluded.into_work_id, found_at = excluded.found_at,
-  kind = excluded.kind, reason = excluded.reason;
+  kind = excluded.kind, reason = excluded.reason, score = excluded.score
+WHERE excluded.score >= work_merge_suggestion.score;
 
 -- name: DeleteMergeSuggestionBetween :exec
 DELETE FROM work_merge_suggestion
@@ -98,7 +99,7 @@ WHERE (work_id = sqlc.arg(first_id) AND into_work_id = sqlc.arg(second_id))
    OR (work_id = sqlc.arg(second_id) AND into_work_id = sqlc.arg(first_id));
 
 -- name: ListMergeSuggestions :many
-SELECT s.work_id, s.into_work_id, s.kind, s.reason,
+SELECT s.work_id, s.into_work_id, s.kind, s.reason, s.score,
        a.canonical_title AS title, CAST(COALESCE(a.year, 0) AS INTEGER) AS year,
        b.canonical_title AS into_title, CAST(COALESCE(b.year, 0) AS INTEGER) AS into_year,
        CAST(COALESCE(pa.name, '') AS TEXT) AS lead_name, CAST(COALESCE(pb.name, '') AS TEXT) AS into_lead_name,
@@ -109,9 +110,24 @@ JOIN work a ON a.id = s.work_id
 JOIN work b ON b.id = s.into_work_id
 LEFT JOIN person pa ON pa.id = a.lead_person_id
 LEFT JOIN person pb ON pb.id = b.lead_person_id
-WHERE a.media_type = sqlc.arg(media_type) AND s.work_id > sqlc.arg(after_id)
-ORDER BY s.work_id
+WHERE a.media_type = sqlc.arg(media_type) AND s.kind <> 'version'
+  AND (CAST(sqlc.arg(category_id) AS INTEGER) = 0 OR EXISTS (SELECT 1 FROM desired_item d
+       WHERE d.category_id = sqlc.arg(category_id) AND d.work_id IN (s.work_id, s.into_work_id)))
+  AND (CAST(sqlc.arg(reason) AS TEXT) = '' OR s.kind = sqlc.arg(reason) OR instr(',' || s.reason || ',', ',' || sqlc.arg(reason) || ',') > 0)
+  AND (s.score < sqlc.arg(after_score) OR (s.score = sqlc.arg(after_score) AND s.work_id > sqlc.arg(after_id)))
+ORDER BY s.score DESC, s.work_id
 LIMIT sqlc.arg(page_size);
 
 -- name: CountMergeSuggestions :one
-SELECT CAST(COUNT(*) AS INTEGER) FROM work_merge_suggestion s JOIN work w ON w.id = s.work_id WHERE w.media_type = ?;
+SELECT CAST(COUNT(*) AS INTEGER) FROM work_merge_suggestion s JOIN work a ON a.id = s.work_id
+WHERE a.media_type = sqlc.arg(media_type) AND s.kind <> 'version'
+  AND (CAST(sqlc.arg(category_id) AS INTEGER) = 0 OR EXISTS (SELECT 1 FROM desired_item d
+       WHERE d.category_id = sqlc.arg(category_id) AND d.work_id IN (s.work_id, s.into_work_id)))
+  AND (CAST(sqlc.arg(reason) AS TEXT) = '' OR s.kind = sqlc.arg(reason) OR instr(',' || s.reason || ',', ',' || sqlc.arg(reason) || ',') > 0);
+
+-- name: ListWorkDuplicateCastAliases :many
+SELECT DISTINCT c.work_id, c.person_id, a.alias
+FROM credit c JOIN person_alias a ON a.person_id = c.person_id
+WHERE c.work_id IN (SELECT value FROM json_each(sqlc.arg(ids)))
+  AND c.role IN ('actor', 'performer', 'guest_star', 'voice', 'director', 'narrator', 'artist', 'author', 'writer')
+ORDER BY c.work_id, c.person_id, a.alias;

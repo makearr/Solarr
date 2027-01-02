@@ -150,7 +150,7 @@ func (Module) PlacementKey(subject media.PlacementSubject) string {
 
 // DuplicatePolicy implements media.Deduplicating: a remake shares title and cast names rarely, never the year within reach.
 func (Module) DuplicatePolicy() samework.Policy {
-	return samework.Policy{CastTellsApart: true, CastContained: true, CastSupports: true, OrgSupports: true, RuntimeSupports: true}
+	return samework.Policy{CastTellsApart: true, SharedCast: true, CastContained: true, CastSupports: true, OrgSupports: true, RuntimeSupports: true}
 }
 
 func (Module) Descriptor() media.Descriptor {

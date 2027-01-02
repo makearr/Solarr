@@ -9970,10 +9970,22 @@ type DuplicateResolveRequest struct {
 // DuplicateResolveRequestDropAction defines model for DuplicateResolveRequest.Drop.Action.
 type DuplicateResolveRequestDropAction string
 
+// DuplicateSettlement defines model for DuplicateSettlement.
+type DuplicateSettlement struct {
+	Done   int64 `json:"done"`
+	Failed int64 `json:"failed"`
+
+	// Remaining Pairs the filter still admits; 0 for named pairs.
+	Remaining int64 `json:"remaining"`
+
+	// Sample With preview, the strongest pairs of the filter.
+	Sample []DuplicateWorkPair `json:"sample"`
+}
+
 // DuplicateWorkPage defines model for DuplicateWorkPage.
 type DuplicateWorkPage struct {
 	Items     []DuplicateWorkPair `json:"items"`
-	NextAfter *int64              `json:"next_after,omitempty"`
+	NextAfter *string             `json:"next_after,omitempty"`
 	Total     int64               `json:"total"`
 }
 
@@ -19042,18 +19054,30 @@ type UpdateDownloadFolderJSONBody struct {
 type ListDuplicateWorksParams struct {
 	MediaType string `form:"media_type" json:"media_type"`
 
+	// CategoryId Only pairs of works this library wants.
+	CategoryId *int64 `form:"category_id,omitempty" json:"category_id,omitempty"`
+
+	// Reason Only pairs with this reason code.
+	Reason *string `form:"reason,omitempty" json:"reason,omitempty"`
+
 	// After next_after of the previous page; absent on the first.
-	After *int64 `form:"after,omitempty" json:"after,omitempty"`
-	Limit *int   `form:"limit,omitempty" json:"limit,omitempty"`
+	After *string `form:"after,omitempty" json:"after,omitempty"`
+	Limit *int    `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
 // ResolveDuplicateWorksJSONBody defines body for ResolveDuplicateWorks for application/json ContentType.
 type ResolveDuplicateWorksJSONBody struct {
 	Action ResolveDuplicateWorksJSONBodyAction `json:"action"`
-	Pairs  []struct {
+	Filter *struct {
+		CategoryId *int64  `json:"category_id,omitempty"`
+		MediaType  string  `json:"media_type"`
+		Reason     *string `json:"reason,omitempty"`
+	} `json:"filter,omitempty"`
+	Pairs *[]struct {
 		IntoWorkId int64 `json:"into_work_id"`
 		WorkId     int64 `json:"work_id"`
-	} `json:"pairs"`
+	} `json:"pairs,omitempty"`
+	Preview *bool `json:"preview,omitempty"`
 }
 
 // ResolveDuplicateWorksJSONBodyAction defines model for ResolveDuplicateWorksJSONBody.Action.
@@ -31439,9 +31463,35 @@ func (siw *ServerInterfaceWrapper) ListDuplicateWorks(w http.ResponseWriter, r *
 		return
 	}
 
+	// ------------- Optional query parameter "category_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "category_id", r.URL.Query(), &params.CategoryId, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "category_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "category_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "reason" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "reason", r.URL.Query(), &params.Reason, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "reason"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "reason", Err: err})
+		}
+		return
+	}
+
 	// ------------- Optional query parameter "after" -------------
 
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "after", r.URL.Query(), &params.After, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "after", r.URL.Query(), &params.After, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
 	if err != nil {
 		var requiredError *runtime.RequiredParameterError
 		if errors.As(err, &requiredError) {

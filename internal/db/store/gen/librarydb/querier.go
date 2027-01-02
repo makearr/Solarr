@@ -65,6 +65,7 @@ type Querier interface {
 	AddTagWebhook(ctx context.Context, arg AddTagWebhookParams) error
 	// Webhook deliveries to make. Column lists follow table order.
 	AddWebhookPending(ctx context.Context, arg AddWebhookPendingParams) error
+	AddWorkCreditIfAbsent(ctx context.Context, arg AddWorkCreditIfAbsentParams) error
 	AddWorkExclusion(ctx context.Context, arg AddWorkExclusionParams) error
 	AddWorkOrganisation(ctx context.Context, arg AddWorkOrganisationParams) error
 	AddWorkPartTitle(ctx context.Context, arg AddWorkPartTitleParams) (WorkPartTitle, error)
@@ -229,7 +230,7 @@ type Querier interface {
 	// answers for the denominator (library.CategoryCounters' own precedent) --
 	// "probed" is the numerator a coverage counter reconciles against it.
 	CountMeasuredByRootFolder(ctx context.Context) ([]CountMeasuredByRootFolderRow, error)
-	CountMergeSuggestions(ctx context.Context, mediaType string) (int64, error)
+	CountMergeSuggestions(ctx context.Context, arg CountMergeSuggestionsParams) (int64, error)
 	// Adds an item to its job's totals the first time it is done; run before the item's state is set.
 	CountMoveItemDone(ctx context.Context, arg CountMoveItemDoneParams) error
 	// The open counts per check over the roots, from the counters the finding triggers keep.
@@ -536,6 +537,7 @@ type Querier interface {
 	DeleteWorkArtwork(ctx context.Context, subjectID int64) error
 	DeleteWorkArtworkMisses(ctx context.Context, subjectID int64) error
 	DeleteWorkClassification(ctx context.Context, arg DeleteWorkClassificationParams) error
+	DeleteWorkCredit(ctx context.Context, arg DeleteWorkCreditParams) error
 	DeleteWorkDisambiguation(ctx context.Context, workID int64) error
 	DeleteWorkExclusion(ctx context.Context, arg DeleteWorkExclusionParams) error
 	// Rows that name a work by (subject_type, subject_id) have no foreign key, so deleting the work does not reach them.
@@ -613,6 +615,8 @@ type Querier interface {
 	FillOrganisationLibrary(ctx context.Context, organisationIds []int64) error
 	// One pass yields a row per role and the any-role row: sqlc expands a slice only once per query.
 	FillPersonLibrary(ctx context.Context, personIds []int64) error
+	// A record folded into a work adds to it and replaces nothing but a shorter description.
+	FillWorkSeriesDetails(ctx context.Context, arg FillWorkSeriesDetailsParams) error
 	FillWorkSortKeys(ctx context.Context) error
 	// The import gate's own check (section 10.3 step 3, ADR-53): exact hashes
 	// only, oshash first since it is the stronger identifier when both exist.
@@ -1621,8 +1625,10 @@ type Querier interface {
 	// A work's files that are still where they were, one path each, to look for a picture inside or beside them.
 	ListWorkArtworkFiles(ctx context.Context, arg ListWorkArtworkFilesParams) ([]ListWorkArtworkFilesRow, error)
 	ListWorkClassifications(ctx context.Context, workID int64) ([]WorkClassification, error)
+	ListWorkCreditsNamed(ctx context.Context, workID int64) ([]ListWorkCreditsNamedRow, error)
 	ListWorkDates(ctx context.Context, workID int64) ([]WorkDate, error)
 	ListWorkDisambiguation(ctx context.Context, workID int64) ([]string, error)
+	ListWorkDuplicateCastAliases(ctx context.Context, ids any) ([]ListWorkDuplicateCastAliasesRow, error)
 	ListWorkDuplicateCredits(ctx context.Context, ids any) ([]ListWorkDuplicateCreditsRow, error)
 	// What a work is compared by when sources list one work under two ids.
 	ListWorkDuplicateFacts(ctx context.Context, ids any) ([]ListWorkDuplicateFactsRow, error)
@@ -1666,6 +1672,7 @@ type Querier interface {
 	ListWorkItemsInLibrary(ctx context.Context, arg ListWorkItemsInLibraryParams) ([]int64, error)
 	// A removal a person made: one row per library the work is taken out of, before its wanted items go.
 	ListWorkLibraries(ctx context.Context, workID int64) ([]int64, error)
+	ListWorkManualFields(ctx context.Context, workID int64) ([]ListWorkManualFieldsRow, error)
 	// What was refused of a work merged away holds for the work that took it over.
 	ListWorkMergeRefusals(ctx context.Context, workID int64) ([]int64, error)
 	// Merges into a work that were not undone, newest first.
@@ -1695,6 +1702,8 @@ type Querier interface {
 	// A work's release filters (stage 8 T2c): required, denied and preferred words, allowed and denied release groups.
 	ListWorkReleaseFilters(ctx context.Context, workID int64) ([]WorkReleaseFilter, error)
 	ListWorkReleaseMBIDs(ctx context.Context, workID int64) ([]string, error)
+	// The best-ranked source of a work's fields: which record its unmarked text came from.
+	ListWorkSourcePlaces(ctx context.Context, workID int64) ([]ListWorkSourcePlacesRow, error)
 	ListWorkSubtitleTracks(ctx context.Context, workID int64) ([]SubtitleTrack, error)
 	// The present files of one work, for the retag preview.
 	ListWorkTagFiles(ctx context.Context, workID int64) ([]ListWorkTagFilesRow, error)
@@ -1809,13 +1818,19 @@ type Querier interface {
 	MergeTagReleaseFiltersInto(ctx context.Context, arg MergeTagReleaseFiltersIntoParams) error
 	MergeTagWebhooksInto(ctx context.Context, arg MergeTagWebhooksIntoParams) error
 	MergeWorkArrImportItems(ctx context.Context, arg MergeWorkArrImportItemsParams) error
+	// What both records know stays with the kept work: kinds of classification are united, a second "primary" is not one.
+	MergeWorkClassifications(ctx context.Context, arg MergeWorkClassificationsParams) error
 	MergeWorkCollectionMembersByHand(ctx context.Context, arg MergeWorkCollectionMembersByHandParams) error
 	// The dropped work's ids keep resolving, to the kept work, as aliases.
 	MergeWorkExternalIDs(ctx context.Context, arg MergeWorkExternalIDsParams) error
 	MergeWorkFavorites(ctx context.Context, arg MergeWorkFavoritesParams) error
+	// An empty field is filled from the dropped work; a hand-set value fills over any source's but never over a hand-set one.
+	MergeWorkFields(ctx context.Context, arg MergeWorkFieldsParams) error
 	MergeWorkFiles(ctx context.Context, arg MergeWorkFilesParams) error
 	MergeWorkImportUnits(ctx context.Context, arg MergeWorkImportUnitsParams) error
 	MergeWorkManualIdentifications(ctx context.Context, arg MergeWorkManualIdentificationsParams) error
+	// A role the kept work already fills keeps its own organisation: a studio is one field, not a list.
+	MergeWorkOrganisations(ctx context.Context, arg MergeWorkOrganisationsParams) error
 	MergeWorkPackItems(ctx context.Context, arg MergeWorkPackItemsParams) error
 	// Per-work release rules are the user's own input; a cascade would lose them with the dropped work.
 	MergeWorkReleaseFilters(ctx context.Context, arg MergeWorkReleaseFiltersParams) error
@@ -2202,6 +2217,7 @@ type Querier interface {
 	// doc comment) -- written only by internal/db/library.People.AddCredit, the one place a
 	// role='artist' ord=0 credit is ever recorded.
 	SetWorkLeadPerson(ctx context.Context, arg SetWorkLeadPersonParams) error
+	SetWorkMergedFacts(ctx context.Context, arg SetWorkMergedFactsParams) error
 	SetWorkPartDetail(ctx context.Context, arg SetWorkPartDetailParams) error
 	SetWorkPartMonitored(ctx context.Context, arg SetWorkPartMonitoredParams) error
 	// Only a changed score is written, so a refresh that finds the same one does not drop the work's digest.

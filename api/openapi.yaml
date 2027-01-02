@@ -14548,10 +14548,13 @@ paths:
       tags: [library]
       summary: Works of a media type that may be one work listed twice, for a person to merge or keep. Administrator only.
       description: >-
-        Clear pairs are merged without asking and are not listed; each can be undone on the kept work's page.
+        Strongest first. Clear pairs are merged without asking and are not listed; each can be undone on the kept
+        work's page. Two packagings of one work are recorded for the edition list and not listed either.
       parameters:
         - { name: media_type, in: query, required: true, schema: { type: string } }
-        - { name: after, in: query, description: next_after of the previous page; absent on the first., schema: { type: integer, format: int64 } }
+        - { name: category_id, in: query, description: Only pairs of works this library wants., schema: { type: integer, format: int64 } }
+        - { name: reason, in: query, description: Only pairs with this reason code., schema: { type: string } }
+        - { name: after, in: query, description: next_after of the previous page; absent on the first., schema: { type: string } }
         - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
       responses:
         "200":
@@ -14569,16 +14572,26 @@ paths:
       summary: Merge suggested pairs, or keep them apart for good. Administrator only.
       description: >-
         merge folds each work_id into its into_work_id, revertibly. separate remembers each pair as two works, so
-        that it is neither suggested nor merged again.
+        that it is neither suggested nor merged again. The pairs are named, or every pair a filter admits: then one
+        request settles the 200 strongest and says how many remain, and with preview nothing changes and the answer
+        counts them and shows the first.
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
-              required: [action, pairs]
+              required: [action]
               properties:
                 action: { type: string, enum: [merge, separate] }
+                preview: { type: boolean, default: false }
+                filter:
+                  type: object
+                  required: [media_type]
+                  properties:
+                    media_type: { type: string }
+                    category_id: { type: integer, format: int64 }
+                    reason: { type: string }
                 pairs:
                   type: array
                   minItems: 1
@@ -14594,12 +14607,7 @@ paths:
           description: How many pairs were settled and how many were refused (a work gone or of another type).
           content:
             application/json:
-              schema:
-                type: object
-                required: [done, failed]
-                properties:
-                  done: { type: integer, format: int64 }
-                  failed: { type: integer, format: int64 }
+              schema: { $ref: "#/components/schemas/DuplicateSettlement" }
         "400": { $ref: "#/components/responses/Problem" }
         "401": { $ref: "#/components/responses/Problem" }
         "403": { $ref: "#/components/responses/Problem" }
@@ -18937,7 +18945,19 @@ components:
           type: array
           items: { $ref: "#/components/schemas/DuplicateWorkPair" }
         total: { type: integer, format: int64 }
-        next_after: { type: integer, format: int64 }
+        next_after: { type: string }
+
+    DuplicateSettlement:
+      type: object
+      required: [done, failed, remaining, sample]
+      properties:
+        done: { type: integer, format: int64 }
+        failed: { type: integer, format: int64 }
+        remaining: { type: integer, format: int64, description: Pairs the filter still admits; 0 for named pairs. }
+        sample:
+          type: array
+          description: With preview, the strongest pairs of the filter.
+          items: { $ref: "#/components/schemas/DuplicateWorkPair" }
 
     DuplicateWorkPair:
       type: object

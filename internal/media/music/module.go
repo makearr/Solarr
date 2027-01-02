@@ -173,7 +173,7 @@ func (Module) PlacementKey(subject media.PlacementSubject) string {
 
 // DuplicatePolicy implements media.Deduplicating: another credit or label is another release, and only its artist makes it the same one.
 func (Module) DuplicatePolicy() samework.Policy {
-	return samework.Policy{MakerIsIdentity: true, CastEqual: true, OrgsTellUnsure: true}
+	return samework.Policy{MakerIsIdentity: true, CastEqual: true, OrgsTellUnsure: true, ReleasesRepeatTitles: true}
 }
 
 // Descriptor implements media.Module.

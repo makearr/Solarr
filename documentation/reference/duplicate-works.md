@@ -7,27 +7,49 @@ undone on the kept work's page, and an undone pair is never merged or suggested 
 ## Which titles are compared
 
 Within one media type. A title is folded: case, accents and punctuation, "&" and "and", "#5" and "5", "Baker's" and
-"Bakers", and a trailing "1". Two weaker forms are compared as well and never merge by themselves: a title led by its
-maker's name ("<Director>'s X 2" is also "X 2"), and one naming a version (Director's Cut, Collector's Edition,
-Remastered, Deluxe, a bracketed "mix" ...), which is suggested as a version. Live, remix and acoustic recordings are
-other works.
+"Bakers", and a trailing "1". A title led by its maker's name ("<Director>'s X 2" is also "X 2") and one naming a
+version (Director's Cut, Collector's Edition, Remastered, Deluxe, a bracketed "mix" ...) are compared as well. A version
+is recorded for the edition list and neither merged here nor suggested. Live, remix and acoustic recordings are other
+works.
 
 ## When two merge by themselves
 
-Same title, same year, at least one supporting fact, and nothing against.
+**One title and most of one cast** (films, series, adult). Shops state their own dates, studios, casts, tags and
+descriptions, so none of these holds a pair back when:
 
-| Type | Supports | Also holds it back |
+- at least two people, and at least half of the shorter cast, are in both. A person is the same by id, by any recorded
+  name, or by a first name of five letters or more one letter apart before the same surname;
+- run times, when both are known, are within 10 %; when one is unknown, the shared people are also at least half of the
+  longer cast, so that a scene is not taken for its film;
+- the years agree or one is unknown. A title ending in a part number may state them up to five years apart;
+- a title that only names its performers has the same release date or a run time within 3 %;
+- of two titles led by a maker's name, only one is led by it: two makers' works of one series stay two.
+
+**A fact beside the title and year, with nothing against it** (every type except comics):
+
+| Type | Supports | Holds it back |
 |---|---|---|
 | Films, series | cast, studio, run time within 3 % | casts where neither holds the other |
-| Adult | cast; studio with a matching run time | casts where neither holds the other, releases more than 7 days apart unless the run times agree (or the cast is the same and a run time is unknown), a title that only names the performers |
-| Music | the artist | other credited artists, other labels, other track counts, a compilation title without track counts, "Various Artists" |
+| Adult | cast; studio with a matching run time | casts where neither holds the other, releases more than 7 days apart unless the run times agree, a title that only names the performers |
+| Music | the artist; also when neither record states a year | other credited artists, other labels, other track counts, a compilation or self-titled release without a year |
 | Books, audiobooks | the author | |
 | Comics | nothing: always suggested | |
 
-Always holding a pair back: run times more than 10 % apart, track counts more than 20 % apart, a form only one states, a
-disambiguation from the source. Never the same: another maker (music, books), two forms (single and album, live and
-studio), more than five years apart, a self-titled album of another year, casts with nobody in common (films, series,
-adult). A title carried by more than six works of a type is neither merged nor suggested.
+Never the same: another maker (music, books), two forms (single and album, live and studio), more than five years apart,
+a self-titled album of another year, casts with nobody in common (films, series, adult). A title carried by more than
+six works of a type is neither merged nor suggested.
+
+Known risks, taken for recall and undone from the kept work's page: a single and an album that a source lists with
+neither form nor year under one title merge; so can two different scenes of one generic title, year and performers when
+no length says otherwise.
+
+## What the kept work knows afterwards
+
+Everything either record knew. Casts, tags, genres and keywords are united, a person under two spellings once. Of two
+descriptions the longer wins within one source, otherwise the higher-ranked source's. Any other field keeps the kept
+work's value, an empty one is filled from the other. A value set by hand always wins. Reading either record again adds
+to the work and takes nothing back: the other record's id stays a lesser one, whose answers fill and add only. Undo
+restores both works.
 
 ## Which one stays
 
@@ -41,8 +63,9 @@ from its sources. It writes the names of new and changed works first, then compa
 at again each week, and hourly on its first day, when its credits are still arriving. Which facts count is each media
 type's `DuplicatePolicy` (the `media.Deduplicating` capability); the rules are `internal/identify/samework`.
 
-Suggestions are listed under Manage, Files, Duplicates and on a library's Duplicates page, to merge or mark "Not the
-same", one by one or several together.
+Suggestions are listed under Manage, Files, Duplicates and on a library's Duplicates page, strongest first, to merge or
+mark "Not the same": one by one, the ticked ones, or all of a library and reason after a preview. A suggestion needs one
+fact beside the title; casts with nobody in common, and a short or common title with only the year, are dropped.
 
 ## By hand
 

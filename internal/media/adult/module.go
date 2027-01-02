@@ -146,7 +146,7 @@ func (Module) PlacementKey(subject media.PlacementSubject) string { return Place
 
 // DuplicatePolicy implements media.Deduplicating: scene titles repeat, so casts must hold each other and the release dates lie within a week.
 func (Module) DuplicatePolicy() samework.Policy {
-	return samework.Policy{CastTellsApart: true, CastContained: true, CastSupports: true, OrgWithRuntime: true, DaysApart: 7, CastAsTitleUnsure: true}
+	return samework.Policy{CastTellsApart: true, SharedCast: true, CastContained: true, CastSupports: true, OrgWithRuntime: true, DaysApart: 7, CastAsTitleUnsure: true}
 }
 
 func (Module) Descriptor() media.Descriptor {

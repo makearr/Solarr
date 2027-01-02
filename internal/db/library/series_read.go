@@ -347,13 +347,7 @@ func (r SeriesReader) ProviderIDs(ctx context.Context, workID int64) (map[string
 	if err != nil {
 		return nil, fmt.Errorf("library: series ids: %w", err)
 	}
-	ids := make(map[string]string, len(rows))
-	for _, row := range rows {
-		if _, have := ids[row.Provider]; !have {
-			ids[row.Provider] = row.ExternalID
-		}
-	}
-	return ids, nil
+	return ownIDs(rows), nil
 }
 
 // ProviderIDsOf is ProviderIDs for several works in one read, so a page over many credits asks the database once.
@@ -370,17 +364,26 @@ func (r SeriesReader) ProviderIDsOf(ctx context.Context, workIDs []int64) (map[i
 	if err != nil {
 		return nil, fmt.Errorf("library: series ids of works: %w", err)
 	}
+	byWork := map[int64][]librarydb.WorkExternalID{}
 	for _, row := range rows {
-		ids := out[row.WorkID]
-		if ids == nil {
-			ids = map[string]string{}
-			out[row.WorkID] = ids
-		}
-		if _, have := ids[row.Provider]; !have {
-			ids[row.Provider] = row.ExternalID
-		}
+		byWork[row.WorkID] = append(byWork[row.WorkID], row)
+	}
+	for workID, held := range byWork {
+		out[workID] = ownIDs(held)
 	}
 	return out, nil
+}
+
+// ownIDs picks one id of each provider, the surest: a record merged into the work keeps its id as a lesser one.
+func ownIDs(rows []librarydb.WorkExternalID) map[string]string {
+	ids := make(map[string]string, len(rows))
+	sure := make(map[string]float64, len(rows))
+	for _, row := range rows {
+		if _, have := ids[row.Provider]; !have || row.Confidence > sure[row.Provider] {
+			ids[row.Provider], sure[row.Provider] = row.ExternalID, row.Confidence
+		}
+	}
+	return ids
 }
 
 // SeriesTitle is one name a series answers to.

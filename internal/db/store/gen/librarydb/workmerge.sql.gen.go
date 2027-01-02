@@ -10,6 +10,29 @@ import (
 	"database/sql"
 )
 
+const addWorkCreditIfAbsent = `-- name: AddWorkCreditIfAbsent :exec
+INSERT OR IGNORE INTO credit (person_id, work_id, edition_id, part_id, role, character, ord) VALUES (?, ?, 0, 0, ?, ?, ?)
+`
+
+type AddWorkCreditIfAbsentParams struct {
+	PersonID  int64
+	WorkID    int64
+	Role      string
+	Character string
+	Ord       sql.NullInt64
+}
+
+func (q *Queries) AddWorkCreditIfAbsent(ctx context.Context, arg AddWorkCreditIfAbsentParams) error {
+	_, err := q.db.ExecContext(ctx, addWorkCreditIfAbsent,
+		arg.PersonID,
+		arg.WorkID,
+		arg.Role,
+		arg.Character,
+		arg.Ord,
+	)
+	return err
+}
+
 const countWorkMerge = `-- name: CountWorkMerge :one
 
 SELECT
@@ -56,6 +79,27 @@ DELETE FROM artwork_miss WHERE subject_type = 'work' AND subject_id = ?
 
 func (q *Queries) DeleteWorkArtworkMisses(ctx context.Context, subjectID int64) error {
 	_, err := q.db.ExecContext(ctx, deleteWorkArtworkMisses, subjectID)
+	return err
+}
+
+const deleteWorkCredit = `-- name: DeleteWorkCredit :exec
+DELETE FROM credit WHERE person_id = ? AND work_id = ? AND edition_id = 0 AND part_id = 0 AND role = ? AND character = ?
+`
+
+type DeleteWorkCreditParams struct {
+	PersonID  int64
+	WorkID    int64
+	Role      string
+	Character string
+}
+
+func (q *Queries) DeleteWorkCredit(ctx context.Context, arg DeleteWorkCreditParams) error {
+	_, err := q.db.ExecContext(ctx, deleteWorkCredit,
+		arg.PersonID,
+		arg.WorkID,
+		arg.Role,
+		arg.Character,
+	)
 	return err
 }
 
@@ -243,6 +287,83 @@ func (q *Queries) ListSameTitleWorkPairs(ctx context.Context, arg ListSameTitleW
 	return items, nil
 }
 
+const listWorkCreditsNamed = `-- name: ListWorkCreditsNamed :many
+SELECT c.person_id, p.name, c.role, c.character, c.ord
+FROM credit c JOIN person p ON p.id = c.person_id
+WHERE c.work_id = ? AND c.edition_id = 0 AND c.part_id = 0
+ORDER BY c.person_id, c.role, c.character
+`
+
+type ListWorkCreditsNamedRow struct {
+	PersonID  int64
+	Name      string
+	Role      string
+	Character string
+	Ord       sql.NullInt64
+}
+
+func (q *Queries) ListWorkCreditsNamed(ctx context.Context, workID int64) ([]ListWorkCreditsNamedRow, error) {
+	rows, err := q.db.QueryContext(ctx, listWorkCreditsNamed, workID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListWorkCreditsNamedRow{}
+	for rows.Next() {
+		var i ListWorkCreditsNamedRow
+		if err := rows.Scan(
+			&i.PersonID,
+			&i.Name,
+			&i.Role,
+			&i.Character,
+			&i.Ord,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listWorkManualFields = `-- name: ListWorkManualFields :many
+SELECT field, CAST(COALESCE(value, '') AS TEXT) AS value FROM work_field
+WHERE work_id = ? AND provider = '__manual__' ORDER BY field
+`
+
+type ListWorkManualFieldsRow struct {
+	Field string
+	Value string
+}
+
+func (q *Queries) ListWorkManualFields(ctx context.Context, workID int64) ([]ListWorkManualFieldsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listWorkManualFields, workID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListWorkManualFieldsRow{}
+	for rows.Next() {
+		var i ListWorkManualFieldsRow
+		if err := rows.Scan(&i.Field, &i.Value); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listWorkMergesInto = `-- name: ListWorkMergesInto :many
 SELECT id, drop_id, drop_title, reason, merged_at FROM work_merge_log WHERE keep_id = ? AND reverted_at IS NULL ORDER BY id DESC
 `
@@ -272,6 +393,40 @@ func (q *Queries) ListWorkMergesInto(ctx context.Context, keepID int64) ([]ListW
 			&i.Reason,
 			&i.MergedAt,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listWorkSourcePlaces = `-- name: ListWorkSourcePlaces :many
+SELECT provider, CAST(MIN(place) AS INTEGER) AS place FROM work_field
+WHERE work_id = ? AND provider <> '__manual__' GROUP BY provider ORDER BY 2, 1
+`
+
+type ListWorkSourcePlacesRow struct {
+	Provider string
+	Place    int64
+}
+
+// The best-ranked source of a work's fields: which record its unmarked text came from.
+func (q *Queries) ListWorkSourcePlaces(ctx context.Context, workID int64) ([]ListWorkSourcePlacesRow, error) {
+	rows, err := q.db.QueryContext(ctx, listWorkSourcePlaces, workID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListWorkSourcePlacesRow{}
+	for rows.Next() {
+		var i ListWorkSourcePlacesRow
+		if err := rows.Scan(&i.Provider, &i.Place); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -417,6 +572,25 @@ func (q *Queries) MergeWorkArrImportItems(ctx context.Context, arg MergeWorkArrI
 	return err
 }
 
+const mergeWorkClassifications = `-- name: MergeWorkClassifications :exec
+INSERT OR IGNORE INTO work_classification (work_id, kind, value, source)
+SELECT ?1, c.kind, c.value, c.source FROM work_classification c
+WHERE c.work_id = ?2 AND c.kind <> ?3
+  AND (c.kind <> 'primary' OR NOT EXISTS (SELECT 1 FROM work_classification k WHERE k.work_id = ?1 AND k.kind = 'primary'))
+`
+
+type MergeWorkClassificationsParams struct {
+	KeepID    int64
+	DropID    int64
+	StateKind string
+}
+
+// What both records know stays with the kept work: kinds of classification are united, a second "primary" is not one.
+func (q *Queries) MergeWorkClassifications(ctx context.Context, arg MergeWorkClassificationsParams) error {
+	_, err := q.db.ExecContext(ctx, mergeWorkClassifications, arg.KeepID, arg.DropID, arg.StateKind)
+	return err
+}
+
 const mergeWorkCollectionMembersByHand = `-- name: MergeWorkCollectionMembersByHand :exec
 INSERT OR IGNORE INTO collection_member (collection_id, work_id, part_id, ord, by_hand)
 SELECT m.collection_id, ?1, m.part_id, m.ord, 1 FROM collection_member m
@@ -466,6 +640,25 @@ func (q *Queries) MergeWorkFavorites(ctx context.Context, arg MergeWorkFavorites
 	return err
 }
 
+const mergeWorkFields = `-- name: MergeWorkFields :exec
+INSERT OR IGNORE INTO work_field (work_id, field, provider, value, fetched_at, place, delivered)
+SELECT ?1, f.field, f.provider, f.value, f.fetched_at, f.place, f.delivered FROM work_field f
+WHERE f.work_id = ?2
+  AND NOT EXISTS (SELECT 1 FROM work_field k WHERE k.work_id = ?1 AND k.field = f.field
+                  AND (f.provider <> '__manual__' OR k.provider = '__manual__'))
+`
+
+type MergeWorkFieldsParams struct {
+	KeepID int64
+	DropID int64
+}
+
+// An empty field is filled from the dropped work; a hand-set value fills over any source's but never over a hand-set one.
+func (q *Queries) MergeWorkFields(ctx context.Context, arg MergeWorkFieldsParams) error {
+	_, err := q.db.ExecContext(ctx, mergeWorkFields, arg.KeepID, arg.DropID)
+	return err
+}
+
 const mergeWorkFiles = `-- name: MergeWorkFiles :exec
 INSERT OR IGNORE INTO work_file (work_id, media_object_id, first_seen_at)
 SELECT ?1, wf.media_object_id, wf.first_seen_at FROM work_file wf WHERE wf.work_id = ?2
@@ -508,6 +701,24 @@ type MergeWorkManualIdentificationsParams struct {
 
 func (q *Queries) MergeWorkManualIdentifications(ctx context.Context, arg MergeWorkManualIdentificationsParams) error {
 	_, err := q.db.ExecContext(ctx, mergeWorkManualIdentifications, arg.KeepID, arg.DropID)
+	return err
+}
+
+const mergeWorkOrganisations = `-- name: MergeWorkOrganisations :exec
+INSERT OR IGNORE INTO work_organisation (work_id, organisation_id, role)
+SELECT ?1, o.organisation_id, o.role FROM work_organisation o
+WHERE o.work_id = ?2
+  AND NOT EXISTS (SELECT 1 FROM work_organisation k WHERE k.work_id = ?1 AND k.role = o.role)
+`
+
+type MergeWorkOrganisationsParams struct {
+	KeepID int64
+	DropID int64
+}
+
+// A role the kept work already fills keeps its own organisation: a studio is one field, not a list.
+func (q *Queries) MergeWorkOrganisations(ctx context.Context, arg MergeWorkOrganisationsParams) error {
+	_, err := q.db.ExecContext(ctx, mergeWorkOrganisations, arg.KeepID, arg.DropID)
 	return err
 }
 
@@ -629,6 +840,31 @@ type MoveEditionToWorkParams struct {
 
 func (q *Queries) MoveEditionToWork(ctx context.Context, arg MoveEditionToWorkParams) error {
 	_, err := q.db.ExecContext(ctx, moveEditionToWork, arg.KeepID, arg.EditionID)
+	return err
+}
+
+const setWorkMergedFacts = `-- name: SetWorkMergedFacts :exec
+UPDATE work SET year = ?, runtime_ms = ?, original_language = ?, lead_person_id = ?, description = ? WHERE id = ?
+`
+
+type SetWorkMergedFactsParams struct {
+	Year             sql.NullInt64
+	RuntimeMs        sql.NullInt64
+	OriginalLanguage sql.NullString
+	LeadPersonID     sql.NullInt64
+	Description      sql.NullString
+	ID               int64
+}
+
+func (q *Queries) SetWorkMergedFacts(ctx context.Context, arg SetWorkMergedFactsParams) error {
+	_, err := q.db.ExecContext(ctx, setWorkMergedFacts,
+		arg.Year,
+		arg.RuntimeMs,
+		arg.OriginalLanguage,
+		arg.LeadPersonID,
+		arg.Description,
+		arg.ID,
+	)
 	return err
 }
 

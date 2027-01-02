@@ -9831,7 +9831,7 @@ export interface paths {
         };
         /**
          * Works of a media type that may be one work listed twice, for a person to merge or keep. Administrator only.
-         * @description Clear pairs are merged without asking and are not listed; each can be undone on the kept work's page.
+         * @description Strongest first. Clear pairs are merged without asking and are not listed; each can be undone on the kept work's page. Two packagings of one work are recorded for the edition list and not listed either.
          */
         get: operations["listDuplicateWorks"];
         put?: never;
@@ -9853,7 +9853,7 @@ export interface paths {
         put?: never;
         /**
          * Merge suggested pairs, or keep them apart for good. Administrator only.
-         * @description merge folds each work_id into its into_work_id, revertibly. separate remembers each pair as two works, so that it is neither suggested nor merged again.
+         * @description merge folds each work_id into its into_work_id, revertibly. separate remembers each pair as two works, so that it is neither suggested nor merged again. The pairs are named, or every pair a filter admits: then one request settles the 200 strongest and says how many remain, and with preview nothing changes and the answer counts them and shows the first.
          */
         post: operations["resolveDuplicateWorks"];
         delete?: never;
@@ -13964,8 +13964,20 @@ export interface components {
             items: components["schemas"]["DuplicateWorkPair"][];
             /** Format: int64 */
             total: number;
+            next_after?: string;
+        };
+        DuplicateSettlement: {
             /** Format: int64 */
-            next_after?: number;
+            done: number;
+            /** Format: int64 */
+            failed: number;
+            /**
+             * Format: int64
+             * @description Pairs the filter still admits; 0 for named pairs.
+             */
+            remaining: number;
+            /** @description With preview, the strongest pairs of the filter. */
+            sample: components["schemas"]["DuplicateWorkPair"][];
         };
         DuplicateWorkPair: {
             /**
@@ -37904,8 +37916,12 @@ export interface operations {
         parameters: {
             query: {
                 media_type: string;
+                /** @description Only pairs of works this library wants. */
+                category_id?: number;
+                /** @description Only pairs with this reason code. */
+                reason?: string;
                 /** @description next_after of the previous page; absent on the first. */
-                after?: number;
+                after?: string;
                 limit?: number;
             };
             header?: never;
@@ -37939,7 +37955,15 @@ export interface operations {
                 "application/json": {
                     /** @enum {string} */
                     action: "merge" | "separate";
-                    pairs: {
+                    /** @default false */
+                    preview?: boolean;
+                    filter?: {
+                        media_type: string;
+                        /** Format: int64 */
+                        category_id?: number;
+                        reason?: string;
+                    };
+                    pairs?: {
                         /** Format: int64 */
                         work_id: number;
                         /** Format: int64 */
@@ -37955,12 +37979,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        /** Format: int64 */
-                        done: number;
-                        /** Format: int64 */
-                        failed: number;
-                    };
+                    "application/json": components["schemas"]["DuplicateSettlement"];
                 };
             };
             400: components["responses"]["Problem"];

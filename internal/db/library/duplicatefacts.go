@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/makearr/Solarr/internal/db/store/gen/librarydb"
@@ -62,6 +63,18 @@ func duplicateWorks(ctx context.Context, queries *librarydb.Queries, ids []int64
 		if n := len(work.Cast); n == 0 || work.Cast[n-1] != row.PersonID {
 			work.Cast = append(work.Cast, row.PersonID)
 			work.CastNames = append(work.CastNames, row.Name)
+			work.CastKeys = append(work.CastKeys, []string{samework.PersonKey(row.Name)})
+		}
+	}
+	aliases, err := queries.ListWorkDuplicateCastAliases(ctx, string(list))
+	if err != nil {
+		return nil, fmt.Errorf("library: duplicate cast names: %w", err)
+	}
+	for _, row := range aliases {
+		work := &works[at[row.WorkID]]
+		// A one-word alias is shared by too many people to say two are one.
+		if index, found := slices.BinarySearch(work.Cast, row.PersonID); found && len(strings.Fields(row.Alias)) > 1 {
+			work.CastKeys[index] = append(work.CastKeys[index], samework.PersonKey(row.Alias))
 		}
 	}
 	organisations, err := queries.ListWorkDuplicateOrganisations(ctx, string(list))

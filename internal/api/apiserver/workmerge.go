@@ -20,11 +20,24 @@ type WorkMerger interface {
 	Absorbed(ctx context.Context, keepID int64) ([]gen.WorkMergeEntry, error)
 	// Undo restores one logged merge into the work; ErrMergeRefused when it is not (or no longer) undoable.
 	Undo(ctx context.Context, keepID, mergeID int64) error
-	// Duplicates pages the pairs of a media type that may be one work, after the given work id.
-	Duplicates(ctx context.Context, mediaType string, after int64, limit int) (gen.DuplicateWorkPage, error)
+	// Duplicates pages the pairs the filter admits that may be one work, strongest first; ErrBadCursor for a foreign after.
+	Duplicates(ctx context.Context, filter PairFilter, after string, limit int) (gen.DuplicateWorkPage, error)
 	// Settle merges each pair, or with separate remembers each as two works; a pair it cannot take is counted as failed.
 	Settle(ctx context.Context, pairs []WorkPair, separate bool) (done, failed int64, err error)
 }
+
+// PairFilter narrows the suggested pairs to one media type and, when set, one library and one reason.
+type PairFilter struct {
+	MediaType  string
+	CategoryID int64
+	Reason     string
+}
+
+// ErrBadCursor is an after that no page answered.
+var ErrBadCursor = errors.New("apiserver: after is not a page's next_after")
+
+// previewedPairs is how many pairs a preview of a filter shows.
+const previewedPairs = 20
 
 // WorkPair is a work and the one it would be merged into.
 type WorkPair struct{ WorkID, IntoWorkID int64 }
@@ -41,7 +54,14 @@ func (s *Server) ListDuplicateWorks(w http.ResponseWriter, r *http.Request, para
 		writeJSON(w, s.logger, http.StatusOK, gen.DuplicateWorkPage{Items: []gen.DuplicateWorkPair{}})
 		return
 	}
-	var after int64
+	filter := PairFilter{MediaType: params.MediaType}
+	if params.CategoryId != nil {
+		filter.CategoryID = *params.CategoryId
+	}
+	if params.Reason != nil {
+		filter.Reason = *params.Reason
+	}
+	var after string
 	if params.After != nil {
 		after = *params.After
 	}
@@ -49,12 +69,15 @@ func (s *Server) ListDuplicateWorks(w http.ResponseWriter, r *http.Request, para
 	if params.Limit != nil {
 		limit = min(max(*params.Limit, 1), maxSettledPairs)
 	}
-	page, err := s.workMerger.Duplicates(r.Context(), params.MediaType, after, limit)
-	if err != nil {
+	page, err := s.workMerger.Duplicates(r.Context(), filter, after, limit)
+	switch {
+	case errors.Is(err, ErrBadCursor):
+		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Invalid request", err.Error())
+	case err != nil:
 		writeError(w, s.logger, err)
-		return
+	default:
+		writeJSON(w, s.logger, http.StatusOK, page)
 	}
-	writeJSON(w, s.logger, http.StatusOK, page)
 }
 
 // ResolveDuplicateWorks merges suggested pairs or keeps them apart. Administrator only.
@@ -70,21 +93,56 @@ func (s *Server) ResolveDuplicateWorks(w http.ResponseWriter, r *http.Request) {
 	if !s.decodeBody(w, r, maxPairsBody, &body, "expected an action and the pairs it is for") {
 		return
 	}
-	if !body.Action.Valid() || len(body.Pairs) == 0 || len(body.Pairs) > maxSettledPairs {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Invalid request", "expected merge or separate and up to 200 pairs")
+	var named []gen.DuplicateWorkPair
+	var pairs []WorkPair
+	if body.Pairs != nil {
+		for _, pair := range *body.Pairs {
+			pairs = append(pairs, WorkPair{WorkID: pair.WorkId, IntoWorkID: pair.IntoWorkId})
+		}
+	}
+	if !body.Action.Valid() || (body.Filter == nil) == (len(pairs) == 0) || len(pairs) > maxSettledPairs {
+		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Invalid request", "expected merge or separate and either up to 200 pairs or a filter")
 		return
 	}
-	pairs := make([]WorkPair, len(body.Pairs))
-	for at, pair := range body.Pairs {
-		pairs[at] = WorkPair{WorkID: pair.WorkId, IntoWorkID: pair.IntoWorkId}
+	preview := body.Preview != nil && *body.Preview
+	answer := gen.DuplicateSettlement{Sample: []gen.DuplicateWorkPair{}}
+	var filter PairFilter
+	if body.Filter != nil {
+		filter.MediaType = body.Filter.MediaType
+		if body.Filter.CategoryId != nil {
+			filter.CategoryID = *body.Filter.CategoryId
+		}
+		if body.Filter.Reason != nil {
+			filter.Reason = *body.Filter.Reason
+		}
+		size := maxSettledPairs
+		if preview {
+			size = previewedPairs
+		}
+		page, err := s.workMerger.Duplicates(r.Context(), filter, "", size)
+		if err != nil {
+			writeError(w, s.logger, err)
+			return
+		}
+		named, answer.Remaining = page.Items, page.Total
+		for _, pair := range named {
+			pairs = append(pairs, WorkPair{WorkID: pair.WorkId, IntoWorkID: pair.IntoWorkId})
+		}
 	}
-	done, failed, err := s.workMerger.Settle(r.Context(), pairs, body.Action == gen.ResolveDuplicateWorksJSONBodyActionSeparate)
+	if preview {
+		answer.Sample = append(answer.Sample, named...)
+		writeJSON(w, s.logger, http.StatusOK, answer)
+		return
+	}
+	var err error
+	answer.Done, answer.Failed, err = s.workMerger.Settle(r.Context(), pairs, body.Action == gen.ResolveDuplicateWorksJSONBodyActionSeparate)
 	if err != nil {
 		writeError(w, s.logger, err)
 		return
 	}
-	s.logger.InfoContext(r.Context(), "duplicate works settled", "action", body.Action, "done", done, "failed", failed)
-	writeJSON(w, s.logger, http.StatusOK, map[string]int64{"done": done, "failed": failed})
+	answer.Remaining = max(answer.Remaining-answer.Done, 0)
+	s.logger.InfoContext(r.Context(), "duplicate works settled", "action", body.Action, "done", answer.Done, "failed", answer.Failed)
+	writeJSON(w, s.logger, http.StatusOK, answer)
 }
 
 const maxPairsBody = 64 << 10
