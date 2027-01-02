@@ -20,6 +20,18 @@ export function fillSeries(points: readonly SeriesPoint[], start: number, end: n
   return filled;
 }
 
+/** Every bucket from the first measurement to `end`, each without one repeating the last: a size that was not read has not changed. */
+export function holdSeries(points: readonly SeriesPoint[], end: number, step: number): SeriesPoint[] {
+  const measured = new Map(points.map((point) => [Math.round(point.at / step), point.value]));
+  const held: SeriesPoint[] = [];
+  let value = 0;
+  for (let bucket = Math.min(...measured.keys()); bucket * step <= end; bucket++) {
+    value = measured.get(bucket) ?? value;
+    held.push({ at: bucket * step, value });
+  }
+  return held;
+}
+
 /** Several series as one, bucket by bucket. */
 export function sumSeries(parts: readonly (readonly SeriesPoint[])[], step: number): SeriesPoint[] {
   const sums = new Map<number, number>();

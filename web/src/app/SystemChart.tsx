@@ -3,7 +3,7 @@ import { useNow } from "@/lib/useNow";
 import { useState } from "react";
 
 import { api, ok } from "@/api/client";
-import { bucketSeconds, fillSeries, sumSeries } from "@/lib/fillSeries";
+import { bucketSeconds, fillSeries, holdSeries, sumSeries } from "@/lib/fillSeries";
 import { t } from "@/lib/i18n";
 import { formatBytes } from "@/lib/format";
 
@@ -42,6 +42,10 @@ export interface Line {
 const COLOURS = ["#0072B2", "#E69F00", "#009E73", "#CC79A7", "#56B4E9", "#D55E00", "#F0E442", "#999999"];
 const colourOf = (index: number) => COLOURS[index % COLOURS.length]!;
 
+/** Series that stand at a size rather than count what happened: between two measurements they keep the last one. */
+const STANDING: ReadonlySet<string> = new Set(["library.items", "library.files", "library.bytes", "cache.bytes", "cache.budget_bytes", "diskgroup.watches",
+  "transcode.files", "transcode.saved_bytes", "transcode.encode_seconds"]);
+
 const WIDTH = 640;
 const HEIGHT = 120;
 
@@ -73,17 +77,21 @@ export function MetricChart({ title, lines, range, format, bare }: { title: stri
   const now = useNow();
   const spanSeconds = SPAN_SECONDS[range];
   const step = bucketSeconds(spanSeconds);
-  const measured: Points[] = lines.map((line, index) => {
+  const measured: Points[][] = lines.map((line, index) => {
     const from = lines.slice(0, index).reduce((count, before) => count + scopesOf(before).length, 0);
-    const parts = results.slice(from, from + scopesOf(line).length).map((result) => result.data?.points ?? []);
-    return parts.length === 1 ? parts[0]! : sumSeries(parts, step);
+    return results.slice(from, from + scopesOf(line).length).map((result) => result.data?.points ?? []);
   });
-  const lastMeasured = Math.max(0, ...measured.flatMap((points) => points.map((point) => point.at)));
-  // A series that stopped being measured runs on as zero up to now, less two buckets so the one being measured is not drawn as a drop.
+  const lastMeasured = Math.max(0, ...measured.flat(2).map((point) => point.at));
+  // A series that stopped being measured runs on up to now, less two buckets so the one being measured is not drawn as a drop.
   const end = lastMeasured > 0 ? Math.max(lastMeasured, Math.floor(now / 1000 / step) * step - 2 * step) : 0;
   const start = end - spanSeconds;
-  // Every line gets a point for every bucket, zero where nothing was measured, so a gap is never drawn as a slope.
-  const loaded: Points[] = measured.map((points) => (points.length > 0 ? fillSeries(points, start, end, step) : []));
+  // A gap is never drawn as a slope: a standing size holds its last value, anything else is zero where nothing was measured.
+  const loaded: Points[] = lines.map((line, index) => {
+    const parts = measured[index]!.filter((points) => points.length > 0);
+    if (parts.length === 0) return [];
+    if (STANDING.has(line.series)) return sumSeries(parts.map((points) => holdSeries(points, end, step)), step);
+    return fillSeries(sumSeries(parts, step), start, end, step);
+  });
   const shown = lines.map((_, index) => index).filter((index) => !hidden.includes(index) && loaded[index]!.length > 0);
   const all = shown.flatMap((index) => loaded[index]!);
   const pending = results.some((result) => result.isPending);
@@ -93,7 +101,8 @@ export function MetricChart({ title, lines, range, format, bare }: { title: stri
   const y = (value: number) => HEIGHT - (value / max) * (HEIGHT - 8) - 4;
   const at = hover ?? end;
   const nearest = (points: Points) => points.reduce<{ at: number; value: number } | undefined>((best, point) => (best === undefined || Math.abs(point.at - at) < Math.abs(best.at - at) ? point : best), undefined);
-  const readout = lines.map((line, index) => ({ line, index, point: nearest(loaded[index]!) }));
+  // Before a line's first point there is no figure to read out.
+  const readout = lines.map((line, index) => ({ line, index, point: at < (loaded[index]![0]?.at ?? 0) - step ? undefined : nearest(loaded[index]!) }));
   const anyData = loaded.some((points) => points.length > 0);
   return (
     <section className={bare ? "flex flex-col gap-1" : "flex flex-col gap-1 rounded-lg border border-border-subtle bg-surface p-3"}>

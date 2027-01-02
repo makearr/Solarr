@@ -60,3 +60,27 @@ test("the media types of a library are one line, added up", async () => {
   );
   await waitFor(() => expect(screen.getByRole("button", { name: /Cartoons/ }).textContent).toContain("5"));
 });
+
+const HOUR = 3600;
+
+/** The heights of the only line of a month's chart measured five hours ago and two hours ago, highest value at the top. */
+async function heightsOf(series: string) {
+  const now = Math.floor(Date.now() / 1000 / HOUR) * HOUR;
+  get.mockImplementation(() => Promise.resolve({ data: { points: [{ at: now - 5 * HOUR, value: 8 }, { at: now - 2 * HOUR, value: 8 }] } }));
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={client}>
+      <MetricChart title="Growth" range="month" format="number" lines={[{ label: "Cartoons", series }]} />
+    </QueryClientProvider>,
+  );
+  await waitFor(() => expect(document.querySelectorAll("svg path")).toHaveLength(1));
+  return document.querySelector("svg path")!.getAttribute("d")!.split(" ").slice(-4).map((point) => point.split(",")[1]);
+}
+
+test("a library's size holds over a gap in the measurements", async () => {
+  expect(await heightsOf("library.bytes")).toEqual(["4.0", "4.0", "4.0", "4.0"]);
+});
+
+test("an activity is zero where nothing was measured", async () => {
+  expect(await heightsOf("activity.imports_per_min")).toEqual(["4.0", "116.0", "116.0", "4.0"]);
+});

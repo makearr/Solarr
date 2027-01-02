@@ -4,6 +4,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- Charts of library sizes, item and file counts, conversion totals, cache sizes and folder watches keep the last known figure while nothing was measured, instead of dropping to zero.
 - The default dashboard is rearranged: Coming soon and Suggested for you stand above Requests (new on the default page), Import and Duplicates, and Library growth shares the last row with Nodes, Federation and Storage. A dashboard you arranged yourself stays as it is.
 - Import lists can be limited by votes, rating, runtime, age rating and original language; the preview shows what is held back and what could not be checked. Music lists have no limits.
 - A film in several languages no longer gets one of them at random as its original language: TMDB's is used (at each film's next refresh). The same holds for a book's language.
