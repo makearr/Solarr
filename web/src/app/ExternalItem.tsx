@@ -4,13 +4,13 @@ import { Link, useParams, useRouter, useSearch } from "@tanstack/react-router";
 
 import { api, ok } from "@/api/client";
 import { t } from "@/lib/i18n";
-import { remoteImage } from "@/lib/remoteImage";
 import { useLibrary } from "@/lib/useLibrary";
 import { Button } from "@/ui/Button";
 import { Chip } from "@/ui/Chip";
 import { IgnoreButton } from "@/ui/IgnoreButton";
 
 import { PageHeader } from "@/ui/PageHeader";
+import { RemoteImg } from "@/ui/RemoteImg";
 import { ExternalPreview, useWorkPreview } from "./ExternalPreview";
 import { AddToLibrary } from "./work/AddToSolarr";
 
@@ -62,7 +62,7 @@ export function ExternalItem() {
         ]}
         image={
           (preview?.poster_url ?? item?.poster_url) ? (
-          <img src={remoteImage((preview?.poster_url ?? item?.poster_url) as string, "small")} alt="" className="aspect-[2/3] w-full rounded-lg border border-border-subtle object-cover" />
+          <RemoteImg address={(preview?.poster_url ?? item?.poster_url) as string} size="small" className="aspect-[2/3] w-full rounded-lg border border-border-subtle object-cover" />
         ) : (
           <div className="flex aspect-[2/3] w-full items-center justify-center rounded-lg border border-border-subtle bg-surface text-3xl text-ink-muted">
             {title.trim().charAt(0).toUpperCase() || "?"}

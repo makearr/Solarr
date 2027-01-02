@@ -6,7 +6,7 @@ import { Film } from "lucide-react";
 import { api, ok } from "@/api/client";
 import type { components } from "@/api/schema";
 import { t } from "@/lib/i18n";
-import { remoteImage } from "@/lib/remoteImage";
+import { RemoteImg } from "@/ui/RemoteImg";
 import { useIsAdministrator } from "@/lib/useAdministrator";
 import { Button } from "@/ui/Button";
 
@@ -97,7 +97,7 @@ function MemberTile({ member, categoryId, onAdd }: { member: Member; categoryId:
   const picture = (
     <span className="block aspect-[2/3] w-28 overflow-hidden rounded-lg border border-border-subtle bg-canvas">
       {member.poster_url ? (
-        <img src={remoteImage(member.poster_url, "small")} alt="" loading="lazy" className={`size-full object-cover ${member.work_id ? "" : "opacity-60"}`} />
+        <RemoteImg address={member.poster_url} size="small" className={`size-full object-cover ${member.work_id ? "" : "opacity-60"}`} />
       ) : member.work_id ? (
         <CoverArt workId={member.work_id} title={member.title} size="small" className="size-full object-cover" />
       ) : (

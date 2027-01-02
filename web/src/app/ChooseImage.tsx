@@ -8,6 +8,7 @@ import { api } from "@/api/client";
 import { useIsAdministrator } from "@/lib/useAdministrator";
 
 import { remoteImage } from "@/lib/remoteImage";
+import { RemoteImg } from "@/ui/RemoteImg";
 
 import { bumpArtwork } from "./artworkVersion";
 import { CoverArt } from "./CoverArt";
@@ -128,7 +129,7 @@ function ImagePicker({ subject, id, title, shape = "cover", onChosen, onClose }:
               <div className="flex w-full flex-col gap-1 rounded-md border border-accent p-1.5 text-left">
                 {subject === "organisations" ? (
                   options.data?.current_url ? (
-                    <img src={remoteImage(options.data.current_url, "small")} alt="" className="aspect-[3/2] w-full rounded bg-white/90 object-contain p-2" />
+                    <RemoteImg address={options.data.current_url} size="small" className="aspect-[3/2] w-full rounded bg-white/90 object-contain p-2" />
                   ) : null
                 ) : (
                   <CoverArt

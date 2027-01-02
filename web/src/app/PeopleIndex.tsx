@@ -34,6 +34,7 @@ import { CoverArt } from "./CoverArt";
 import { CustomFilterMenu } from "./CustomFilterMenu";
 import { Poster } from "./Poster";
 import { EmptyState } from "@/ui/EmptyState";
+import { RemoteImg } from "@/ui/RemoteImg";
 
 type Person = components["schemas"]["PersonEntry"];
 type Role = MediaTypeInfo["roles"][number];
@@ -193,7 +194,7 @@ export function PeopleIndex() {
       render: (person) => (
         <Link {...linkOf(person)} className="flex items-center gap-2 hover:underline" onClick={(event) => event.stopPropagation()}>
           <span className="block size-7 shrink-0 overflow-hidden rounded-full border border-border-subtle bg-surface">
-            {person.image_url ? <img src={remoteImage(person.image_url, "thumb")} alt="" loading="lazy" className="size-full object-cover" /> : <User aria-hidden className="m-1 size-5 text-ink-muted" />}
+            {person.image_url ? <RemoteImg address={person.image_url} size="thumb" className="size-full object-cover" /> : <User aria-hidden className="m-1 size-5 text-ink-muted" />}
           </span>
           {person.name}
         </Link>
@@ -280,7 +281,7 @@ export function PeopleIndex() {
                     <Link {...linkOf(person)} className="flex h-full items-center gap-4 border-b border-border-subtle hover:bg-surface">
                       <span className="block size-16 shrink-0 overflow-hidden rounded-full border border-border-subtle bg-surface">
                         {person.image_url ? (
-                          <img src={remoteImage(person.image_url, "small")} alt="" loading="lazy" className="size-full object-cover" />
+                          <RemoteImg address={person.image_url} size="small" className="size-full object-cover" />
                         ) : person.no_artwork ? (
                           <span className="flex size-full items-center justify-center text-xl text-ink-muted">
                             {person.name.trim().charAt(0).toUpperCase() || "?"}

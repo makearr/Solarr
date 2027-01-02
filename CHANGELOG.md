@@ -6,6 +6,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 - Import lists can be limited by votes, rating, runtime, age rating and original language; the preview shows what is held back and what could not be checked. Music lists have no limits.
 - A film in several languages no longer gets one of them at random as its original language: TMDB's is used (at each film's next refresh). The same holds for a book's language.
+- A provider's picture that cannot be loaded leaves an empty space instead of a broken picture sign.
 - The quality profile editor (films and series) can add the release groups TRaSH Guides ranks first, and rank x265 in HD without HDR below an equal release. Both are off until you pick them.
 - A book or comic series an alias list names wins over another literally called that, when the literal one is in a language you do not want (for comics, a language its metadata source states).
 - More book releases that are not the book are refused: "Title V" for the first of a series, "The Secrets of <author>'s <title>", and "<Title> Chronicles" bundles written with "by <author>", in scene style or with "Complete".

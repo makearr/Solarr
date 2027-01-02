@@ -3,8 +3,8 @@ import { UserRound } from "lucide-react";
 
 import type { components } from "@/api/schema";
 import { t } from "@/lib/i18n";
-import { remoteImage } from "@/lib/remoteImage";
 import { type MediaTypeInfo } from "@/lib/useMediaTypes";
+import { RemoteImg } from "@/ui/RemoteImg";
 
 type Work = components["schemas"]["WorkDetail"];
 type Credit = components["schemas"]["Credit"];
@@ -43,7 +43,7 @@ export function CastStrip({ work, info, categoryId }: { work: Work; info: MediaT
       <Link key={credit.person_id} {...link} className="flex w-24 shrink-0 flex-col items-center gap-1 text-center focus-visible:outline-2 focus-visible:outline-accent">
         <span className="block size-20 overflow-hidden rounded-full border border-border-subtle bg-surface">
           {credit.image_url ? (
-            <img src={remoteImage(credit.image_url, "thumb")} alt="" loading="lazy" className="size-full object-cover" />
+            <RemoteImg address={credit.image_url} size="thumb" className="size-full object-cover" />
           ) : (
             <span className="flex size-full items-center justify-center text-ink-muted">
               <UserRound aria-hidden className="size-8" />

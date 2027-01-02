@@ -5,9 +5,9 @@ import { t } from "@/lib/i18n";
 
 import { api, ok } from "@/api/client";
 import { vocabularyOf } from "@/lib/i18n";
-import { remoteImage } from "@/lib/remoteImage";
 import { useLibrary } from "@/lib/useLibrary";
 import { useMediaTypes } from "@/lib/useMediaTypes";
+import { RemoteImg } from "@/ui/RemoteImg";
 
 import { useDebouncedValue } from "./useDebouncedValue";
 
@@ -120,7 +120,7 @@ export function IdentifyAs({
                 onClick={() => setChosen({ provider: candidate.provider, external_id: candidate.external_id, title: candidate.title })}
                 className={`flex w-full items-center gap-2 rounded-md border px-2 py-1 text-left ${picked ? "border-accent bg-accent/10" : "border-border-subtle hover:bg-canvas"}`}
               >
-                {candidate.poster_url && <img src={remoteImage(candidate.poster_url, "thumb")} alt="" className="h-10 w-7 rounded object-cover" />}
+                {candidate.poster_url && <RemoteImg address={candidate.poster_url} size="thumb" className="h-10 w-7 rounded object-cover" />}
                 <span className="min-w-0 flex-1 truncate">
                   {candidate.title}
                   <span className="ml-2 text-xs text-ink-muted">

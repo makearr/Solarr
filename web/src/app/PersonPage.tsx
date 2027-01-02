@@ -40,6 +40,7 @@ import { inputStyle, labelStyle } from "@/ui/form";
 import { PageMessage } from "@/ui/Message";
 import { formatPlaytime } from "@/lib/format";
 import { Failed } from "@/ui/Failed";
+import { RemoteImg } from "@/ui/RemoteImg";
 import { CatalogueBadge } from "./work/CatalogueBadge";
 import { discographyRows } from "./discography";
 
@@ -133,7 +134,7 @@ export function PersonPage() {
             <div className="flex flex-col items-center gap-2">
               <Zoomable original={person.image_url ? remoteImage(person.image_url, "original") : originalArtwork("people", person.id)} title={person.name} className="rounded-full">
                 {person.image_url ? (
-                  <img src={remoteImage(person.image_url, "small")} alt="" className="size-24 rounded-full border border-border-subtle object-cover sm:size-40" />
+                  <RemoteImg address={person.image_url} size="small" className="size-24 rounded-full border border-border-subtle object-cover sm:size-40" />
                 ) : (
                   <CoverArt subject="people" workId={person.id} title={person.name} size="full" className="size-24 shrink-0 rounded-full object-cover sm:size-40" />
                 )}
@@ -192,7 +193,7 @@ export function PersonPage() {
           <section aria-label={t("systemStatistics.cacheImages")} className="flex gap-2 overflow-x-auto pb-1">
             {person.images.map((url) => (
               <Zoomable key={url} original={remoteImage(url, "original")} title={person.name} className="shrink-0">
-                <img src={remoteImage(url, "small")} alt="" loading="lazy" className="h-48 w-32 rounded-md border border-border-subtle object-cover" />
+                <RemoteImg address={url} size="small" className="h-48 w-32 rounded-md border border-border-subtle object-cover" />
               </Zoomable>
             ))}
           </section>

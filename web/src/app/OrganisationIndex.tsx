@@ -36,6 +36,7 @@ import { Poster } from "./Poster";
 import { PageHeader } from "@/ui/PageHeader";
 import { EmptyState } from "@/ui/EmptyState";
 import { useMoreCredits } from "@/lib/useMoreCredits";
+import { RemoteImg } from "@/ui/RemoteImg";
 import { VirtualWall } from "./VirtualWall";
 
 type Organisation = components["schemas"]["OrganisationEntry"];
@@ -99,7 +100,7 @@ export function OrganisationIndex() {
         <Link {...link(organisation)} className="flex items-center gap-2 hover:underline" onClick={(event) => event.stopPropagation()}>
           <span className={`flex h-7 w-12 shrink-0 items-center justify-center rounded ${organisation.logo_url ? "bg-white/90 px-1" : ""}`}>
             {organisation.logo_url ? (
-              <img src={remoteImage(organisation.logo_url, "thumb")} alt="" loading="lazy" className="max-h-6 max-w-full object-contain" />
+              <RemoteImg address={organisation.logo_url} size="thumb" className="max-h-6 max-w-full object-contain" />
             ) : (
               <Building2 aria-hidden className="size-4 text-ink-muted" />
             )}
@@ -211,7 +212,7 @@ export function OrganisationPage() {
         image={
           organisation.logo_url ? (
             <span className="flex h-16 items-center rounded-lg bg-white/90 px-3">
-              <img src={remoteImage(organisation.logo_url, "thumb")} alt="" className="max-h-12 max-w-40 object-contain" />
+              <RemoteImg address={organisation.logo_url} size="thumb" className="max-h-12 max-w-40 object-contain" />
             </span>
           ) : (
             <Building2 aria-hidden className="size-10 text-ink-muted" />

@@ -6,10 +6,10 @@ import { api, ok } from "@/api/client";
 import type { components } from "@/api/schema";
 import { formatPlaytime } from "@/lib/format";
 import { t, type MessageKey } from "@/lib/i18n";
-import { remoteImage } from "@/lib/remoteImage";
 import { useLibrary } from "@/lib/useLibrary";
 import { useMediaType } from "@/lib/useMediaTypes";
 import { Chip } from "@/ui/Chip";
+import { RemoteImg } from "@/ui/RemoteImg";
 
 type Preview = components["schemas"]["WorkPreview"];
 
@@ -82,7 +82,7 @@ export function ExternalPreview({ preview, categoryId }: { preview: Preview; cat
             {preview.people.map((person, index) => (
               <li key={`${person.name}-${person.role}-${index}`} className="flex items-center gap-2 text-xs">
                 {person.image_url ? (
-                  <img src={remoteImage(person.image_url, "small")} alt="" className="size-10 shrink-0 rounded-full border border-border-subtle object-cover" />
+                  <RemoteImg address={person.image_url} size="small" className="size-10 shrink-0 rounded-full border border-border-subtle object-cover" />
                 ) : (
                   <span className="flex size-10 shrink-0 items-center justify-center rounded-full border border-border-subtle bg-surface text-ink-muted">{person.name.charAt(0)}</span>
                 )}

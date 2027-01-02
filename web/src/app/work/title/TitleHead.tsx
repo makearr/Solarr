@@ -13,6 +13,7 @@ import { Chip } from "@/ui/Chip";
 import { PageHeader } from "@/ui/PageHeader";
 import { Zoomable } from "@/ui/Lightbox";
 import { Image } from "@/ui/Image";
+import { RemoteImg } from "@/ui/RemoteImg";
 import { type Tab } from "@/ui/Tabs";
 import { useLibrary } from "@/lib/useLibrary";
 import { ageLabel, shownAge } from "@/lib/ageBadge";
@@ -92,7 +93,7 @@ export function WorkHeader({
             <ChooseImage subject="works" id={work.id} title={work.title} shape={shape} onChosen={changed} />
           </div>
         }
-        title={work.pictures?.logo ? <img src={remoteImage(work.pictures.logo, "small")} alt={work.title} className="max-h-20 max-w-xs object-contain object-left" /> : work.preferred_title ?? work.title}
+        title={work.pictures?.logo ? <RemoteImg address={work.pictures.logo} size="small" alt={work.title} fallback={work.preferred_title ?? work.title} className="max-h-20 max-w-xs object-contain object-left" /> : work.preferred_title ?? work.title}
         subtitle={
           <span className="flex flex-wrap items-center gap-x-2">
               {work.preferred_title && <span>{t("workPage.ownTitle", { title: work.title })}</span>}

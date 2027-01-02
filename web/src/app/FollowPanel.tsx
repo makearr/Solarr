@@ -6,11 +6,11 @@ import { t } from "@/lib/i18n";
 import { api } from "@/api/client";
 import type { components } from "@/api/schema";
 import { useMediaTypes, type MediaTypeInfo } from "@/lib/useMediaTypes";
-import { remoteImage } from "@/lib/remoteImage";
 import { invalidatePeopleLists, invalidateWorkLists, useLibraries } from "@/lib/resources";
 import { useIsAdministrator } from "@/lib/useAdministrator";
 import { Button } from "@/ui/Button";
 import { useConfirm } from "@/ui/useConfirm";
+import { RemoteImg } from "@/ui/RemoteImg";
 import { SubjectTags } from "./SubjectTags";
 import { ReleaseFiltersDialog } from "./work/ReleaseFiltersDialog";
 
@@ -261,7 +261,7 @@ function FollowRow({
                   <li key={`${candidate.provider}:${candidate.external_id}`} className="flex items-center gap-2">
                     {candidate.poster_url && (
                       <span className="block h-9 w-6 shrink-0 overflow-hidden rounded bg-canvas">
-                        <img src={remoteImage(candidate.poster_url, "thumb")} alt="" loading="lazy" className="size-full object-cover" />
+                        <RemoteImg address={candidate.poster_url} size="thumb" className="size-full object-cover" />
                       </span>
                     )}
                     <span className="min-w-0 flex-1 truncate">

@@ -9,7 +9,6 @@ import { useEffect, useState } from "react";
 import { api, ok } from "@/api/client";
 import type { components } from "@/api/schema";
 import { t, tOr, type MessageKey } from "@/lib/i18n";
-import { remoteImage } from "@/lib/remoteImage";
 import { Button } from "@/ui/Button";
 import { Chip } from "@/ui/Chip";
 import { EmptyState } from "@/ui/EmptyState";
@@ -20,6 +19,7 @@ import { useRecommendationDismissal } from "./recommendationActions";
 
 import { AddToLibrary } from "./work/AddToSolarr";
 import { Failed, ReadFailed } from "@/ui/Failed";
+import { RemoteImg } from "@/ui/RemoteImg";
 
 type Recommendation = components["schemas"]["Recommendation"];
 type DiscoverLibrary = components["schemas"]["DiscoverLibrary"];
@@ -367,7 +367,7 @@ export function RecommendationCard({
   return (
     <article className="flex min-w-0 flex-col gap-1 text-sm">
       {item.poster_url ? (
-        <img src={remoteImage(item.poster_url, "small")} alt="" loading="lazy" className="aspect-[2/3] w-full rounded-lg border border-border-subtle bg-surface object-cover" />
+        <RemoteImg address={item.poster_url} size="small" className="aspect-[2/3] w-full rounded-lg border border-border-subtle bg-surface object-cover" />
       ) : (
         <div aria-label={item.title} className="flex aspect-[2/3] w-full items-center justify-center rounded-lg border border-border-subtle bg-surface text-2xl text-ink-muted">
           {item.title.trim().charAt(0).toUpperCase() || "?"}

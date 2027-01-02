@@ -12,12 +12,12 @@ import { useIsAdministrator } from "@/lib/useAdministrator";
 import { useMediaTypes } from "@/lib/useMediaTypes";
 
 import { IdentificationCandidates, type IdentificationCandidateView } from "./IdentificationCandidates";
-import { remoteImage } from "@/lib/remoteImage";
 import { IdentifyAs, type IdentityChoice, queryFromPath } from "./IdentifyAs";
 import { MoveToLibrary } from "./MoveToLibrary";
 import { PageHeader } from "@/ui/PageHeader";
 import { PageMessage } from "@/ui/Message";
 import { Failed } from "@/ui/Failed";
+import { RemoteImg } from "@/ui/RemoteImg";
 
 type IdentificationAttempt = components["schemas"]["IdentificationAttempt"];
 
@@ -199,7 +199,7 @@ export function UnidentifiedReview() {
             <h2 className="font-medium text-ink">{t("unidentifiedReview.suggested")}</h2>
             {suggestions.map((candidate) => (
               <div key={`${candidate.provider}:${candidate.external_id}`} className="flex items-center gap-3">
-                {candidate.picture_url && <img src={remoteImage(candidate.picture_url, "thumb")} alt="" className="h-12 w-8 rounded object-cover" />}
+                {candidate.picture_url && <RemoteImg address={candidate.picture_url} size="thumb" className="h-12 w-8 rounded object-cover" />}
                 <span className="min-w-0 flex-1 text-ink">
                   {candidate.title}
                   {(candidate.date || candidate.studio) && (
