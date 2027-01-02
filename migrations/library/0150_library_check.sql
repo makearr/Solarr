@@ -205,3 +205,14 @@ INSERT INTO import_list_entry_limited (list_id, provider, external_id, outcome, 
 SELECT list_id, provider, external_id, outcome, work_id, title, seen_at FROM import_list_entry;
 DROP TABLE import_list_entry;
 ALTER TABLE import_list_entry_limited RENAME TO import_list_entry;
+
+-- The works of a collection a provider lists and the library lacks, as last counted; the row with no ids says it was counted.
+CREATE TABLE collection_absent (
+  collection_id INTEGER NOT NULL REFERENCES collection(id) ON DELETE CASCADE,
+  provider      TEXT    NOT NULL,
+  external_id   TEXT    NOT NULL,
+  PRIMARY KEY (collection_id, provider, external_id)
+) WITHOUT ROWID;
+
+-- Counts stored before collection_absent are a provider's own: counted again.
+UPDATE collection SET facts_checked_at = 0 WHERE kind = 'franchise';

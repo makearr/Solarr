@@ -358,7 +358,7 @@ func (f Franchises) SetMonitored(ctx context.Context, id int64, monitored bool, 
 			return err
 		}
 		if total > 0 {
-			return queries.SetCollectionComplete(ctx, librarydb.SetCollectionCompleteParams{CompleteAt: sql.NullInt64{Int64: total, Valid: true}, ID: id})
+			return queries.SetCollectionProviderCount(ctx, librarydb.SetCollectionProviderCountParams{CompleteAt: sql.NullInt64{Int64: total, Valid: true}, ID: id})
 		}
 		return nil
 	})
@@ -795,10 +795,10 @@ func (f Franchises) MarkAnimeChecked(ctx context.Context, workID int64) error {
 	return nil
 }
 
-// SetTotal keeps how many works the provider says a franchise has.
+// SetTotal keeps how many works the provider says a franchise has, until its works are counted.
 func (f Franchises) SetTotal(ctx context.Context, id, total int64) error {
 	err := f.store.Write(ctx, store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
-		return librarydb.New(tx).SetCollectionComplete(ctx, librarydb.SetCollectionCompleteParams{CompleteAt: sql.NullInt64{Int64: total, Valid: total > 0}, ID: id})
+		return librarydb.New(tx).SetCollectionProviderCount(ctx, librarydb.SetCollectionProviderCountParams{CompleteAt: sql.NullInt64{Int64: total, Valid: total > 0}, ID: id})
 	})
 	if err != nil {
 		return fmt.Errorf("library: franchise %d total: %w", id, err)

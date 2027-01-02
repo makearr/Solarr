@@ -60,6 +60,7 @@ merged name keeps leading there when a provider uses it again), adds or deletes 
 - One a provider or Solarr made can be renamed, deleted, filled with a work by hand or have a work taken out of
   it. None of that comes back undone on a refresh.
 - Collections of different libraries that a provider puts in one franchise (the same Star Wars in the movie and the book library) are **linked by shared franchise keys**; **Unlink** is sticky, so a pair you separated is not joined again.
+- A collection's count ("3 / 7 in your library") is the same in the list and on its page: the works held plus those its provider lists that the library lacks, without excluded and ignored ones. It is counted when the page is opened and by the task **Fill in collection pictures and counts**, every collection again after a week.
 - **Merge duplicates** (administrators) shows the collections that are one said twice and folds each group into its largest; **Link** joins a collection with one of another library so each shows the other's works. Collection posters carry the same coverage bar as artists, and a view (search, order, favorites) can be saved by name.
 - **Music**: collections come from MusicBrainz series, for soundtracks and compilation albums alike.
 - **A show and its films.** A film collection named for a series ("Sex and the City Collection"), or a film titled as

@@ -81,7 +81,7 @@ func (s SeriesBooks) MissingFranchiseMembers(ctx context.Context, _, franchiseID
 	if err != nil {
 		return nil, err
 	}
-	var missing []media.FranchiseMember
+	missing := []media.FranchiseMember{}
 	for _, member := range members {
 		if member.held || member.externalID == "" {
 			continue

@@ -15,6 +15,7 @@ type Querier interface {
 	ActiveProviderRules(ctx context.Context) ([]LearnedRule, error)
 	AddAltNumbering(ctx context.Context, arg AddAltNumberingParams) error
 	AddArrImportItem(ctx context.Context, arg AddArrImportItemParams) (ArrImportItem, error)
+	AddCollectionAbsent(ctx context.Context, arg AddCollectionAbsentParams) error
 	AddCollectionAlias(ctx context.Context, arg AddCollectionAliasParams) error
 	AddCollectionDeclaredKey(ctx context.Context, arg AddCollectionDeclaredKeyParams) error
 	AddCollectionLinkOrigin(ctx context.Context, arg AddCollectionLinkOriginParams) error
@@ -391,6 +392,7 @@ type Querier interface {
 	DeleteColdPart(ctx context.Context, arg DeleteColdPartParams) error
 	DeleteColdPin(ctx context.Context, workID int64) error
 	DeleteCollection(ctx context.Context, id int64) error
+	DeleteCollectionAbsent(ctx context.Context, collectionID int64) error
 	DeleteCollectionAliases(ctx context.Context, arg DeleteCollectionAliasesParams) error
 	DeleteCollectionDeclaredKeys(ctx context.Context, arg DeleteCollectionDeclaredKeysParams) error
 	DeleteCollectionLink(ctx context.Context, arg DeleteCollectionLinkParams) error
@@ -992,6 +994,7 @@ type Querier interface {
 	ListColdRefsOfWork(ctx context.Context, workID int64) ([]string, error)
 	ListColdWatch(ctx context.Context, workID int64) ([]ListColdWatchRow, error)
 	ListColdWorks(ctx context.Context, arg ListColdWorksParams) ([]int64, error)
+	ListCollectionAbsent(ctx context.Context, collectionIds any) ([]CollectionAbsent, error)
 	ListCollectionAliases(ctx context.Context, collectionIds any) ([]CollectionAlias, error)
 	// The collections a work belongs to, any library.
 	ListCollectionIDsOfWork(ctx context.Context, workID int64) ([]int64, error)
@@ -2045,6 +2048,8 @@ type Querier interface {
 	SetCollectionMonitored(ctx context.Context, arg SetCollectionMonitoredParams) error
 	SetCollectionName(ctx context.Context, arg SetCollectionNameParams) error
 	SetCollectionPoster(ctx context.Context, arg SetCollectionPosterParams) error
+	// A provider's own count stands only until the collection's works were counted.
+	SetCollectionProviderCount(ctx context.Context, arg SetCollectionProviderCountParams) error
 	SetCollectionSource(ctx context.Context, arg SetCollectionSourceParams) error
 	SetCounter(ctx context.Context, arg SetCounterParams) error
 	SetCrossoverFamilyChecked(ctx context.Context, arg SetCrossoverFamilyCheckedParams) error

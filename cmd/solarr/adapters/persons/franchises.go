@@ -16,6 +16,7 @@ import (
 	"github.com/makearr/Solarr/internal/media"
 	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/internal/platform/paginate"
+	"github.com/makearr/Solarr/internal/service/franchisefacts"
 )
 
 // LibraryFranchises implements apiserver.Franchises: collections are one table for every media type, the provider's
@@ -96,6 +97,11 @@ func (a LibraryFranchises) OfWork(ctx context.Context, categoryID, workID int64)
 	return views, nil
 }
 
+// AbsentKeys implements apiserver.Franchises.
+func (a LibraryFranchises) AbsentKeys(ctx context.Context, ids []int64) (map[int64][]string, error) {
+	return a.Store.AbsentKeys(ctx, ids)
+}
+
 // Get implements apiserver.Franchises.
 func (a LibraryFranchises) Get(ctx context.Context, categoryID, franchiseID int64) (gen.Franchise, error) {
 	category, err := a.category(categoryID)
@@ -114,12 +120,11 @@ func (a LibraryFranchises) Get(ctx context.Context, categoryID, franchiseID int6
 				return gen.Franchise{}, err
 			}
 		}
-		// What the provider lists is how many there are: keep it, so the list says "3 / 7" too.
-		if known := int64(len(row.Members) + len(missing)); len(missing) > 0 && known != row.Total {
-			if err := a.Store.SetTotal(ctx, row.ID, known); err != nil {
+		// Counted here as the facts pass counts, so the list says what the page says.
+		if missing != nil {
+			if row.Total, err = a.Store.SetAbsent(ctx, row.ID, len(row.Members), franchisefacts.Absent(missing)); err != nil {
 				return gen.Franchise{}, err
 			}
-			row.Total = known
 		}
 		detail, err := a.Store.Get(ctx, franchiseID)
 		if err != nil {

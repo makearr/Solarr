@@ -480,7 +480,8 @@ type RecognisingReleases interface {
 // Franchising is the capability of a media type whose provider groups works into franchises (a movie's collection, a
 // series with its spin-offs): what the library lacks of one, its picture, and following it. Hand-made collections need none.
 type Franchising interface {
-	// MissingFranchiseMembers lists the works the provider says belong to the franchise that the library lacks.
+	// MissingFranchiseMembers lists the works the provider says belong to the franchise that the library lacks. Empty
+	// means none are lacked; nil without an error means no provider was asked, so the stored count stays.
 	MissingFranchiseMembers(ctx context.Context, categoryID, franchiseID int64) ([]FranchiseMember, error)
 	// FranchiseFacts answers what the provider says of each franchise it knows, by franchise id.
 	FranchiseFacts(ctx context.Context, franchises []FranchiseRef) map[int64]FranchiseFact

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log/slog"
 	"reflect"
+	"slices"
 	"testing"
 	"time"
 
@@ -53,7 +54,7 @@ type store struct {
 }
 
 func (s *store) InCategory(context.Context, string, int64) ([]library.FranchiseRow, error) {
-	return s.rows, nil
+	return slices.Clone(s.rows), nil
 }
 func (s *store) SetTotal(_ context.Context, id, total int64) error {
 	if s.refuse != nil {
@@ -61,6 +62,10 @@ func (s *store) SetTotal(_ context.Context, id, total int64) error {
 	}
 	s.totals[id] = total
 	return nil
+}
+func (s *store) SetAbsent(_ context.Context, id int64, held int, absent []library.AbsentWork) (int64, error) {
+	s.totals[id] = int64(held + len(absent))
+	return s.totals[id], nil
 }
 func (s *store) SetAliases(context.Context, int64, string, string, []library.FranchiseAlias) error {
 	return nil
@@ -104,17 +109,18 @@ func TestRun_FillsWhatTheProviderKnowsAndStampsEveryCollectionAsked(t *testing.T
 	if want := []int64{1}; !reflect.DeepEqual(told, want) {
 		t.Errorf("libraries told of new facts = %v, want %v", told, want)
 	}
-	if want := [][]int64{{10, 11}}; !reflect.DeepEqual(asked, want) {
-		t.Errorf("asked = %v, want %v: only collections lacking something and not checked this week", asked, want)
+	if want := [][]int64{{10, 11, 13}}; !reflect.DeepEqual(asked, want) {
+		t.Errorf("asked = %v, want %v: every collection not checked this week", asked, want)
 	}
 	if rows.totals[10] != 4 || rows.posters[10] != "https://img.example/10.jpg" {
 		t.Errorf("stored totals %v posters %v, want collection 10 filled", rows.totals, rows.posters)
 	}
-	if len(rows.checked) != 2 || rows.checked[11] != fake.Now().Unix() {
-		t.Errorf("checked = %v, want 10 and 11 stamped, the one the provider knew nothing of included", rows.checked)
+	if len(rows.checked) != 3 || rows.checked[11] != fake.Now().Unix() {
+		t.Errorf("checked = %v, want 10, 11 and 13 stamped, the one the provider knew nothing of included", rows.checked)
 	}
 
 	rows.rows[0].FactsCheckedAt, rows.rows[1].FactsCheckedAt = rows.checked[10], rows.checked[11]
+	rows.rows[3].FactsCheckedAt = rows.checked[13]
 	asked, told = nil, nil
 	if err := service.Run(t.Context(), jobs.Job{}); err != nil || len(asked) != 0 || len(told) != 0 {
 		t.Errorf("second run asked %v (err %v), want nothing within the week", asked, err)

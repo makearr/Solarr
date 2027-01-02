@@ -408,6 +408,23 @@ UPDATE collection SET monitored = ? WHERE id = ?;
 -- name: SetCollectionComplete :exec
 UPDATE collection SET complete_at = ? WHERE id = ?;
 
+-- A provider's own count stands only until the collection's works were counted.
+-- name: SetCollectionProviderCount :exec
+UPDATE collection SET complete_at = sqlc.narg(complete_at)
+WHERE id = sqlc.arg(id) AND NOT EXISTS (SELECT 1 FROM collection_absent a WHERE a.collection_id = collection.id);
+
+-- name: ListCollectionAbsent :many
+SELECT collection_id, provider, external_id FROM collection_absent
+WHERE collection_id IN (SELECT value FROM json_each(sqlc.arg(collection_ids)))
+ORDER BY collection_id, provider, external_id;
+
+-- name: DeleteCollectionAbsent :exec
+DELETE FROM collection_absent WHERE collection_id = ?;
+
+-- name: AddCollectionAbsent :exec
+INSERT INTO collection_absent (collection_id, provider, external_id) VALUES (?, ?, ?)
+ON CONFLICT (collection_id, provider, external_id) DO NOTHING;
+
 -- The collections of one or several libraries: the provider's franchises with a work of one, and the hand-made ones
 -- of one. A category holds one media type, so the lists of types and categories need not be paired.
 -- name: ListCollectionsInCategory :many

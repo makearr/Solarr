@@ -247,6 +247,12 @@ type Collection struct {
 	FactsCheckedAt int64
 }
 
+type CollectionAbsent struct {
+	CollectionID int64
+	Provider     string
+	ExternalID   string
+}
+
 type CollectionAlias struct {
 	CollectionID int64
 	Alias        string

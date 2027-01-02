@@ -651,6 +651,9 @@ func (f Franchising) missing(ctx context.Context, franchiseID int64) ([]wikidata
 
 // MissingFranchiseMembers implements media.Franchising.
 func (f Franchising) MissingFranchiseMembers(ctx context.Context, _, franchiseID int64) ([]media.FranchiseMember, error) {
+	if f.Source == nil {
+		return nil, nil
+	}
 	_, absent, _, err := f.missing(ctx, franchiseID)
 	if err != nil {
 		return nil, err

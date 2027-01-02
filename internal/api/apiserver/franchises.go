@@ -38,6 +38,8 @@ type Franchises interface {
 	Unlink(ctx context.Context, categoryID, franchiseID, otherID int64) error
 	// Duplicates finds the library's duplicate collections and, when apply, merges them; it answers the groups.
 	Duplicates(ctx context.Context, categoryID int64, apply bool) ([]gen.FranchiseDuplicateGroup, error)
+	// AbsentKeys answers, per collection, "provider:id" of the works it was counted to lack.
+	AbsentKeys(ctx context.Context, ids []int64) (map[int64][]string, error)
 }
 
 // ErrNoFranchise is an id that is no franchise, or a library whose type has none.
@@ -117,6 +119,12 @@ func (s *Server) ListFranchises(w http.ResponseWriter, r *http.Request, params g
 		writeError(w, s.logger, err)
 		return
 	}
+	if len(ignored) > 0 && len(franchises) > 0 {
+		if err := s.uncountIgnored(r.Context(), franchises, ignored); err != nil {
+			writeError(w, s.logger, err)
+			return
+		}
+	}
 	for i := range franchises {
 		franchises[i] = s.withoutKeptMembers(r.Context(), access, withoutIgnoredMembers(franchises[i], ignored))
 	}
@@ -124,6 +132,33 @@ func (s *Server) ListFranchises(w http.ResponseWriter, r *http.Request, params g
 		Franchises []gen.Franchise `json:"franchises"`
 		NextCursor *string         `json:"next_cursor,omitempty"`
 	}{franchises, next})
+}
+
+// uncountIgnored takes the ignored works a listed collection lacks off its count, as its page does by leaving them out.
+func (s *Server) uncountIgnored(ctx context.Context, franchises []gen.Franchise, ignored map[string]bool) error {
+	ids := make([]int64, len(franchises))
+	for i, franchise := range franchises {
+		ids[i] = franchise.Id
+	}
+	absent, err := s.franchises.AbsentKeys(ctx, ids)
+	if err != nil {
+		return err
+	}
+	for i := range franchises {
+		for _, key := range absent[franchises[i].Id] {
+			if ignored[key] {
+				uncount(&franchises[i])
+			}
+		}
+	}
+	return nil
+}
+
+func uncount(franchise *gen.Franchise) {
+	if franchise.Total != nil && *franchise.Total > 0 {
+		total := *franchise.Total - 1
+		franchise.Total = &total
+	}
 }
 
 // withoutIgnoredMembers leaves out the works the library lacks that the caller ignores; a held work stays.
@@ -134,6 +169,7 @@ func withoutIgnoredMembers(franchise gen.Franchise, ignored map[string]bool) gen
 	kept := make([]gen.FranchiseMember, 0, len(franchise.Members))
 	for _, member := range franchise.Members {
 		if member.WorkId == nil && member.Provider != nil && member.ExternalId != nil && ignored[ignoredKey(*member.Provider, *member.ExternalId)] {
+			uncount(&franchise)
 			continue
 		}
 		kept = append(kept, member)

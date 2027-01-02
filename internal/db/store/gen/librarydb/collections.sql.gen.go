@@ -11,6 +11,22 @@ import (
 	"strings"
 )
 
+const addCollectionAbsent = `-- name: AddCollectionAbsent :exec
+INSERT INTO collection_absent (collection_id, provider, external_id) VALUES (?, ?, ?)
+ON CONFLICT (collection_id, provider, external_id) DO NOTHING
+`
+
+type AddCollectionAbsentParams struct {
+	CollectionID int64
+	Provider     string
+	ExternalID   string
+}
+
+func (q *Queries) AddCollectionAbsent(ctx context.Context, arg AddCollectionAbsentParams) error {
+	_, err := q.db.ExecContext(ctx, addCollectionAbsent, arg.CollectionID, arg.Provider, arg.ExternalID)
+	return err
+}
+
 const addCollectionDeclaredKey = `-- name: AddCollectionDeclaredKey :exec
 INSERT INTO collection_declared_key (collection_id, provider, external_id) VALUES (?, ?, ?)
 ON CONFLICT (collection_id, provider, external_id) DO NOTHING
@@ -318,6 +334,15 @@ DELETE FROM collection WHERE id = ?
 
 func (q *Queries) DeleteCollection(ctx context.Context, id int64) error {
 	_, err := q.db.ExecContext(ctx, deleteCollection, id)
+	return err
+}
+
+const deleteCollectionAbsent = `-- name: DeleteCollectionAbsent :exec
+DELETE FROM collection_absent WHERE collection_id = ?
+`
+
+func (q *Queries) DeleteCollectionAbsent(ctx context.Context, collectionID int64) error {
+	_, err := q.db.ExecContext(ctx, deleteCollectionAbsent, collectionID)
 	return err
 }
 
@@ -999,6 +1024,35 @@ func (q *Queries) ListClassificationsOfType(ctx context.Context, arg ListClassif
 	for rows.Next() {
 		var i ListClassificationsOfTypeRow
 		if err := rows.Scan(&i.WorkID, &i.Value); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listCollectionAbsent = `-- name: ListCollectionAbsent :many
+SELECT collection_id, provider, external_id FROM collection_absent
+WHERE collection_id IN (SELECT value FROM json_each(?1))
+ORDER BY collection_id, provider, external_id
+`
+
+func (q *Queries) ListCollectionAbsent(ctx context.Context, collectionIds any) ([]CollectionAbsent, error) {
+	rows, err := q.db.QueryContext(ctx, listCollectionAbsent, collectionIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CollectionAbsent{}
+	for rows.Next() {
+		var i CollectionAbsent
+		if err := rows.Scan(&i.CollectionID, &i.Provider, &i.ExternalID); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -3519,6 +3573,22 @@ type SetCollectionPosterParams struct {
 
 func (q *Queries) SetCollectionPoster(ctx context.Context, arg SetCollectionPosterParams) error {
 	_, err := q.db.ExecContext(ctx, setCollectionPoster, arg.PosterUrl, arg.ID)
+	return err
+}
+
+const setCollectionProviderCount = `-- name: SetCollectionProviderCount :exec
+UPDATE collection SET complete_at = ?1
+WHERE id = ?2 AND NOT EXISTS (SELECT 1 FROM collection_absent a WHERE a.collection_id = collection.id)
+`
+
+type SetCollectionProviderCountParams struct {
+	CompleteAt sql.NullInt64
+	ID         int64
+}
+
+// A provider's own count stands only until the collection's works were counted.
+func (q *Queries) SetCollectionProviderCount(ctx context.Context, arg SetCollectionProviderCountParams) error {
+	_, err := q.db.ExecContext(ctx, setCollectionProviderCount, arg.CompleteAt, arg.ID)
 	return err
 }
 

@@ -273,7 +273,7 @@ func (c Catalog) MissingFranchiseMembers(ctx context.Context, categoryID, franch
 	if err != nil {
 		return nil, err
 	}
-	var missing []media.FranchiseMember
+	missing := []media.FranchiseMember{}
 	for _, part := range detail.Parts {
 		if held[part.ID] || c.Service.IsExcluded(ctx, IDs{TMDB: part.ID}) {
 			continue
